@@ -74,20 +74,40 @@ export default function ProductDetailScreen() {
             ) : null}
           </View>
 
-          {/* Alternatives */}
-          {showAlts && alts.length ? (
+          {/* Alternatives - show when needed */}
+          {(showAlts || !product.in_stock) && alts.length ? (
             <View style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.lg }}>
-              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16, textAlign: rtl ? "right" : "left", marginBottom: SPACING.sm }}>
-                {t("product.alternatives")}
+              <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 6, marginBottom: SPACING.sm }}>
+                <Ionicons name="swap-horizontal" size={18} color={COLORS.secondary} />
+                <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16, textAlign: rtl ? "right" : "left" }}>
+                  {t("product.alternatives")} ({alts.length})
+                </Text>
+              </View>
+              <Text style={{ color: colors.textMuted, fontSize: 11, marginBottom: SPACING.sm, textAlign: rtl ? "right" : "left" }}>
+                جميع البدائل تحتوي على نفس المادة الفعالة
               </Text>
               {alts.map((a) => (
                 <Pressable key={a.id} testID={`alt-${a.id}`} onPress={() => router.replace(`/product/${a.id}`)}>
                   <GlassCard style={{ padding: SPACING.md, marginBottom: SPACING.sm, flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: SPACING.md }}>
-                    <Image source={{ uri: a.image }} style={{ width: 60, height: 60, borderRadius: 12 }} />
+                    {a.image ? <Image source={{ uri: a.image }} style={{ width: 60, height: 60, borderRadius: 12 }} /> : (
+                      <View style={{ width: 60, height: 60, borderRadius: 12, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" }}><Ionicons name="medical" size={24} color="#FFF" /></View>
+                    )}
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: colors.text, fontWeight: "800" }}>{a.name_ar}</Text>
                       <Text style={{ color: COLORS.primaryDark, fontWeight: "800", marginTop: 4 }}>{a.price} ر.س</Text>
+                      {a.in_stock ? <Text style={{ color: "#27AE60", fontSize: 10, fontWeight: "700", marginTop: 2 }}>✓ متوفر</Text> : <Text style={{ color: "#F39C12", fontSize: 10, fontWeight: "700", marginTop: 2 }}>⚠ قد يكون ناقص</Text>}
                     </View>
+                    <Pressable
+                      testID={`add-alt-${a.id}`}
+                      onPress={() => {
+                        addToCart({ product_id: a.id, name_ar: a.name_ar, price: a.price, qty: 1, image: a.image });
+                        Alert.alert("✓", "تمت إضافة البديل");
+                      }}
+                    >
+                      <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: COLORS.primary }}>
+                        <Ionicons name="add-circle" size={18} color="#0A0F1C" />
+                      </View>
+                    </Pressable>
                   </GlassCard>
                 </Pressable>
               ))}

@@ -39,12 +39,12 @@ export function DoctorCard({ doctor }: { doctor: Doctor }) {
     <Pressable
       testID={`doctor-card-${doctor.id}`}
       onPress={() => router.push(`/doctor/${doctor.id}`)}
-      style={{ marginBottom: SPACING.base }}
+      style={{ marginBottom: SPACING.base, marginTop: 30 }}
     >
-      <GlassCard style={{ padding: SPACING.base }} radius={RADIUS.xl}>
-        <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: SPACING.md }}>
-          {/* Avatar with neon ring */}
-          <View style={styles.avatarRing}>
+      <GlassCard style={{ padding: SPACING.base, paddingTop: 30 }} radius={RADIUS.xl}>
+        <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "flex-start", gap: SPACING.md }}>
+          {/* Avatar protruding above card */}
+          <View style={[styles.avatarRing, { marginTop: -50, marginBottom: -10 }]}>
             {doctor.avatar ? (
               <Image source={{ uri: doctor.avatar }} style={styles.avatar} />
             ) : (

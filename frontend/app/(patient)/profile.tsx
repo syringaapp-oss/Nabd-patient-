@@ -95,6 +95,13 @@ export default function ProfileScreen() {
             <Item testID="menu-orders" icon="receipt" label="طلباتي" onPress={() => router.push("/orders")} />
             <Item testID="menu-appointments" icon="calendar" label="مواعيدي" onPress={() => router.push("/appointments")} />
             <Item testID="menu-privacy" icon="shield-checkmark" label={t("settings.privacy")} onPress={() => router.push("/about")} />
+            {user?.role === "admin" ? (
+              <Item testID="menu-admin" icon="grid" label="🛡️ لوحة الإدارة" onPress={() => router.push("/admin")} />
+            ) : null}
+            {user?.role === "doctor" ? (
+              <Item testID="menu-provider" icon="medkit" label="🩺 لوحة الطبيب" onPress={() => router.push("/(provider)/dashboard")} />
+            ) : null}
+            <Item testID="menu-login-admin" icon="log-in" label="تسجيل دخول طبيب / إدارة" onPress={() => router.push("/auth/login")} />
           </GlassCard>
 
           <Pressable testID="logout-btn" onPress={handleLogout} style={{ marginTop: SPACING.xl }}>

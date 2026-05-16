@@ -22,13 +22,17 @@ export default function DoctorsScreen() {
   const params = useLocalSearchParams<{ specialty?: string; search?: string }>();
   const [doctors, setDoctors] = useState<any[]>([]);
   const [specialties, setSpecialties] = useState<any[]>([]);
+  const [insurance, setInsurance] = useState<any[]>([]);
   const [activeGate, setActiveGate] = useState<string | null>(null);
   const [activeSpec, setActiveSpec] = useState<string | null>(params.specialty || null);
+  const [activeInsurance, setActiveInsurance] = useState<string | null>(null);
   const [search, setSearch] = useState(params.search || "");
   const [loading, setLoading] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     api.get("/ref/specialties").then(setSpecialties).catch(() => {});
+    api.get("/ref/insurance").then(setInsurance).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -40,21 +44,43 @@ export default function DoctorsScreen() {
       if (search) qp.push(`search=${encodeURIComponent(search)}`);
       const qs = qp.length ? `?${qp.join("&")}` : "";
       try {
-        const d = await api.get(`/doctors${qs}`);
+        let d = await api.get(`/doctors${qs}`);
+        if (activeInsurance) {
+          d = d.filter((doc: any) => (doc.insurance_companies || []).includes(activeInsurance) || (doc.accepted_insurance || []).includes(activeInsurance));
+        }
         setDoctors(d);
       } catch {}
       setLoading(false);
     };
     load();
-  }, [activeGate, activeSpec, search]);
+  }, [activeGate, activeSpec, search, activeInsurance]);
+
+  const activeFiltersCount =
+    (activeGate ? 1 : 0) + (activeSpec ? 1 : 0) + (activeInsurance ? 1 : 0);
+
+  const clearFilters = () => {
+    setActiveGate(null);
+    setActiveSpec(null);
+    setActiveInsurance(null);
+  };
 
   return (
     <AppBackground>
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
-          <Text style={[styles.title, { color: colors.text, textAlign: rtl ? "right" : "left" }]}>
-            {t("home.doctors")}
-          </Text>
+          <View style={[styles.header, { flexDirection: rtl ? "row-reverse" : "row" }]}>
+            <Text style={[styles.title, { color: colors.text }]}>{t("home.doctors")}</Text>
+            <Pressable testID="filter-toggle" onPress={() => setShowFilters((s) => !s)}>
+              <GlassCard style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22 }}>
+                <Ionicons name="options" size={20} color={colors.text} />
+                {activeFiltersCount > 0 ? (
+                  <View style={styles.filterBadge}>
+                    <Text style={{ color: "#FFF", fontSize: 9, fontWeight: "800" }}>{activeFiltersCount}</Text>
+                  </View>
+                ) : null}
+              </GlassCard>
+            </Pressable>
+          </View>
 
           {/* Search */}
           <GlassCard style={[styles.searchBar, { flexDirection: rtl ? "row-reverse" : "row" }]}>
@@ -100,7 +126,7 @@ export default function DoctorsScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: SPACING.md }} contentContainerStyle={{ gap: SPACING.sm }}>
             <Pressable testID="spec-all" onPress={() => setActiveSpec(null)}>
               <View style={[styles.chip, !activeSpec && styles.chipActive]}>
-                <Text style={{ color: !activeSpec ? "#0A0F1C" : colors.text, fontWeight: "700", fontSize: 12 }}>الكل</Text>
+                <Text style={{ color: !activeSpec ? "#0A0F1C" : colors.text, fontWeight: "700", fontSize: 12 }}>كل التخصصات</Text>
               </View>
             </Pressable>
             {specialties.map((s) => (
@@ -113,6 +139,37 @@ export default function DoctorsScreen() {
               </Pressable>
             ))}
           </ScrollView>
+
+          {/* Insurance filter */}
+          {showFilters ? (
+            <GlassCard style={{ padding: SPACING.md, marginTop: SPACING.md, gap: 8 }}>
+              <View style={{ flexDirection: rtl ? "row-reverse" : "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 6 }}>
+                  <Ionicons name="shield-checkmark" size={16} color={COLORS.secondary} />
+                  <Text style={{ color: colors.text, fontWeight: "800", fontSize: 13 }}>شبكة التأمين</Text>
+                </View>
+                {activeFiltersCount > 0 ? (
+                  <Pressable testID="clear-filters" onPress={clearFilters}>
+                    <Text style={{ color: "#E74C3C", fontSize: 11, fontWeight: "700" }}>مسح الفلاتر</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                <Pressable testID="ins-all" onPress={() => setActiveInsurance(null)}>
+                  <View style={[styles.insChip, !activeInsurance && styles.insChipActive]}>
+                    <Text style={{ color: !activeInsurance ? "#FFF" : colors.text, fontWeight: "700", fontSize: 11 }}>الكل</Text>
+                  </View>
+                </Pressable>
+                {insurance.map((i: any) => (
+                  <Pressable key={i.id} testID={`ins-${i.name_en || i.name_ar}`} onPress={() => setActiveInsurance(activeInsurance === i.name_ar ? null : i.name_ar)}>
+                    <View style={[styles.insChip, activeInsurance === i.name_ar && styles.insChipActive]}>
+                      <Text style={{ color: activeInsurance === i.name_ar ? "#FFF" : colors.text, fontWeight: "700", fontSize: 11 }}>{lang === "ar" ? i.name_ar : (i.name_en || i.name_ar)}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </GlassCard>
+          ) : null}
         </View>
 
         {/* Doctor list */}
@@ -121,10 +178,22 @@ export default function DoctorsScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 120 }}
           renderItem={({ item }) => <DoctorCard doctor={item} />}
+          ListHeaderComponent={() => (
+            <Text style={{ color: colors.textSub, fontSize: 11, marginBottom: SPACING.sm, textAlign: rtl ? "right" : "left" }}>
+              {doctors.length} طبيب{activeFiltersCount > 0 ? " (مفلتر)" : ""}
+            </Text>
+          )}
           ListEmptyComponent={() => (
             <View style={{ alignItems: "center", paddingVertical: 40 }}>
               <Ionicons name="search-circle" size={56} color={colors.textMuted} />
               <Text style={{ color: colors.textSub, marginTop: 12 }}>{loading ? t("loading") : "لا توجد نتائج"}</Text>
+              {!loading && activeFiltersCount > 0 ? (
+                <Pressable onPress={clearFilters} style={{ marginTop: SPACING.md }}>
+                  <View style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, backgroundColor: COLORS.primary }}>
+                    <Text style={{ color: "#0A0F1C", fontWeight: "800", fontSize: 12 }}>مسح الفلاتر</Text>
+                  </View>
+                </Pressable>
+              ) : null}
             </View>
           )}
         />
@@ -134,11 +203,15 @@ export default function DoctorsScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 24, fontWeight: "900", marginBottom: SPACING.md },
+  header: { justifyContent: "space-between", alignItems: "center", marginBottom: SPACING.md },
+  title: { fontSize: 24, fontWeight: "900" },
   searchBar: { padding: 6, paddingHorizontal: 14, alignItems: "center", gap: 10, borderRadius: 30 },
   gates: { gap: SPACING.sm, marginTop: SPACING.md },
   gateCard: { padding: SPACING.md, alignItems: "center", justifyContent: "center", minHeight: 100 },
   gateIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.5)", borderWidth: 1, borderColor: "rgba(170,240,209,0.5)" },
   chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primaryDark },
+  insChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.6)", borderWidth: 1, borderColor: "rgba(46,91,255,0.3)" },
+  insChipActive: { backgroundColor: COLORS.secondary, borderColor: "#1E3FCF" },
+  filterBadge: { position: "absolute", top: 4, right: 4, backgroundColor: "#E74C3C", width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center" },
 });

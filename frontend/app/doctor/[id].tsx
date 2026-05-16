@@ -11,7 +11,8 @@ import { GlassCard } from "@/src/components/GlassCard";
 import { Button } from "@/src/components/Button";
 import { COLORS, RADIUS, SPACING } from "@/src/theme";
 
-const DAYS = ["السبت", "الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
+// JS Date.getDay() returns 0=Sunday … 6=Saturday — order must match
+const DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const TIME_SLOTS = ["09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
 
 export default function DoctorDetailScreen() {
@@ -149,7 +150,7 @@ export default function DoctorDetailScreen() {
         </ScrollView>
 
         {/* Sticky CTA */}
-        <View style={[styles.sticky, { backgroundColor: theme(colors) }]}>
+        <View style={[styles.sticky, { backgroundColor: colors.bg + "ee" }]}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.textMuted, fontSize: 11 }}>{t("doctor.consultation_price")}</Text>
             <Text style={{ color: COLORS.secondary, fontWeight: "900", fontSize: 18 }}>{price} {t("doctor.currency")}</Text>
@@ -162,8 +163,6 @@ export default function DoctorDetailScreen() {
     </AppBackground>
   );
 }
-
-function theme(c: any) { return c.bg + "ee"; }
 
 function Stat({ icon, value, label }: any) {
   const { colors } = useApp();

@@ -18,9 +18,16 @@ const SERVICE_ITEMS = [
 ];
 
 const SPEC_ICONS: Record<string, any> = {
-  "جلدية": "sparkles", "أسنان": "happy", "أطفال": "baby" as any, "نفسي": "head",
-  "قلب وأوعية دموية": "heart", "عظام": "body", "عيون": "eye", "نساء وتوليد": "female",
-  "تغذية": "nutrition", "أنف وأذن وحنجرة": "ear", "مخ وأعصاب": "pulse", "باطنة": "medkit"
+  "جلدية": "color-palette", "أسنان": "happy-outline", "أطفال": "balloon",
+  "نفسي": "bulb", "قلب وأوعية دموية": "heart", "عظام": "fitness",
+  "عيون": "eye", "نساء وتوليد": "female", "تغذية": "nutrition",
+  "أنف وأذن وحنجرة": "headset", "مخ وأعصاب": "git-network",
+  "باطنة": "body", "أورام": "ribbon", "كلى": "water", "مسالك بولية": "flask",
+  "أمراض دم": "thermometer", "قلب": "heart", "جراحة تجميل": "diamond",
+  "جراحة أطفال": "cut", "ذكورة وعقم": "male", "سكر وغدد صماء": "pulse",
+  "طب الأسرة": "people", "طب المسنين": "accessibility", "طب تقويمي": "settings",
+  "علاج الآلام": "bandage", "علاج طبيعي": "walk", "معامل تحاليل": "beaker",
+  "مراكز أشعة": "scan", "جراحة السمنة ومناظير": "barbell"
 };
 
 export default function HomeScreen() {

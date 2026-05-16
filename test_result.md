@@ -101,3 +101,173 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: |
+  Build comprehensive Saudi healthcare ecosystem "Nabd | نبض" (Patient + Provider + Admin) using
+  React Native (Expo) + FastAPI + MongoDB. Premium Liquid Glass UI with Mint+Blue. Arabic-first RTL.
+  REAL DB connection (no mocking), Guest mode, visual search, real-time chat (30-min auto-close),
+  EHR, pharmacy with smart alternatives, insurance filtering, fully interactive admin dashboard.
+  User explicitly demanded: NO STATIC PLACEHOLDERS, fix RTL tabs, real working search, interactive
+  admin with approve/reject/delete buttons, dynamic Health Passport with timeline, smart pharmacy
+  with alternatives instead of locking out-of-stock items, clear test paths for doctor/admin views.
+
+backend:
+  - task: "Admin user toggle/delete + Order status update endpoints"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Added POST /admin/users/{id}/toggle, DELETE /admin/users/{id}, POST /admin/orders/{id}/status. Existing 36/36 pytest pass."
+        -working: true
+        -agent: "testing"
+        -comment: "Full backend regression + new endpoint suite executed via /app/backend_test.py against public preview URL. 26/26 passed. New endpoints: POST /admin/users/{id}/toggle correctly flips active flag (true->false->true), returns 404 for unknown user. DELETE /admin/users/{admin_own_id} correctly returns 400 with 'Cannot delete yourself'. DELETE /admin/users/{other_id} removes user successfully. POST /admin/orders/{id}/status with body {status:'confirmed'} updates order and is reflected in GET /admin/orders. Regressions also pass: admin login (+966500000000/Admin@123), GET /admin/stats, GET /admin/users, GET /admin/doctors, doctor onboarding + verify (status->active, license_verified=true) + reject, ref endpoints (lab-tests=51, radiology=21, insurance=18), guest auth, patient register, products?category=medications, products/{id}/alternatives (same active_ingredient verified), health-passport update + vitals + retrieval (data persisted correctly)."
+
+  - task: "Visual Search via OpenAI gpt-4o-mini"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Uses Emergent LLM Key. Endpoint /api/products/visual-search returns identified product + DB matches."
+
+frontend:
+  - task: "Labs & Radiology screens (was broken navigation)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/labs.tsx, /app/frontend/app/radiology.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Brand new screens with category chips, search, multi-select, sticky checkout. Pulls from /api/ref/lab-tests and /api/ref/radiology."
+
+  - task: "Provider (Doctor) Dashboard tabs"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/(provider)/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "New /(provider) section with dashboard, appointments, chats, profile. Doctor login routes here automatically."
+
+  - task: "Login screen with quick admin/doctor shortcuts"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/auth/login.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Quick-login Admin button + 'تسجيل طبيب' shortcut + visible test creds hint."
+
+  - task: "Health Passport (EHR) - chips, blood type, timeline"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/(patient)/health.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Full rewrite. Gender chips, blood type chips, allergies/chronic add+remove tags + suggestions, sub-tabs (basic/vitals/history), interactive timeline."
+
+  - task: "Pharmacy: smart alternatives modal for OOS"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/(patient)/pharmacy.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "OOS no longer locked. 'بدائل' button opens bottom-sheet showing same active-ingredient products with one-click add."
+
+  - task: "Doctors screen: insurance filter + filter badge"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/(patient)/doctors.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Filter toggle, insurance chips, count badge, clear-filters CTA."
+
+  - task: "Admin Dashboard: user toggle/delete + order status quick-update"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/admin/index.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Users tab: toggle active/disabled + delete with confirm. Orders tab: status pills (pending/confirmed/delivered/cancelled) clickable."
+
+  - task: "Doctor detail screen: removed broken theme() helper"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/doctor/[id].tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: "Replaced floating function with inline colors.bg+'ee' to prevent crash."
+
+metadata:
+  created_by: "main_agent"
+  version: "2.0"
+  test_sequence: 1
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Admin user toggle/delete + Order status update endpoints"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Major refactor done in single session per user request:
+      1. Created missing /labs and /radiology routes (was broken nav)
+      2. Created full /(provider) dashboard for doctor view (was 404)
+      3. Login now has quick admin/doctor shortcuts
+      4. Health Passport rewritten with chips, blood type, allergy/chronic tags + timeline
+      5. Pharmacy OOS opens alternatives modal instead of being locked
+      6. Doctors screen has insurance filter
+      7. Admin: user toggle+delete + order status quick-update
+      8. Backend: /admin/users/{id}/toggle, DELETE /admin/users/{id}, /admin/orders/{id}/status
+      9. Fixed doctor detail crash bug
+      Need backend testing on the 3 new admin endpoints. Frontend pending user verification.
+    -agent: "testing"
+    -message: |
+      Backend regression + new admin endpoints fully verified. 26/26 tests passed in /app/backend_test.py.
+      - NEW: POST /admin/users/{id}/toggle works (flips active flag, 404 on missing user)
+      - NEW: DELETE /admin/users/{id} works; correctly returns 400 'Cannot delete yourself' for admin's own id
+      - NEW: POST /admin/orders/{id}/status with body {status:'confirmed'} updates order; reflected in GET /admin/orders
+      - Existing endpoints all healthy: admin login, /admin/stats, /admin/users, /admin/doctors, doctor onboarding+verify+reject, ref/lab-tests (51), ref/radiology (21), ref/insurance (18), guest auth, register, products?category=medications, products/{id}/alternatives (same active_ingredient, distinct id), health-passport update/vitals/get full round-trip.
+      No backend issues found. Ready for frontend testing if user approves.

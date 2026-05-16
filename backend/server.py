@@ -881,6 +881,28 @@ async def reject_doctor(doctor_id: str, user=Depends(require_admin)):
 async def admin_orders(user=Depends(require_admin)):
     return await db.orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
 
+@api.post("/admin/orders/{order_id}/status")
+async def update_order_status(order_id: str, data: Dict[str, Any], user=Depends(require_admin)):
+    status = data.get("status", "pending")
+    await db.orders.update_one({"id": order_id}, {"$set": {"status": status, "updated_at": now_utc()}})
+    return {"ok": True}
+
+@api.delete("/admin/users/{user_id}")
+async def admin_delete_user(user_id: str, user=Depends(require_admin)):
+    if user_id == user["id"]:
+        raise HTTPException(400, "Cannot delete yourself")
+    await db.users.delete_one({"id": user_id})
+    return {"ok": True}
+
+@api.post("/admin/users/{user_id}/toggle")
+async def admin_toggle_user(user_id: str, user=Depends(require_admin)):
+    u = await db.users.find_one({"id": user_id})
+    if not u:
+        raise HTTPException(404, "Not found")
+    new_active = not u.get("active", True)
+    await db.users.update_one({"id": user_id}, {"$set": {"active": new_active}})
+    return {"ok": True, "active": new_active}
+
 @api.get("/admin/appointments")
 async def admin_appointments(user=Depends(require_admin)):
     return await db.appointments.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)

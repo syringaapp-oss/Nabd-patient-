@@ -35,6 +35,7 @@ export default function PatientLayout() {
           shadowRadius: 20,
           shadowOffset: { width: 0, height: 4 },
           elevation: 10,
+          direction: rtl ? "rtl" : "ltr",
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: "700", marginTop: -2 },
         tabBarBackground: Platform.OS === "web" ? undefined : () => (

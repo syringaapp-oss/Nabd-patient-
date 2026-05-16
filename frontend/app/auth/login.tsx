@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useApp } from "@/src/contexts/AppContext";
 import { api } from "@/src/api/client";
@@ -18,14 +19,10 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const doLogin = async () => {
-    if (!phone || !password) {
-      Alert.alert(t("error"), t("errors.fields_required"));
-      return;
-    }
+  const performLogin = async (p: string, pw: string) => {
     setBusy(true);
     try {
-      const res = await api.post("/auth/login", { phone, password });
+      const res = await api.post("/auth/login", { phone: p, password: pw });
       await api.setToken(res.token);
       setUser(res.user);
       await storage.setItem("nabd_onboarded", true);
@@ -39,6 +36,19 @@ export default function LoginScreen() {
     }
   };
 
+  const doLogin = async () => {
+    if (!phone || !password) {
+      Alert.alert(t("error"), t("errors.fields_required"));
+      return;
+    }
+    await performLogin(phone, password);
+  };
+
+  const quickLoginAdmin = async () => {
+    setPhone("+966500000000"); setPassword("Admin@123");
+    await performLogin("+966500000000", "Admin@123");
+  };
+
   return (
     <AppBackground>
       <SafeAreaView style={{ flex: 1 }}>
@@ -49,7 +59,7 @@ export default function LoginScreen() {
             </GlassCard>
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 80, flex: 1, justifyContent: "center" }}>
+        <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 80, flexGrow: 1, justifyContent: "center" }}>
           <Text style={{ color: colors.text, fontSize: 28, fontWeight: "900", textAlign: "center", marginBottom: SPACING.lg }}>
             {t("onboarding.login")}
           </Text>
@@ -71,6 +81,32 @@ export default function LoginScreen() {
               <Text style={{ color: COLORS.secondary, textAlign: "center", fontWeight: "700" }}>{t("onboarding.create_account")} →</Text>
             </Pressable>
           </GlassCard>
+
+          {/* Quick Test Access */}
+          <View style={{ marginTop: SPACING.lg }}>
+            <Text style={{ color: colors.textMuted, fontSize: 11, textAlign: "center", marginBottom: SPACING.sm, letterSpacing: 1 }}>
+              ⚡ دخول تجريبي سريع (للاختبار)
+            </Text>
+            <View style={{ flexDirection: rtl ? "row-reverse" : "row", gap: SPACING.sm }}>
+              <Pressable testID="quick-admin" onPress={quickLoginAdmin} style={{ flex: 1 }}>
+                <LinearGradient colors={["#9B59B6", COLORS.secondary]} style={styles.quickBtn}>
+                  <Ionicons name="shield-checkmark" size={18} color="#FFF" />
+                  <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 12 }}>دخول كأدمن</Text>
+                </LinearGradient>
+              </Pressable>
+              <Pressable testID="quick-join-doctor" onPress={() => router.push("/join-network")} style={{ flex: 1 }}>
+                <LinearGradient colors={[COLORS.primary, COLORS.primaryDark]} style={styles.quickBtn}>
+                  <Ionicons name="medkit" size={18} color="#0A0F1C" />
+                  <Text style={{ color: "#0A0F1C", fontWeight: "800", fontSize: 12 }}>تسجيل طبيب</Text>
+                </LinearGradient>
+              </Pressable>
+            </View>
+            <View style={{ marginTop: SPACING.sm, padding: SPACING.sm, backgroundColor: "rgba(46,91,255,0.08)", borderRadius: 12 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 10, textAlign: "center" }}>
+                Admin: +966500000000 / Admin@123
+              </Text>
+            </View>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </AppBackground>
@@ -81,4 +117,5 @@ const styles = StyleSheet.create({
   lbl: { fontSize: 12, marginBottom: 4, fontWeight: "600" },
   inputBox: { borderWidth: 1, borderColor: "rgba(170,240,209,0.5)", borderRadius: RADIUS.md, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: "rgba(255,255,255,0.5)" },
   input: { fontSize: 14, minHeight: 36, outlineStyle: "none" as any },
+  quickBtn: { paddingVertical: 12, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 6, flexDirection: "row" },
 });

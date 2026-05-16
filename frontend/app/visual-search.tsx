@@ -130,7 +130,16 @@ export default function VisualSearchScreen() {
                       ))}
                     </>
                   ) : (
-                    <Text style={{ color: colors.textMuted }}>{t("visual_search.no_match")}</Text>
+                    <View style={{ gap: SPACING.sm }}>
+                      <Text style={{ color: colors.textMuted, textAlign: "center" }}>{t("visual_search.no_match")}</Text>
+                      <Pressable testID="vs-add-manual" onPress={() => router.push("/contact")}>
+                        <View style={{ padding: 12, backgroundColor: COLORS.primary, borderRadius: 14, alignItems: "center" }}>
+                          <Text style={{ color: "#0A0F1C", fontWeight: "800", fontSize: 13 }}>
+                            🔍 لم تجد دواءك؟ اكتب اسمه يدوياً وسنضيفه للمنصة
+                          </Text>
+                        </View>
+                      </Pressable>
+                    </View>
                   )}
                 </View>
               ) : null}

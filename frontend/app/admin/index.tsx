@@ -25,8 +25,10 @@ export default function AdminScreen() {
   const [pendingReviews, setPendingReviews] = useState<any[]>([]);
 
   useEffect(() => {
-    if (!user || user.role !== "admin") {
-      router.replace("/auth/login");
+    if (!user) return;
+    if (user.role !== "admin") {
+      const t = setTimeout(() => router.replace("/auth/login"), 0);
+      return () => clearTimeout(t);
     }
   }, [user]);
 
@@ -56,6 +58,23 @@ export default function AdminScreen() {
   };
   const approveReview = async (id: string) => { await api.post(`/reviews/${id}/approve`); load(); };
   const deleteReview = async (id: string) => { await api.del(`/reviews/${id}`); load(); };
+  const toggleUser = async (id: string) => {
+    await api.post(`/admin/users/${id}/toggle`, {});
+    load();
+  };
+  const deleteUser = async (id: string) => {
+    Alert.alert("تأكيد", "هل تريد حذف هذا المستخدم؟", [
+      { text: "إلغاء", style: "cancel" },
+      { text: "حذف", style: "destructive", onPress: async () => {
+        await api.del(`/admin/users/${id}`);
+        load();
+      }}
+    ]);
+  };
+  const updateOrderStatus = async (id: string, status: string) => {
+    await api.post(`/admin/orders/${id}/status`, { status });
+    load();
+  };
 
   const TABS: { key: Tab; label: string; icon: any }[] = [
     { key: "overview", label: "نظرة عامة", icon: "stats-chart" },
@@ -146,12 +165,33 @@ export default function AdminScreen() {
           {tab === "users" && (
             <View style={{ gap: 6 }}>
               {users.map((u) => (
-                <GlassCard key={u.id} style={{ padding: SPACING.md, flexDirection: rtl ? "row-reverse" : "row", justifyContent: "space-between" }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.text, fontWeight: "700" }}>{u.full_name}</Text>
-                    <Text style={{ color: colors.textSub, fontSize: 11 }}>{u.phone}</Text>
+                <GlassCard key={u.id} style={{ padding: SPACING.md }}>
+                  <View style={{ flexDirection: rtl ? "row-reverse" : "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontWeight: "700" }}>{u.full_name}</Text>
+                      <Text style={{ color: colors.textSub, fontSize: 11 }}>{u.phone}</Text>
+                      <View style={{ flexDirection: "row", gap: 6, marginTop: 4 }}>
+                        <Text style={{ color: COLORS.secondary, fontWeight: "800", fontSize: 10, backgroundColor: "rgba(46,91,255,0.12)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>{u.role}</Text>
+                        <Text style={{ color: u.active === false ? "#E74C3C" : "#27AE60", fontWeight: "800", fontSize: 10, backgroundColor: u.active === false ? "rgba(231,76,60,0.12)" : "rgba(39,174,96,0.12)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                          {u.active === false ? "معطل" : "نشط"}
+                        </Text>
+                      </View>
+                    </View>
+                    {u.role !== "admin" ? (
+                      <View style={{ flexDirection: "row", gap: 6 }}>
+                        <Pressable testID={`toggle-${u.id}`} onPress={() => toggleUser(u.id)}>
+                          <View style={{ padding: 8, backgroundColor: u.active === false ? COLORS.primary : "#F39C12", borderRadius: 12 }}>
+                            <Ionicons name={u.active === false ? "play" : "pause"} size={14} color={u.active === false ? "#0A0F1C" : "#FFF"} />
+                          </View>
+                        </Pressable>
+                        <Pressable testID={`del-user-${u.id}`} onPress={() => deleteUser(u.id)}>
+                          <View style={{ padding: 8, backgroundColor: "#E74C3C", borderRadius: 12 }}>
+                            <Ionicons name="trash" size={14} color="#FFF" />
+                          </View>
+                        </Pressable>
+                      </View>
+                    ) : null}
                   </View>
-                  <Text style={{ color: COLORS.secondary, fontWeight: "800", fontSize: 11 }}>{u.role}</Text>
                 </GlassCard>
               ))}
             </View>
@@ -165,7 +205,16 @@ export default function AdminScreen() {
                     <Text style={{ color: colors.text, fontWeight: "700" }}>#{o.id.substring(0, 8)}</Text>
                     <Text style={{ color: COLORS.primaryDark, fontWeight: "800" }}>{o.total} ر.س</Text>
                   </View>
-                  <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 4 }}>{o.items?.length || 0} عناصر • {o.status}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 4 }}>{o.items?.length || 0} عناصر • {o.user_phone}</Text>
+                  <View style={{ flexDirection: rtl ? "row-reverse" : "row", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                    {(["pending", "confirmed", "delivered", "cancelled"] as const).map((s) => (
+                      <Pressable key={s} testID={`order-status-${o.id}-${s}`} onPress={() => updateOrderStatus(o.id, s)}>
+                        <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: o.status === s ? COLORS.secondary : "rgba(46,91,255,0.12)" }}>
+                          <Text style={{ color: o.status === s ? "#FFF" : COLORS.secondary, fontSize: 10, fontWeight: "700" }}>{s}</Text>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
                 </GlassCard>
               ))}
             </View>

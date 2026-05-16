@@ -55,9 +55,9 @@ export function GlassCard({ children, style, intensity = 30, radius = RADIUS.xl,
         style,
       ]}
     >
-      <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFillObject} />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.glass }]} />
-      <View>{children}</View>
+      <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFillObject} pointerEvents="none" />
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.glass }]} pointerEvents="none" />
+      <View style={{ width: "100%" }}>{children}</View>
     </View>
   );
 }
