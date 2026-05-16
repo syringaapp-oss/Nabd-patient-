@@ -908,6 +908,270 @@ async def admin_appointments(user=Depends(require_admin)):
     return await db.appointments.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
 
 
+# ============================ ADMIN - PRODUCTS CRUD ============================
+@api.get("/admin/products")
+async def admin_products(user=Depends(require_admin), search: Optional[str] = None):
+    q: Dict[str, Any] = {}
+    if search:
+        q["$or"] = [
+            {"name_ar": {"$regex": search, "$options": "i"}},
+            {"name_en": {"$regex": search, "$options": "i"}},
+            {"active_ingredient": {"$regex": search, "$options": "i"}},
+        ]
+    return await db.products.find(q, {"_id": 0}).sort("name_ar", 1).to_list(1000)
+
+@api.post("/admin/products")
+async def admin_create_product(data: Dict[str, Any], user=Depends(require_admin)):
+    pid = str(uuid.uuid4())
+    p = {
+        "id": pid,
+        "name_ar": data.get("name_ar", ""),
+        "name_en": data.get("name_en", ""),
+        "category": data.get("category", "medications"),
+        "active_ingredient": data.get("active_ingredient", ""),
+        "price": float(data.get("price", 0)),
+        "in_stock": bool(data.get("in_stock", True)),
+        "image": data.get("image", ""),
+        "description_ar": data.get("description_ar", ""),
+        "manufacturer": data.get("manufacturer", ""),
+        "created_at": now_utc(),
+    }
+    await db.products.insert_one(p)
+    return {"ok": True, "id": pid}
+
+@api.patch("/admin/products/{product_id}")
+async def admin_update_product(product_id: str, data: Dict[str, Any], user=Depends(require_admin)):
+    update = {k: v for k, v in data.items() if k in ["name_ar", "name_en", "category", "active_ingredient", "price", "in_stock", "image", "description_ar", "manufacturer"]}
+    await db.products.update_one({"id": product_id}, {"$set": update})
+    return {"ok": True}
+
+@api.delete("/admin/products/{product_id}")
+async def admin_delete_product(product_id: str, user=Depends(require_admin)):
+    await db.products.delete_one({"id": product_id})
+    return {"ok": True}
+
+
+# ============================ ADMIN - SETTINGS / COMMISSION ============================
+DEFAULT_SETTINGS = {
+    "commission_doctor": 15.0,     # %
+    "commission_pharmacy": 8.0,    # %
+    "commission_lab": 10.0,        # %
+    "delivery_fee": 15.0,          # SAR
+    "delivery_radius_km": 5,
+    "tax_rate": 0.0,
+    "chat_auto_close_minutes": 30,
+    "support_phone": "+966500000000",
+    "support_email": "support@nabd.app",
+}
+
+@api.get("/admin/settings")
+async def admin_settings(user=Depends(require_admin)):
+    s = await db.settings.find_one({"id": "global"}, {"_id": 0})
+    if not s:
+        s = {"id": "global", **DEFAULT_SETTINGS}
+        await db.settings.insert_one(s)
+        s.pop("_id", None)
+    return s
+
+@api.post("/admin/settings")
+async def update_settings(data: Dict[str, Any], user=Depends(require_admin)):
+    update = {k: v for k, v in data.items() if k in DEFAULT_SETTINGS}
+    await db.settings.update_one({"id": "global"}, {"$set": update}, upsert=True)
+    return {"ok": True}
+
+
+# ============================ CLINICS / HOSPITALS ============================
+@api.get("/clinics")
+async def list_clinics():
+    """Group doctors by hospital/clinic name and return as virtual clinic list"""
+    pipeline = [
+        {"$match": {"hospital": {"$ne": None, "$ne": ""}, "status": "active"}},
+        {"$group": {
+            "_id": "$hospital",
+            "doctors_count": {"$sum": 1},
+            "city": {"$first": "$city"},
+            "district": {"$first": "$district"},
+            "avg_rating": {"$avg": "$rating"},
+            "specialties": {"$addToSet": "$specialty"},
+            "sample_avatar": {"$first": "$avatar"},
+        }},
+        {"$sort": {"doctors_count": -1}}
+    ]
+    rows = await db.doctors.aggregate(pipeline).to_list(200)
+    return [
+        {
+            "id": (r["_id"] or "").replace(" ", "-"),
+            "name": r["_id"],
+            "doctors_count": r["doctors_count"],
+            "city": r.get("city"),
+            "district": r.get("district"),
+            "rating": round(r.get("avg_rating") or 0, 1),
+            "specialties": r.get("specialties", []),
+            "image": r.get("sample_avatar"),
+        }
+        for r in rows
+    ]
+
+@api.get("/clinics/{clinic_slug}")
+async def clinic_detail(clinic_slug: str):
+    name = clinic_slug.replace("-", " ")
+    docs = await db.doctors.find({"hospital": name, "status": "active"}, {"_id": 0}).to_list(200)
+    if not docs:
+        # Maybe a regex match
+        docs = await db.doctors.find({"hospital": {"$regex": f"^{name}$", "$options": "i"}, "status": "active"}, {"_id": 0}).to_list(200)
+    if not docs:
+        raise HTTPException(404, "Clinic not found")
+    specs = list({d["specialty"] for d in docs})
+    avg_rating = sum(d.get("rating", 0) for d in docs) / max(len(docs), 1)
+    return {
+        "name": docs[0].get("hospital"),
+        "city": docs[0].get("city"),
+        "district": docs[0].get("district"),
+        "rating": round(avg_rating, 1),
+        "doctors_count": len(docs),
+        "specialties": specs,
+        "doctors": docs,
+    }
+
+
+# ============================ NOTIFICATIONS ============================
+class NotifReq(BaseModel):
+    user_id: Optional[str] = None
+    role: Optional[str] = None  # 'all' | 'patient' | 'doctor' | 'admin'
+    title: str
+    body: str
+    type: str = "info"  # info | appointment | order | promo | alert
+
+@api.get("/notifications")
+async def list_notifications(user=Depends(get_current_user)):
+    if not user:
+        raise HTTPException(401, "Login required")
+    items = await db.notifications.find({
+        "$or": [
+            {"user_id": user["id"]},
+            {"role": user.get("role")},
+            {"role": "all"},
+        ]
+    }, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return items
+
+@api.post("/notifications/{notif_id}/read")
+async def mark_notif_read(notif_id: str, user=Depends(get_current_user)):
+    if not user:
+        raise HTTPException(401, "Login required")
+    await db.notifications.update_one({"id": notif_id}, {"$addToSet": {"read_by": user["id"]}})
+    return {"ok": True}
+
+@api.post("/notifications/read-all")
+async def mark_all_read(user=Depends(get_current_user)):
+    if not user:
+        raise HTTPException(401, "Login required")
+    await db.notifications.update_many({
+        "$or": [{"user_id": user["id"]}, {"role": user.get("role")}, {"role": "all"}]
+    }, {"$addToSet": {"read_by": user["id"]}})
+    return {"ok": True}
+
+@api.post("/admin/notifications")
+async def admin_send_notification(data: NotifReq, user=Depends(require_admin)):
+    n = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "role": data.role,
+        "title": data.title,
+        "body": data.body,
+        "type": data.type,
+        "created_at": now_utc(),
+        "read_by": [],
+    }
+    await db.notifications.insert_one(n)
+    return {"ok": True, "id": n["id"]}
+
+
+# ============================ AI SYMPTOM TRIAGE ============================
+class TriageReq(BaseModel):
+    symptoms: str
+    age: Optional[int] = None
+    gender: Optional[str] = None
+
+@api.post("/ai/triage")
+async def ai_triage(req: TriageReq):
+    """Suggest medical specialty based on symptoms using Emergent LLM"""
+    if not EMERGENT_LLM_KEY:
+        # Fallback: simple keyword matching
+        s = req.symptoms.lower()
+        rules = [
+            (["قلب", "صدر", "خفقان", "نبضات", "heart", "chest"], "أمراض القلب"),
+            (["جلد", "حبوب", "بثور", "حساسية الجلد", "skin", "acne"], "الجلدية"),
+            (["أسنان", "ضرس", "لثة", "tooth", "teeth"], "الأسنان"),
+            (["عيون", "بصر", "نظر", "eye"], "العيون"),
+            (["مفاصل", "ركبة", "ظهر", "عظام", "bone", "knee"], "العظام"),
+            (["معدة", "بطن", "إسهال", "هضم", "stomach"], "الجهاز الهضمي"),
+            (["أنف", "أذن", "حلق", "ent"], "أنف وأذن وحنجرة"),
+            (["طفل", "رضيع", "child", "baby"], "أطفال"),
+            (["نساء", "حمل", "ولادة", "gyno"], "نساء وولادة"),
+            (["رأس", "صداع", "دوار", "head"], "المخ والأعصاب"),
+            (["نفسي", "اكتئاب", "قلق", "psych"], "الطب النفسي"),
+        ]
+        suggestions = []
+        for keys, spec in rules:
+            if any(k in s for k in keys):
+                suggestions.append(spec)
+        if not suggestions:
+            suggestions = ["باطنة عامة"]
+        return {
+            "ok": True,
+            "specialty_suggestions": suggestions[:3],
+            "reasoning": "بناءً على الأعراض المذكورة، ننصح بزيارة هذه التخصصات",
+            "urgency": "routine",
+            "ai_source": "fallback_keyword",
+        }
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"triage-{uuid.uuid4()}",
+            system_message=(
+                "أنت طبيب فرز ذكي. بناءً على الأعراض، اقترح أنسب التخصصات الطبية من القائمة التالية فقط: "
+                + ", ".join([s["ar"] for s in SPECIALTIES])
+                + ". أعد الإجابة كـ JSON بهذا الشكل دون أي نص آخر: "
+                + '{"specialties":["تخصص1","تخصص2"],"reasoning":"شرح موجز","urgency":"routine|urgent|emergency"}'
+            ),
+        ).with_model("openai", "gpt-4o-mini")
+        msg = UserMessage(text=f"العمر: {req.age or 'غير محدد'}\nالجنس: {req.gender or 'غير محدد'}\nالأعراض: {req.symptoms}")
+        result = await chat.send_message(msg)
+        import json, re
+        text = result.strip()
+        # Extract JSON
+        m = re.search(r'\{[\s\S]*\}', text)
+        if m:
+            data = json.loads(m.group(0))
+            return {
+                "ok": True,
+                "specialty_suggestions": data.get("specialties", [])[:3],
+                "reasoning": data.get("reasoning", ""),
+                "urgency": data.get("urgency", "routine"),
+                "ai_source": "openai_gpt4o_mini",
+            }
+        return {"ok": True, "specialty_suggestions": [], "reasoning": text, "urgency": "routine", "ai_source": "openai_raw"}
+    except Exception as e:
+        logger.error(f"AI triage error: {e}")
+        return {"ok": True, "specialty_suggestions": ["باطنة عامة"], "reasoning": "خطأ في الذكاء الاصطناعي - يُنصح بمراجعة طبيب باطنة", "urgency": "routine", "ai_source": "error_fallback"}
+
+
+# ============================ AGORA TOKEN ============================
+@api.post("/agora/token")
+async def agora_token(data: Dict[str, Any], user=Depends(get_current_user)):
+    """Returns Agora APP_ID (no token mode for testing). For production, use Agora token server."""
+    if not user:
+        raise HTTPException(401, "Login required")
+    return {
+        "app_id": os.environ.get("AGORA_APP_ID", ""),
+        "channel": data.get("channel", f"nabd-{uuid.uuid4().hex[:8]}"),
+        "uid": user["id"],
+        "token": None,  # null = no token authentication (development mode)
+    }
+
+
 # ============================ HEALTH ============================
 @api.get("/")
 async def root():

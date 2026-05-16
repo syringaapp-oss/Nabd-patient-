@@ -32,13 +32,21 @@ export default function OrdersScreen() {
               <Text style={{ color: colors.textSub, marginTop: 12 }}>لا توجد طلبات</Text>
             </View>
           ) : orders.map((o) => (
-            <GlassCard key={o.id} style={{ padding: SPACING.md }}>
-              <View style={{ flexDirection: rtl ? "row-reverse" : "row", justifyContent: "space-between" }}>
-                <Text style={{ color: colors.text, fontWeight: "800" }}>#{o.id.substring(0, 8)}</Text>
-                <Text style={{ color: COLORS.primaryDark, fontWeight: "800" }}>{o.total} ر.س</Text>
-              </View>
-              <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 4 }}>{o.items?.length || 0} منتج • {o.status}</Text>
-            </GlassCard>
+            <Pressable key={o.id} testID={`order-${o.id}`} onPress={() => router.push({ pathname: "/receipt/[id]", params: { id: o.id, type: "order" } })}>
+              <GlassCard style={{ padding: SPACING.md }}>
+                <View style={{ flexDirection: rtl ? "row-reverse" : "row", justifyContent: "space-between" }}>
+                  <Text style={{ color: colors.text, fontWeight: "800" }}>#{o.id.substring(0, 8)}</Text>
+                  <Text style={{ color: COLORS.primaryDark, fontWeight: "800" }}>{o.total} ر.س</Text>
+                </View>
+                <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 4 }}>{o.items?.length || 0} منتج • {o.status}</Text>
+                <View style={{ flexDirection: rtl ? "row-reverse" : "row", gap: 6, marginTop: 8 }}>
+                  <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: "rgba(46,91,255,0.12)" }}>
+                    <Ionicons name="receipt" size={12} color={COLORS.secondary} />
+                    <Text style={{ color: COLORS.secondary, fontSize: 10, fontWeight: "800" }}>عرض الفاتورة</Text>
+                  </View>
+                </View>
+              </GlassCard>
+            </Pressable>
           ))}
         </ScrollView>
       </SafeAreaView>

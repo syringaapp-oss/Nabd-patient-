@@ -139,6 +139,78 @@ backend:
         -agent: "main"
         -comment: "Uses Emergent LLM Key. Endpoint /api/products/visual-search returns identified product + DB matches."
 
+  - task: "AI Symptom Triage (POST /api/ai/triage)"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: "Tested 4 symptom variations (chest pain, skin acne, diabetes, headache). All returned ok=true, specialty_suggestions array (correctly mapped), reasoning string, valid urgency (routine/urgent/emergency), ai_source=openai_gpt4o_mini. Chest pain correctly flagged as urgent; skin -> جلدية; diabetes -> سكر وغدد صماء; headache -> مخ وأعصاب. Emergent LLM (gpt-4o-mini) integration working."
+
+  - task: "Notifications (admin send + user list/read/read-all)"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: "All endpoints verified. POST /admin/notifications (role=all, role=patient) returns ok=true with notification id. GET /notifications returns notifications matching user_id, user role, or role=all. POST /notifications/{id}/read and POST /notifications/read-all both return 200 and add user to read_by. Unauthenticated GET /notifications correctly returns 401."
+
+  - task: "Clinics list + detail (GET /api/clinics, /api/clinics/{slug})"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: "GET /clinics returns 10 aggregated clinics with id (slug), name, doctors_count, city, rating, specialties, image. GET /clinics/{slug} for valid slug 'مستشفى-الدكتور-سامير-عباس' returns full detail with doctors array, specialties, rating. GET /clinics/flutter-pharmacy correctly returns 404. Minor: aggregation pipeline match uses {hospital: {$ne: None, $ne: ''}} where the second $ne key overwrites the first, so doctors with hospital=null are NOT filtered out. Result: first clinic in list has id='', name=null, doctors_count=3. Functionally non-blocking but should be fixed (use $nin: [None, ''])."
+
+  - task: "Admin Products CRUD"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: "Full CRUD verified. GET /admin/products lists 9 products. GET /admin/products?search=paracet returns 3 matches via regex on name_ar/name_en/active_ingredient. POST /admin/products creates new product and returns id. PATCH /admin/products/{id} updates price=60, in_stock=False and changes are reflected in GET /products/{id}. DELETE /admin/products/{id} removes product (subsequent GET returns 404). Non-admin patient correctly gets 403 on POST."
+
+  - task: "Admin Settings (commission + delivery)"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: "GET /admin/settings returns all required fields: commission_doctor, commission_pharmacy, commission_lab, delivery_fee, delivery_radius_km, chat_auto_close_minutes, tax_rate, support_phone, support_email. POST /admin/settings with {commission_doctor: 20, delivery_fee: 25} persists correctly (verified via GET). Non-admin patient gets 403 on GET."
+
+  - task: "Agora Token endpoint"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: "POST /agora/token with {channel: 'test-channel'} (patient token) returns app_id (from AGORA_APP_ID env, len 32), channel='test-channel', uid=user.id (matches authed user), token=null (development mode as designed). Unauthenticated request returns 401."
+
 frontend:
   - task: "Labs & Radiology screens (was broken navigation)"
     implemented: true
@@ -244,7 +316,12 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Admin user toggle/delete + Order status update endpoints"
+    - "AI Symptom Triage (POST /api/ai/triage)"
+    - "Notifications (admin send + user list/read/read-all)"
+    - "Clinics list + detail (GET /api/clinics, /api/clinics/{slug})"
+    - "Admin Products CRUD"
+    - "Admin Settings (commission + delivery)"
+    - "Agora Token endpoint"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -271,3 +348,16 @@ agent_communication:
       - NEW: POST /admin/orders/{id}/status with body {status:'confirmed'} updates order; reflected in GET /admin/orders
       - Existing endpoints all healthy: admin login, /admin/stats, /admin/users, /admin/doctors, doctor onboarding+verify+reject, ref/lab-tests (51), ref/radiology (21), ref/insurance (18), guest auth, register, products?category=medications, products/{id}/alternatives (same active_ingredient, distinct id), health-passport update/vitals/get full round-trip.
       No backend issues found. Ready for frontend testing if user approves.
+    -agent: "testing"
+    -message: |
+      NEW BACKEND ENDPOINTS (iteration 2) — 31/32 checks passed in /app/backend_test_new.py.
+
+      ✅ AI Triage (POST /api/ai/triage): 4 symptom variations tested — chest pain (urgent, قلب), skin (جلدية), diabetes (سكر وغدد صماء), headache (مخ وأعصاب). All return ok=true, specialty_suggestions[], reasoning, urgency, ai_source=openai_gpt4o_mini. Emergent LLM working.
+      ✅ Notifications: POST /admin/notifications (role=all & role=patient) creates with id; GET /notifications returns matching list for patient; mark single read + read-all both return 200; unauthenticated GET returns 401.
+      ✅ Clinics: GET /clinics returns 10 aggregated clinics with all expected fields. GET /clinics/{slug} for valid Arabic-slug returns 200 with doctors[], specialties, rating. GET /clinics/flutter-pharmacy correctly returns 404.
+         ⚠️ Minor: aggregation $match has duplicate $ne keys (`{hospital:{$ne:None,$ne:""}}`) — second $ne overwrites first, so doctors with hospital=null are NOT filtered. Result: list contains one bogus row with id='', name=null, doctors_count=3. Non-blocking but recommend `{hospital:{$nin:[None,""]}}` fix.
+      ✅ Admin Products CRUD: list, search (regex), create, patch (price/in_stock persisted), delete (404 after) all working. Patient correctly blocked with 403.
+      ✅ Admin Settings: GET returns all required fields (commission_doctor/pharmacy/lab, delivery_fee, delivery_radius_km, chat_auto_close_minutes, tax_rate, support_phone, support_email). POST update persists. Patient blocked 403.
+      ✅ Agora Token: POST /agora/token returns app_id (32 chars), channel, uid=user.id, token=null (dev mode). Unauth → 401.
+
+      All flows production-quality. Only one minor data-quality bug in /clinics list. Ready to finalize.

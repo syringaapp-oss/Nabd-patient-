@@ -44,6 +44,22 @@ export default function AppointmentsScreen() {
                   <Text style={{ color: colors.textMuted, fontSize: 12 }}>{a.mode === "clinic" ? "🏥 العيادة" : a.mode === "online" ? "💻 أونلاين" : "🏠 منزلي"}</Text>
                 </View>
                 <Text style={{ color: a.status === "scheduled" ? COLORS.secondary : COLORS.primaryDark, fontSize: 11, marginTop: 4, fontWeight: "700" }}>{a.status}</Text>
+                <View style={{ flexDirection: rtl ? "row-reverse" : "row", gap: 6, marginTop: 8 }}>
+                  <Pressable testID={`appt-receipt-${a.id}`} onPress={() => router.push({ pathname: "/receipt/[id]", params: { id: a.id, type: "appointment" } })} style={{ flex: 1 }}>
+                    <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", justifyContent: "center", gap: 4, padding: 8, borderRadius: 12, backgroundColor: "rgba(46,91,255,0.12)" }}>
+                      <Ionicons name="receipt" size={13} color={COLORS.secondary} />
+                      <Text style={{ color: COLORS.secondary, fontSize: 11, fontWeight: "800" }}>الفاتورة</Text>
+                    </View>
+                  </Pressable>
+                  {a.mode === "online" || a.mode === "video" ? (
+                    <Pressable testID={`appt-call-${a.id}`} onPress={() => router.push({ pathname: "/call/[channel]", params: { channel: a.id, mode: "video" } })} style={{ flex: 1 }}>
+                      <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", justifyContent: "center", gap: 4, padding: 8, borderRadius: 12, backgroundColor: COLORS.primary }}>
+                        <Ionicons name="videocam" size={13} color="#0A0F1C" />
+                        <Text style={{ color: "#0A0F1C", fontSize: 11, fontWeight: "800" }}>اتصال فيديو</Text>
+                      </View>
+                    </Pressable>
+                  ) : null}
+                </View>
               </GlassCard>
             </Pressable>
           ))}

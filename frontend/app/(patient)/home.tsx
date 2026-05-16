@@ -38,6 +38,7 @@ export default function HomeScreen() {
   const [scarcity, setScarcity] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [notifBadge, setNotifBadge] = useState(0);
 
   const load = async () => {
     try {
@@ -49,6 +50,13 @@ export default function HomeScreen() {
       setDoctors(d.slice(0, 5));
       setSpecialties(s);
       setScarcity(sc);
+      if (user && !user.is_guest) {
+        try {
+          const notifs = await api.get("/notifications");
+          const unread = notifs.filter((n: any) => !(n.read_by || []).includes(user.id));
+          setNotifBadge(unread.length);
+        } catch {}
+      }
     } catch (e) {
       console.error(e);
     }
@@ -78,11 +86,23 @@ export default function HomeScreen() {
               <Text style={{ color: colors.textSub, fontSize: 13 }}>{t("home.hello")} 👋</Text>
               <Text style={{ color: colors.text, fontSize: 22, fontWeight: "900" }}>{greetingName}</Text>
             </View>
-            <Pressable testID="home-settings-btn" onPress={() => router.push("/(patient)/profile")}>
-              <GlassCard style={styles.iconBtn}>
-                <Ionicons name="settings-outline" size={22} color={colors.text} />
-              </GlassCard>
-            </Pressable>
+            <View style={{ flexDirection: rtl ? "row-reverse" : "row", gap: 8 }}>
+              <Pressable testID="home-notif-btn" onPress={() => router.push("/notifications")}>
+                <GlassCard style={styles.iconBtn}>
+                  <Ionicons name="notifications" size={22} color={colors.text} />
+                  {(notifBadge || 0) > 0 ? (
+                    <View style={{ position: "absolute", top: 6, right: 6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: "#E74C3C", alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
+                      <Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>{notifBadge}</Text>
+                    </View>
+                  ) : null}
+                </GlassCard>
+              </Pressable>
+              <Pressable testID="home-settings-btn" onPress={() => router.push("/(patient)/profile")}>
+                <GlassCard style={styles.iconBtn}>
+                  <Ionicons name="settings-outline" size={22} color={colors.text} />
+                </GlassCard>
+              </Pressable>
+            </View>
           </View>
 
           {/* Search bar */}
@@ -104,6 +124,22 @@ export default function HomeScreen() {
                 </LinearGradient>
               </Pressable>
             </GlassCard>
+          </View>
+
+          {/* AI Triage Banner */}
+          <View style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.md }}>
+            <Pressable testID="home-ai-triage-btn" onPress={() => router.push("/ai-triage")}>
+              <LinearGradient colors={["#9B59B6", COLORS.secondary]} style={{ padding: 14, borderRadius: 18, flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 10 }}>
+                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="sparkles" size={22} color="#FFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 14 }}>المساعد الذكي AI</Text>
+                  <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 11 }}>اكتب أعراضك واحصل على التخصص المناسب 🧠</Text>
+                </View>
+                <Ionicons name={rtl ? "chevron-back" : "chevron-forward"} size={20} color="#FFF" />
+              </LinearGradient>
+            </Pressable>
           </View>
 
           {/* Scarcity alert banner */}

@@ -45,6 +45,12 @@ export class ApiClient {
   del<T = any>(path: string) {
     return this.request<T>(path, { method: "DELETE" });
   }
+  patch<T = any>(path: string, body?: any) {
+    return this.request<T>(path, { method: "PATCH", body: JSON.stringify(body || {}) });
+  }
+  put<T = any>(path: string, body?: any) {
+    return this.request<T>(path, { method: "PUT", body: JSON.stringify(body || {}) });
+  }
 }
 
 export const api = new ApiClient();

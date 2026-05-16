@@ -8,6 +8,7 @@ import { api } from "@/src/api/client";
 import { AppBackground } from "@/src/components/AppBackground";
 import { GlassCard } from "@/src/components/GlassCard";
 import { Button } from "@/src/components/Button";
+import { Sparkline } from "@/src/components/Sparkline";
 import { COLORS, RADIUS, SPACING } from "@/src/theme";
 
 const COMMON_ALLERGIES = ["البنسلين", "الأسبرين", "المكسرات", "السمك", "البيض", "الفول السوداني", "اللاكتوز"];
@@ -304,10 +305,28 @@ export default function HealthPassportScreen() {
                   <Text style={{ color: colors.textSub }}>لا توجد قراءات مسجلة بعد</Text>
                 </View>
               ) : (
-                <View style={{ marginTop: SPACING.md }}>
+                <View style={{ marginTop: SPACING.md, gap: SPACING.md }}>
+                  {/* Sparkline charts */}
+                  {(() => {
+                    const orderedAsc = vitalsLog.slice().reverse(); // oldest -> newest for trend
+                    const bpData = orderedAsc.filter((v) => v.blood_pressure_sys).map((v) => v.blood_pressure_sys);
+                    const sugarData = orderedAsc.filter((v) => v.sugar).map((v) => v.sugar);
+                    const hrData = orderedAsc.filter((v) => v.heart_rate).map((v) => v.heart_rate);
+                    const wtData = orderedAsc.filter((v) => v.weight).map((v) => v.weight);
+                    return (
+                      <View style={{ gap: 10 }}>
+                        {bpData.length > 1 ? <ChartRow title="ضغط الدم (مللي زئبق)" data={bpData} color="#E74C3C" /> : null}
+                        {sugarData.length > 1 ? <ChartRow title="سكر الدم (mg/dL)" data={sugarData} color="#F39C12" /> : null}
+                        {hrData.length > 1 ? <ChartRow title="نبضات القلب" data={hrData} color="#9B59B6" /> : null}
+                        {wtData.length > 1 ? <ChartRow title="الوزن (كجم)" data={wtData} color={COLORS.primaryDark} /> : null}
+                      </View>
+                    );
+                  })()}
+
+                  {/* Timeline */}
+                  <Text style={{ color: colors.text, fontWeight: "800", marginTop: 10, textAlign: rtl ? "right" : "left" }}>التفاصيل الزمنية</Text>
                   {vitalsLog.map((v, i) => (
-                    <View key={v.id || i} style={{ flexDirection: rtl ? "row-reverse" : "row", gap: SPACING.sm, marginBottom: SPACING.sm }}>
-                      {/* Timeline dot */}
+                    <View key={v.id || i} style={{ flexDirection: rtl ? "row-reverse" : "row", gap: SPACING.sm }}>
                       <View style={{ alignItems: "center", width: 24 }}>
                         <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: COLORS.primary, borderWidth: 2, borderColor: COLORS.secondary }} />
                         {i < vitalsLog.length - 1 ? <View style={{ width: 2, flex: 1, backgroundColor: "rgba(170,240,209,0.5)", marginTop: 4 }} /> : null}
@@ -371,6 +390,30 @@ function Tag({ icon, color, text }: any) {
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: color + "22", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
       <Ionicons name={icon} size={11} color={color} />
       <Text style={{ color, fontSize: 11, fontWeight: "700" }}>{text}</Text>
+    </View>
+  );
+}
+
+function ChartRow({ title, data, color }: { title: string; data: number[]; color: string }) {
+  const { colors } = useApp();
+  const latest = data[data.length - 1];
+  const previous = data[data.length - 2];
+  const delta = previous != null ? latest - previous : 0;
+  const pct = previous ? (delta / previous) * 100 : 0;
+  return (
+    <View style={{ padding: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: color + "0E", borderWidth: 1, borderColor: color + "30" }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+        <Text style={{ color: colors.text, fontWeight: "800", fontSize: 12 }}>{title}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Text style={{ color, fontWeight: "900", fontSize: 14 }}>{latest}</Text>
+          {previous != null ? (
+            <Text style={{ color: delta >= 0 ? "#E74C3C" : "#27AE60", fontSize: 10, fontWeight: "700" }}>
+              {delta >= 0 ? "↑" : "↓"} {Math.abs(pct).toFixed(0)}%
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      <Sparkline data={data} color={color} fill={color + "22"} width={280} height={60} />
     </View>
   );
 }

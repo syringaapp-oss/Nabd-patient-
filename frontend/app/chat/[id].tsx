@@ -57,8 +57,8 @@ export default function ChatScreen() {
             <Text style={{ color: isActive ? COLORS.primaryDark : "#E74C3C", fontSize: 11 }}>{isActive ? "● نشط" : "● مغلق"}</Text>
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Pressable testID="voice-call"><LinearGradient colors={[COLORS.primary, COLORS.primaryDark]} style={styles.callBtn}><Ionicons name="call" size={16} color="#0A0F1C" /></LinearGradient></Pressable>
-            <Pressable testID="video-call"><LinearGradient colors={[COLORS.secondary, "#5B7FFF"]} style={styles.callBtn}><Ionicons name="videocam" size={16} color="#FFF" /></LinearGradient></Pressable>
+            <Pressable testID="voice-call" onPress={() => router.push({ pathname: "/call/[channel]", params: { channel: id, mode: "audio" } })}><LinearGradient colors={[COLORS.primary, COLORS.primaryDark]} style={styles.callBtn}><Ionicons name="call" size={16} color="#0A0F1C" /></LinearGradient></Pressable>
+            <Pressable testID="video-call" onPress={() => router.push({ pathname: "/call/[channel]", params: { channel: id, mode: "video" } })}><LinearGradient colors={[COLORS.secondary, "#5B7FFF"]} style={styles.callBtn}><Ionicons name="videocam" size={16} color="#FFF" /></LinearGradient></Pressable>
           </View>
         </GlassCard>
 
