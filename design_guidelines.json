@@ -1,0 +1,153 @@
+{
+  "theme": "Ultra-Modern Glassmorphism",
+  "archetype": "Hybrid: 1 (Organic/Wellness) + 7 (Electric/Neon)",
+  "mode": "light_dark_toggle",
+  "colors": {
+    "primary": "#AAF0D1",
+    "secondary": "#2E5BFF",
+    "background_light": "#F7F9FC",
+    "background_dark": "#0A0F1C",
+    "glass_light": "rgba(255, 255, 255, 0.7)",
+    "glass_dark": "rgba(20, 25, 40, 0.6)",
+    "neon_stroke_light": "rgba(170, 240, 209, 0.6)",
+    "neon_stroke_dark": "rgba(170, 240, 209, 0.8)",
+    "text_primary_light": "#1A1A1A",
+    "text_secondary_light": "#4A4A4A",
+    "text_primary_dark": "#FFFFFF",
+    "text_secondary_dark": "#B0B5C0",
+    "chat_sender": "#AAF0D1",
+    "chat_receiver": "rgba(255, 255, 255, 0.8)",
+    "rating_star": "#FFD700"
+  },
+  "typography": {
+    "font_family": "Tajawal, system-ui, -apple-system, sans-serif",
+    "headings": {
+      "h1": "text-4xl font-bold tracking-tight",
+      "h2": "text-3xl font-bold tracking-tight",
+      "h3": "text-xl font-semibold"
+    },
+    "body": "text-base font-normal leading-relaxed",
+    "small": "text-sm font-medium",
+    "rules": [
+      "Use Tajawal for Arabic, English, and Urdu.",
+      "RTL support is default for Arabic and Urdu.",
+      "Bold weights for doctor names and major headings."
+    ]
+  },
+  "spacing_and_layout": {
+    "minimum_padding": "16px",
+    "container_padding": "p-4 md:p-8",
+    "gap": "gap-4 md:gap-6",
+    "radius": "rounded-[24px]"
+  },
+  "components": {
+    "cards": {
+      "style": "glassmorphism",
+      "background": "glass_light or glass_dark",
+      "border": "1px solid neon_stroke",
+      "backdrop_filter": "blur(20px)",
+      "border_radius": "24px",
+      "shadow": "0 8px 32px rgba(0, 0, 0, 0.1)"
+    },
+    "doctor_card": {
+      "layout": "Right-side (RTL) circular 70px Avatar with Mint Green neon outer glow",
+      "name": "Bold doctor name in Electric Blue (#2E5BFF)",
+      "subtitle": "Specialty subtitle in secondary text",
+      "rating": "Gold star rating row",
+      "location_price": "City/district + starting price icons row",
+      "action": "Floating 'احجز Book Now' mini-button on bottom-left"
+    },
+    "triple_gate": {
+      "layout": "3 prominent Glass-Cards at top horizontally",
+      "items": [
+        "Home Visit icon",
+        "Video Call icon",
+        "Clinic icon"
+      ],
+      "behavior": "Selecting one filters provider list below"
+    },
+    "chat_bubbles": {
+      "sender_bg": "#AAF0D1",
+      "receiver_bg": "rgba(255, 255, 255, 0.8)",
+      "rounding": "16px",
+      "wallpaper": "medical doodle wallpaper at 0.05 opacity"
+    },
+    "product_page": {
+      "carousel": "Multi-image carousel with smooth rounded edges",
+      "badges": "Product name + 'Active Ingredient' badge",
+      "actions": "Sticky bottom glassmorphic 'Add to Cart' with 'Show Alternatives' secondary above"
+    },
+    "maps": {
+      "markers": "Glowing Neon Capsule/Syringe for Pharmacies, Stethoscope for Doctors"
+    }
+  },
+  "media": {
+    "wallpapers": [
+      {
+        "url": "https://static.prod-images.emergentagent.com/jobs/fed2f266-ccb1-4335-b90b-dbf533b58a4d/images/9bcf421b60e0fd93b1da63137afea5fffffdb181cac293c7e1104fc0f4996865.png",
+        "description": "Medical doodle pattern background (capsules, syringes, stethoscopes) - use at 0.05 opacity for chat wallpaper"
+      },
+      {
+        "url": "https://static.prod-images.emergentagent.com/jobs/fed2f266-ccb1-4335-b90b-dbf533b58a4d/images/1f764459456fde670c6f40a335eb4faf462c0644d102c92392d15441cfe59a58.png",
+        "description": "Light mode ultra-modern liquid glass background"
+      },
+      {
+        "url": "https://static.prod-images.emergentagent.com/jobs/fed2f266-ccb1-4335-b90b-dbf533b58a4d/images/6bf14f5b56501444088c65730114e2c7ae9ad29ec3e1bc566725b911fea41aa4.png",
+        "description": "Dark mode premium gradient background with ethereal neon waves"
+      }
+    ],
+    "doctor_avatars": [
+      {
+        "url": "https://images.unsplash.com/photo-1612531385446-f7e6d131e1d0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHw0fHxhcmFiJTIwZG9jdG9yJTIwcG9ydHJhaXQlMjBmcmllbmRseSUyMHByb2Zlc3Npb25hbHxlbnwwfHx8fDE3Nzg5MDM0MjV8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Arab Doctor Avatar 1"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1700041785712-649e859d9909?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwzfHxhcmFiJTIwZG9jdG9yJTIwcG9ydHJhaXQlMjBmcmllbmRseSUyMHByb2Zlc3Npb25hbHxlbnwwfHx8fDE3Nzg5MDM0MjV8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Arab Doctor Avatar 2"
+      }
+    ],
+    "products": [
+      {
+        "url": "https://images.pexels.com/photos/6167872/pexels-photo-6167872.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Skincare product image 1"
+      },
+      {
+        "url": "https://images.pexels.com/photos/8101674/pexels-photo-8101674.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Skincare product image 2"
+      }
+    ],
+    "pharmacy_interiors": [
+      {
+        "url": "https://images.unsplash.com/photo-1576602976047-174e57a47881?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDR8MHwxfHNlYXJjaHwxfHxwaGFybWFjeSUyMG1vZGVybiUyMGludGVyaW9yJTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3Nzg5MDM0MjV8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Pharmacy Background"
+      }
+    ]
+  },
+  "testing_attributes": {
+    "rule": "All interactive and key informational elements MUST include a data-testid attribute.",
+    "convention": "kebab-case, role-based",
+    "examples": [
+      "data-testid='triple-gate-home-visit'",
+      "data-testid='doctor-card-book-btn'",
+      "data-testid='theme-toggle-btn'"
+    ]
+  },
+  "internationalization": {
+    "default": "Arabic (RTL)",
+    "supported": [
+      "ar",
+      "en",
+      "ur"
+    ],
+    "rtl_rules": "Doctor avatar on the right, text starts from the right. 'Book Now' button on bottom-left. Icons and chevrons must flip for RTL."
+  },
+  "instructions_to_main_agent": [
+    "Build the React Native Expo app using standard .js files. Ensure RTL layout works perfectly via I18nManager and standard direction styling.",
+    "Create a Super Admin Web dashboard using React Web with Shadcn components, using the same Mint Green / Electric Blue palette.",
+    "Use 'Tajawal' font for all text to maintain brand consistency in AR, UR, and EN.",
+    "Implement the 'Ultra-Modern Glassmorphism' with blurred views. In React Native Expo, use expo-blur. In Web Admin, use backdrop-blur-xl bg-white/70.",
+    "For Dark Mode, use the glowing neon strokes on borders (1px solid #AAF0D1) and deep dark backgrounds (#0A0F1C).",
+    "Map markers should be glowing Neon Capsule/Syringe for Pharmacies and Stethoscope for Doctors.",
+    "Remember to include data-testid on every clickable/interactive element."
+  ]
+}
