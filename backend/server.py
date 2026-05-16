@@ -584,6 +584,13 @@ async def complete_appointment(appt_id: str, user=Depends(require_user)):
         {"id": appt_id},
         {"$set": {"status": "completed", "auto_close_at": close_at}}
     )
+    # Wire 30-min auto-close into chat room (room id = appointment id)
+    await db.chat_rooms.update_one(
+        {"id": appt_id},
+        {"$set": {"auto_close_at": close_at, "is_active": False},
+         "$setOnInsert": {"participants": [appt["patient_id"], appt["doctor_id"]], "created_at": now_utc()}},
+        upsert=True
+    )
     return {"ok": True, "auto_close_at": close_at}
 
 
