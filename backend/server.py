@@ -985,7 +985,7 @@ async def update_settings(data: Dict[str, Any], user=Depends(require_admin)):
 async def list_clinics():
     """Group doctors by hospital/clinic name and return as virtual clinic list"""
     pipeline = [
-        {"$match": {"hospital": {"$ne": None, "$ne": ""}, "status": "active"}},
+        {"$match": {"hospital": {"$nin": [None, ""]}, "status": "active"}},
         {"$group": {
             "_id": "$hospital",
             "doctors_count": {"$sum": 1},
