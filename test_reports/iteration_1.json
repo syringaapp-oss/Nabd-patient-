@@ -1,0 +1,48 @@
+{
+  "summary": "Backend testing for Nabd Healthcare Platform — 36/36 pytest tests passed (100%). Covered: health/root, auth (guest/register/login/me), reference data (cities=16, specialties=28, insurance=18, lab=49, radiology=21), doctors (list+filters+search+detail+onboarding), products (CRUD + alternatives + visual-search via OpenAI gpt-4o-mini Emergent LLM Key), appointments (create + guest-insurance block), orders (cash + total calc), health-passport (guest block + vitals + update), reviews (rating>=4 auto-approve, <4 pending moderation), tickets (priority mapping), admin (stats + verify/reject doctor + 403 for non-admin), chat (send/get + is_active flag).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/products/visual-search", "issue": "OpenAI Vision rejects tiny (1x1) base64 images with 500. Endpoint itself works fine with valid images (>=100x100). Consider adding image-size validation server-side and returning 400 with friendly message instead of 500."},
+      {"endpoint": "POST /api/appointments/{id}/complete", "issue": "Sets auto_close_at on the APPOINTMENT document, but chat auto-close logic in GET/POST /api/chats/{room_id}/messages reads auto_close_at from the CHAT ROOM document. There is no wiring that propagates the appointment's auto_close_at to the chat room, so the 30-min auto-close after appointment completion is NOT actually enforced. Tests verified endpoints execute, but the end-to-end auto-close-after-completion business rule is not implemented."},
+      {"endpoint": "POST /api/auth/register", "issue": "If a guest record exists for the same phone+role, it silently overwrites. Acceptable behavior but should be documented. No phone normalization/format validation."},
+      {"endpoint": "GET /api/doctors/{id}", "issue": "Returns 404 'Doctor not found' for missing doctor — OK, but note the doctor onboarding endpoint creates rows with status='pending_approval' which are still fetchable individually (correct), only excluded from the public list (correct)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_nabd_backend.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Wire up chat auto-close: when POST /api/appointments/{id}/complete is called, also set auto_close_at on the related chat_rooms document (e.g., room_id = appointment.id) so the 30-min auto-close rule actually blocks new messages.",
+    "Add server-side image validation in /api/products/visual-search to return 400 (not 500) when the uploaded image is too small/invalid for OpenAI Vision.",
+    "Consider adding phone-number normalization (E.164) and password strength validation in /auth/register.",
+    "Frontend EXPO env uses EXPO_PUBLIC_BACKEND_URL (Expo SDK convention) rather than EXPO_BACKEND_URL — review request asked for EXPO_BACKEND_URL. Frontend code must use process.env.EXPO_PUBLIC_BACKEND_URL accordingly."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 900 lines — consider splitting into routers (auth, doctors, products, appointments, admin, chat) once feature set stabilizes.",
+    "All endpoints correctly exclude MongoDB _id via projection or clean_doc(). Good.",
+    "JWT secret is read from .env (good); 30-day expiry is long-lived — fine for mobile but consider refresh-token pattern later.",
+    "CORS allow_origins=['*'] with allow_credentials=True is invalid per spec but works in practice; tighten in production.",
+    "WebSocket /api/ws/chat/{room_id} has NO auth — anyone can connect to any room. HIGH risk for production.",
+    "No rate-limiting on /api/tickets (public, unauthenticated) or /api/auth/* — could be abused.",
+    "Visual search catches all exceptions and returns generic 500; should distinguish image-validation errors from LLM errors."
+  ],
+  "updated_files": [
+    "/app/backend/tests/conftest.py (new)",
+    "/app/backend/tests/test_nabd_backend.py (new)"
+  ],
+  "success_rate": {"backend": "100% (36/36)", "frontend": "not tested (backend-only request)"},
+  "seed_data_creation": "No fixtures created in MongoDB beyond tests that register TEST_-prefixed patients, post tickets/reviews, and create pending doctors. These are idempotent/cumulative — safe to keep.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 36 backend tests in /app/backend/tests/test_nabd_backend.py pass. Admin credentials phone=+966500000000 password=Admin@123. EXPO_PUBLIC_BACKEND_URL is the public base URL. Visual search requires a real image (>=~50px). Chat auto-close-after-appointment-completion is NOT actually wired between appointment doc and chat_rooms doc — verify when retesting if main agent addresses this.",
+  "rca_of_issue": "Visual search 500 with tiny PNG: OpenAI Vision API rejects 1x1 px PNG as 'unsupported image'. Endpoint logic is sound; just needs minimum-size guard. Confirmed working with 100x100 PNG (returns identified + matches structure)."
+}
