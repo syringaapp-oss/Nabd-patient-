@@ -52,6 +52,7 @@ type Ctx = {
   removeFromCart: (medicine_id: string) => void;
   setPharmacy: (pharmacy_id: string | undefined) => void;
   clearCart: () => void;
+  cartQtyOf: (medicine_id: string) => number;
   // delivery profile (persisted)
   deliveryProfile: DeliveryProfile;
   saveDeliveryProfile: (p: DeliveryProfile) => Promise<void>;
@@ -201,6 +202,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     login, register, guestLogin, logout, refresh,
     changeLang,
     addToCart, addCustomItem, updateQty, removeFromCart, setPharmacy, clearCart,
+    cartQtyOf: (mid: string) => (cart.items.find((i) => i.medicine_id === mid)?.qty || 0),
     deliveryProfile, saveDeliveryProfile,
   }), [user, token, booting, lang, cart, deliveryProfile]);
 

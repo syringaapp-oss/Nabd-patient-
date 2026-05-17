@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search as SearchIcon, ShoppingCart, X, Truck, Upload, Camera, RotateCcw, Plus } from 'lucide-react-native';
+import { Search as SearchIcon, ShoppingCart, X, Truck, Upload, Camera, RotateCcw, Plus, Minus } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -28,7 +28,7 @@ const CAT_ICONS: Record<string, string> = { medications: '💊', vitamins: '🌿
 export default function PharmacyTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { cart, addToCart } = useApp();
+  const { cart, addToCart, updateQty, cartQtyOf } = useApp();
   const { connected } = useSocket();
 
   const [q, setQ] = useState('');
@@ -180,26 +180,38 @@ export default function PharmacyTab() {
           </GlassCard>
         ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {allMeds.map((m) => (
-              <TouchableOpacity key={m.id} onPress={() => router.push(`/product/${m.id}` as any)} style={styles.medCard} activeOpacity={0.85}>
-                <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 36 }}>💊</Text></View>
-                <Text numberOfLines={2} style={styles.medName}>{m.name_ar}</Text>
-                {!!m.active_ingredient && <Text numberOfLines={1} style={styles.medIng}>{m.active_ingredient}</Text>}
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                  <Text style={styles.medPrice}>{m.price} {t('common.currency')}</Text>
-                  {m.requires_prescription && <View style={styles.rxPill}><Text style={styles.rxPillTxt}>Rx</Text></View>}
-                </View>
-                {/* Quick add (+) — no need to enter product page */}
-                <TouchableOpacity
-                  onPress={(e: any) => { e.stopPropagation && e.stopPropagation(); addToCart({ medicine_id: m.id, name_ar: m.name_ar, name_en: m.name_en, price: m.price, qty: 1, requires_prescription: !!m.requires_prescription, category: m.category, active_ingredient: m.active_ingredient }); }}
-                  style={styles.quickAdd}
-                  accessibilityLabel={t('pharmacy.quick_add')}
-                  hitSlop={8}
-                >
-                  <Plus color="#fff" size={18} />
+            {allMeds.map((m) => {
+              const qty = cartQtyOf(m.id);
+              return (
+              <View key={m.id} style={styles.medCard}>
+                <TouchableOpacity onPress={() => router.push(`/product/${m.id}` as any)} activeOpacity={0.85}>
+                  <View style={{ alignItems: 'center' }}><Text style={{ fontSize: 36 }}>💊</Text></View>
+                  <Text numberOfLines={2} style={styles.medName}>{m.name_ar}</Text>
+                  {!!m.active_ingredient && <Text numberOfLines={1} style={styles.medIng}>{m.active_ingredient}</Text>}
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+                    <Text style={styles.medPrice}>{m.price} {t('common.currency')}</Text>
+                    {m.requires_prescription && <View style={styles.rxPill}><Text style={styles.rxPillTxt}>Rx</Text></View>}
+                  </View>
                 </TouchableOpacity>
-              </TouchableOpacity>
-            ))}
+                {qty === 0 ? (
+                  <TouchableOpacity
+                    onPress={() => addToCart({ medicine_id: m.id, name_ar: m.name_ar, name_en: m.name_en, price: m.price, qty: 1, requires_prescription: !!m.requires_prescription, category: m.category, active_ingredient: m.active_ingredient })}
+                    style={styles.quickAdd}
+                    accessibilityLabel={t('pharmacy.quick_add')}
+                    hitSlop={8}
+                  >
+                    <Plus color="#fff" size={18} />
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.stepper}>
+                    <TouchableOpacity onPress={() => updateQty(m.id, qty - 1)} hitSlop={6}><Minus color={Theme.primary} size={14} /></TouchableOpacity>
+                    <Text style={styles.stepperQty}>{qty}</Text>
+                    <TouchableOpacity onPress={() => updateQty(m.id, qty + 1)} hitSlop={6}><Plus color={Theme.primary} size={14} /></TouchableOpacity>
+                  </View>
+                )}
+              </View>
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -255,4 +267,6 @@ const styles = StyleSheet.create({
   rxPill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: Theme.dangerSoft },
   rxPillTxt: { color: Theme.danger, fontSize: 10, fontWeight: '800' },
   quickAdd: { position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: 999, backgroundColor: Theme.primary, alignItems: 'center', justifyContent: 'center' },
+  stepper: { position: 'absolute', top: 6, right: 6, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 999, backgroundColor: Theme.primarySoft, borderWidth: 1, borderColor: Theme.primary },
+  stepperQty: { color: Theme.primary, fontWeight: '900', fontSize: 12, minWidth: 14, textAlign: 'center' },
 });
