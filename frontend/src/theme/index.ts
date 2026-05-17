@@ -1,68 +1,51 @@
-export type Theme = "light" | "dark";
-
-export const COLORS = {
-  primary: "#AAF0D1",
-  primaryDark: "#7FE8B6",
-  secondary: "#2E5BFF",
-  secondaryLight: "#5B7FFF",
-  light: {
-    bg: "#F7F9FC",
-    bgAlt: "#EEF2F8",
-    surface: "#FFFFFF",
-    glass: "rgba(255, 255, 255, 0.75)",
-    border: "rgba(170, 240, 209, 0.6)",
-    text: "#1A1A1A",
-    textSub: "#4A4A4A",
-    textMuted: "#8A8A8A",
-    danger: "#E74C3C",
-    success: "#27AE60",
-    warning: "#F39C12",
-  },
-  dark: {
-    bg: "#0A0F1C",
-    bgAlt: "#0E152A",
-    surface: "#141B30",
-    glass: "rgba(20, 25, 40, 0.65)",
-    border: "rgba(170, 240, 209, 0.8)",
-    text: "#FFFFFF",
-    textSub: "#B0B5C0",
-    textMuted: "#737A8A",
-    danger: "#FF6B6B",
-    success: "#5EE0A1",
-    warning: "#FFB347",
-  },
-  star: "#FFD700",
+export const Theme = {
+  // Brand palette — modern medical Glassmorphism
+  bg: '#0A0F1E',
+  bgGradient: ['#0A0F1E', '#0F172A', '#1B0E2D'] as const,
+  surface: 'rgba(255,255,255,0.06)',
+  surfaceStrong: 'rgba(255,255,255,0.10)',
+  border: 'rgba(255,255,255,0.12)',
+  text: '#F8FAFC',
+  textMuted: '#94A3B8',
+  textSubtle: '#64748B',
+  primary: '#22D3EE',     // cyan
+  primaryDark: '#0891B2',
+  accent: '#AAF0D1',      // mint
+  accentDark: '#10B981',
+  danger: '#F87171',
+  warning: '#FBBF24',
+  success: '#34D399',
+  pink: '#F472B6',
+  purple: '#A78BFA',
+  rose: '#FB7185',
+  // Common spacing (8pt grid)
+  s: 8, m: 16, l: 24, xl: 32, xxl: 48,
+  // Radius
+  r: 14, rL: 20, rXL: 28, rPill: 999,
 };
 
-export const getColors = (theme: Theme) => ({
-  ...COLORS[theme],
-  primary: COLORS.primary,
-  primaryDark: COLORS.primaryDark,
-  secondary: COLORS.secondary,
-  secondaryLight: COLORS.secondaryLight,
-  star: COLORS.star,
-});
-
-export const RADIUS = {
-  sm: 12,
-  md: 16,
-  lg: 20,
-  xl: 24,
-  xxl: 32,
-  full: 999,
+export const STATE_COLOR: Record<string, string> = {
+  CREATED: '#22D3EE',
+  VALIDATED: '#22D3EE',
+  PHARMACY_RECEIVED: '#A78BFA',
+  ACCEPTED: '#34D399',
+  PREPARING: '#A78BFA',
+  READY_FOR_DISPATCH: '#FBBF24',
+  ASSIGNED_TO_DELIVERY: '#FBBF24',
+  OUT_FOR_DELIVERY: '#22D3EE',
+  DELIVERED: '#34D399',
+  CANCELLED: '#F87171',
+  REJECTED: '#F87171',
+  ESCALATED_TO_ADMIN: '#FBBF24',
+  PARTIALLY_FULFILLED: '#A78BFA',
 };
 
-export const SPACING = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  base: 16,
-  lg: 20,
-  xl: 24,
-  xxl: 32,
-};
-
-export const FONT = {
-  // Use system font - Tajawal can be loaded later if needed
-  family: undefined,
-};
+export const ORDER_FLOW: string[] = [
+  'CREATED',
+  'PHARMACY_RECEIVED',
+  'ACCEPTED',
+  'PREPARING',
+  'READY_FOR_DISPATCH',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+];

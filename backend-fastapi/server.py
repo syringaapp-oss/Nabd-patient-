@@ -35,6 +35,11 @@ client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
 
 app = FastAPI(title="Nabd Healthcare API")
+
+# ============ Mount NestJS proxy BEFORE FastAPI's own routes ============
+from nestjs_proxy import proxy_router as _nest_proxy_router
+app.include_router(_nest_proxy_router)
+
 api = APIRouter(prefix="/api")
 
 logger = logging.getLogger("nabd")

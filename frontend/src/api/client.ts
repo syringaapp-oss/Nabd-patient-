@@ -1,56 +1,107 @@
-import { storage } from "@/src/utils/storage";
+/**
+ * Centralized HTTP client. ALL backend calls MUST go through this module.
+ * Talks to NestJS via the FastAPI proxy: <BACKEND>/api/v2/…
+ */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const BASE_URL = process.env.EXPO_PUBLIC_BACKEND_URL || "";
+const BASE = (process.env.EXPO_PUBLIC_BACKEND_URL || 'https://flutter-pharmacy.preview.emergentagent.com').replace(/\/$/, '');
+export const API_BASE = `${BASE}/api/v2`;
+export const TOKEN_KEY = 'nabd_token';
 
-export class ApiClient {
-  private token: string | null = null;
+let inMemoryToken: string | null = null;
 
-  async setToken(t: string | null) {
-    this.token = t;
-    if (t) await storage.setItem("nabd_token", t);
-    else await storage.removeItem("nabd_token");
+export async function getToken(): Promise<string | null> {
+  if (inMemoryToken !== null) return inMemoryToken;
+  try {
+    const v = await AsyncStorage.getItem(TOKEN_KEY);
+    inMemoryToken = v;
+    return v;
+  } catch {
+    return null;
   }
+}
+export async function setToken(t: string | null) {
+  inMemoryToken = t;
+  try {
+    if (t) await AsyncStorage.setItem(TOKEN_KEY, t);
+    else await AsyncStorage.removeItem(TOKEN_KEY);
+  } catch {}
+}
 
-  async loadToken() {
-    const t = await storage.getItem<string>("nabd_token", "");
-    this.token = t || null;
-    return this.token;
+async function request<T = any>(method: string, path: string, body?: any, opts: { silent?: boolean } = {}): Promise<T> {
+  const url = `${API_BASE}${path}`;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  const token = await getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch (e: any) {
+    throw new ApiError('network', e?.message || 'Network error', 0);
   }
+  const text = await res.text();
+  let data: any = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { data = text; }
+  }
+  if (!res.ok) {
+    const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
+    throw new ApiError('api', Array.isArray(msg) ? msg.join(', ') : String(msg), res.status, data);
+  }
+  return data as T;
+}
 
-  private headers(): Record<string, string> {
-    const h: Record<string, string> = { "Content-Type": "application/json" };
-    if (this.token) h["Authorization"] = `Bearer ${this.token}`;
-    return h;
-  }
-
-  async request<T = any>(path: string, options: RequestInit = {}): Promise<T> {
-    const url = `${BASE_URL}/api${path}`;
-    const res = await fetch(url, {
-      ...options,
-      headers: { ...this.headers(), ...(options.headers || {}) },
-    });
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new Error(txt || `HTTP ${res.status}`);
-    }
-    return res.json();
-  }
-
-  get<T = any>(path: string) {
-    return this.request<T>(path, { method: "GET" });
-  }
-  post<T = any>(path: string, body?: any) {
-    return this.request<T>(path, { method: "POST", body: JSON.stringify(body || {}) });
-  }
-  del<T = any>(path: string) {
-    return this.request<T>(path, { method: "DELETE" });
-  }
-  patch<T = any>(path: string, body?: any) {
-    return this.request<T>(path, { method: "PATCH", body: JSON.stringify(body || {}) });
-  }
-  put<T = any>(path: string, body?: any) {
-    return this.request<T>(path, { method: "PUT", body: JSON.stringify(body || {}) });
+export class ApiError extends Error {
+  constructor(public kind: 'network' | 'api', message: string, public status: number, public data?: any) {
+    super(message);
   }
 }
 
-export const api = new ApiClient();
+export const api = {
+  base: API_BASE,
+  get: <T = any>(p: string) => request<T>('GET', p),
+  post: <T = any>(p: string, b?: any) => request<T>('POST', p, b),
+  patch: <T = any>(p: string, b?: any) => request<T>('PATCH', p, b),
+  del: <T = any>(p: string) => request<T>('DELETE', p),
+  // High-level helpers
+  auth: {
+    login: (phone: string, password: string) => request('POST', '/auth/login', { phone, password }),
+    register: (data: any) => request('POST', '/auth/register', data),
+    guest: (phone?: string) => request('POST', '/auth/guest', { phone }),
+    me: () => request('GET', '/auth/me'),
+  },
+  i18n: {
+    bundle: (lang: string) => request('GET', `/i18n?lang=${lang}`),
+  },
+  medicines: {
+    list: (search = '', category = '') => request('GET', `/medicines?search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}`),
+    one: (id: string) => request('GET', `/medicines/${id}`),
+    alternatives: (id: string) => request('GET', `/medicines/${id}/alternatives`),
+    addManual: (data: any) => request('POST', '/medicines/manual-entry', data),
+  },
+  providers: {
+    list: (type?: string, city?: string) => {
+      const q = new URLSearchParams();
+      if (type) q.set('type', type);
+      if (city) q.set('city', city);
+      return request('GET', `/providers${q.toString() ? '?' + q : ''}`);
+    },
+    one: (id: string) => request('GET', `/providers/${id}`),
+  },
+  orders: {
+    mine: () => request('GET', '/orders/mine'),
+    one: (id: string) => request('GET', `/orders/${id}`),
+    create: (data: any) => request('POST', '/orders/create', data),
+    cancel: (id: string, reason = 'patient-cancel') => request('POST', `/orders/${id}/cancel`, { reason }),
+    reorder: (id: string) => request('POST', `/orders/${id}/reorder`),
+  },
+  emergency: {
+    trigger: (data: any) => request('POST', '/emergency/trigger', data),
+  },
+  prescriptions: {
+    mine: () => request('GET', '/prescriptions/mine'),
+  },
+  notifications: {
+    list: () => request('GET', '/notifications'),
+  },
+};

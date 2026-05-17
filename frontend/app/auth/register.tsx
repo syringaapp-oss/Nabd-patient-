@@ -1,85 +1,69 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useApp } from "@/src/contexts/AppContext";
-import { api } from "@/src/api/client";
-import { storage } from "@/src/utils/storage";
-import { AppBackground } from "@/src/components/AppBackground";
-import { GlassCard } from "@/src/components/GlassCard";
-import { Button } from "@/src/components/Button";
-import { COLORS, RADIUS, SPACING } from "@/src/theme";
+import React, { useState } from 'react';
+import { View, Text, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useApp } from '@/src/contexts/AppContext';
+import { ScreenGradient } from '@/src/components/ScreenGradient';
+import { GlassCard } from '@/src/components/GlassCard';
+import { PrimaryButton } from '@/src/components/PrimaryButton';
+import { Theme } from '@/src/theme';
+import { t, isRTL } from '@/src/i18n';
 
-export default function RegisterScreen() {
-  const { t, colors, rtl, setUser } = useApp();
+export default function Register() {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
+  const insets = useSafeAreaInsets();
+  const { register } = useApp();
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('+966');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
 
-  const doRegister = async () => {
-    if (!name || !phone || !password) {
-      Alert.alert(t("error"), t("errors.fields_required"));
-      return;
+  const onSubmit = async () => {
+    if (!name.trim() || phone.length < 8 || password.length < 6) {
+      setErr(t('auth.invalid_credentials')); return;
     }
-    setBusy(true);
+    setErr(''); setBusy(true);
     try {
-      const res = await api.post("/auth/register", { full_name: name, phone, password, role: "patient" });
-      await api.setToken(res.token);
-      setUser(res.user);
-      await storage.setItem("nabd_onboarded", true);
-      router.replace("/(patient)/home");
-    } catch (e: any) {
-      Alert.alert(t("error"), e.message);
-    } finally {
-      setBusy(false);
-    }
+      await register({ full_name: name.trim(), phone: phone.trim(), password });
+      router.replace('/(tabs)/home');
+    } catch (e: any) { setErr(e?.message || t('common.error')); }
+    finally { setBusy(false); }
   };
 
   return (
-    <AppBackground>
-      <SafeAreaView style={{ flex: 1 }}>
-        <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
-          <Pressable testID="back-btn" onPress={() => router.back()}>
-            <GlassCard style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 20, alignSelf: rtl ? "flex-end" : "flex-start" }}>
-              <Ionicons name={rtl ? "chevron-forward" : "chevron-back"} size={20} color={colors.text} />
-            </GlassCard>
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ padding: SPACING.lg, flex: 1, justifyContent: "center" }}>
-          <Text style={{ color: colors.text, fontSize: 28, fontWeight: "900", textAlign: "center", marginBottom: SPACING.lg }}>
-            {t("onboarding.create_account")}
-          </Text>
-          <GlassCard style={{ padding: SPACING.lg, gap: SPACING.md }}>
-            <Input testID="reg-name" label={t("contact.name")} value={name} onChange={setName} rtl={rtl} colors={colors} />
-            <Input testID="reg-phone" label={t("contact.phone")} value={phone} onChange={setPhone} rtl={rtl} colors={colors} keyboardType="phone-pad" />
-            <Input testID="reg-password" label={t("doctor_signup.password")} value={password} onChange={setPassword} rtl={rtl} colors={colors} secure />
-            <Button testID="reg-submit" title={t("onboarding.create_account")} fullWidth onPress={doRegister} loading={busy} />
-            <Pressable testID="go-login" onPress={() => router.replace("/auth/login")}>
-              <Text style={{ color: COLORS.secondary, textAlign: "center", fontWeight: "700" }}>{t("onboarding.login")} →</Text>
-            </Pressable>
+    <ScreenGradient>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
+          <Text style={styles.brand}>{t('auth.register')}</Text>
+          <Text style={styles.tag}>{t('auth.welcome')}</Text>
+          <GlassCard style={{ padding: 22, marginTop: 24 }}>
+            <Text style={styles.label}>{t('auth.full_name')}</Text>
+            <TextInput style={[styles.input, { textAlign: isRTL() ? 'right' : 'left' }]} value={name} onChangeText={setName} placeholder="…" placeholderTextColor={Theme.textSubtle} />
+            <Text style={styles.label}>{t('auth.phone')}</Text>
+            <TextInput style={[styles.input, { textAlign: 'left' }]} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholderTextColor={Theme.textSubtle} />
+            <Text style={styles.label}>{t('auth.password')}</Text>
+            <TextInput style={[styles.input, { textAlign: isRTL() ? 'right' : 'left' }]} value={password} onChangeText={setPassword} secureTextEntry placeholder="••••••••" placeholderTextColor={Theme.textSubtle} />
+            {!!err && <Text style={styles.err}>{err}</Text>}
+            <View style={{ marginTop: 18 }}>
+              <PrimaryButton title={t('auth.register')} onPress={onSubmit} loading={busy} />
+            </View>
+            <TouchableOpacity onPress={() => router.replace('/auth/login')} style={{ marginTop: 18 }}>
+              <Text style={styles.linkText}>{t('auth.have_account')} <Text style={{ color: Theme.accent, fontWeight: '800' }}>{t('auth.login')}</Text></Text>
+            </TouchableOpacity>
           </GlassCard>
         </ScrollView>
-      </SafeAreaView>
-    </AppBackground>
-  );
-}
-
-function Input({ label, value, onChange, keyboardType, rtl, colors, secure, testID }: any) {
-  return (
-    <View>
-      <Text style={[styles.lbl, { color: colors.textSub }]}>{label}</Text>
-      <View style={styles.inputBox}>
-        <TextInput testID={testID} value={value} onChangeText={onChange} keyboardType={keyboardType} secureTextEntry={secure} style={[styles.input, { color: colors.text, textAlign: rtl ? "right" : "left" }]} />
-      </View>
-    </View>
+      </KeyboardAvoidingView>
+    </ScreenGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  lbl: { fontSize: 12, marginBottom: 4, fontWeight: "600" },
-  inputBox: { borderWidth: 1, borderColor: "rgba(170,240,209,0.5)", borderRadius: RADIUS.md, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: "rgba(255,255,255,0.5)" },
-  input: { fontSize: 14, minHeight: 36, outlineStyle: "none" as any },
+  scroll: { paddingHorizontal: 20 },
+  brand: { color: Theme.text, fontWeight: '900', fontSize: 28, textAlign: 'center' },
+  tag: { color: Theme.textMuted, fontSize: 13, marginTop: 4, textAlign: 'center' },
+  label: { color: Theme.textMuted, fontSize: 12, marginBottom: 6, marginTop: 8 },
+  input: { backgroundColor: 'rgba(255,255,255,0.06)', borderColor: Theme.border, borderWidth: 1, borderRadius: Theme.r, paddingHorizontal: 14, paddingVertical: 12, color: Theme.text, fontSize: 15 },
+  err: { color: Theme.danger, fontSize: 12, marginTop: 12, textAlign: 'center' },
+  linkText: { color: Theme.textMuted, fontSize: 13, textAlign: 'center' },
 });

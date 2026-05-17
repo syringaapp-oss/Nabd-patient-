@@ -82,4 +82,74 @@ export class MedicinesService {
   async pendingReview() {
     return this.model.find({ verified: false, source: { $ne: 'master' } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(200);
   }
+
+  // ============ BULK IMPORT (CSV / JSON) ============
+  /**
+   * Bulk imports stay UNVERIFIED until admin approves them — they're operational
+   * (returned in search) but flagged so the admin can validate.
+   */
+  async bulkImport(rows: any[], byUserId: string, byRole: string, autoApprove = false) {
+    const created: any[] = [];
+    const failed: any[] = [];
+    for (const r of rows) {
+      try {
+        const name_ar = String(r.name_ar || r['name ar'] || r['اسم عربي'] || '').trim();
+        if (!name_ar) { failed.push({ row: r, error: 'missing name_ar' }); continue; }
+        const doc: any = {
+          name_ar,
+          name_en: String(r.name_en || r['name en'] || r['english name'] || '').trim() || undefined,
+          active_ingredient: String(r.active_ingredient || r['active ingredient'] || r['المادة الفعالة'] || '').trim() || undefined,
+          manufacturer: String(r.manufacturer || r['الشركة'] || '').trim() || undefined,
+          category: String(r.category || 'medications').trim() || 'medications',
+          price: Number(r.price ?? r['السعر'] ?? 0) || 0,
+          description_ar: r.description_ar || undefined,
+          description_en: r.description_en || undefined,
+          requires_prescription: !!(r.requires_prescription === true || String(r.requires_prescription || '').toLowerCase() === 'true' || r['rx'] === '1'),
+          image: r.image || undefined,
+          source: 'bulk_import',
+          created_by_user_id: byUserId,
+          created_by_role: byRole,
+          verified: !!autoApprove,
+          approved_at: autoApprove ? new Date() : undefined,
+          approved_by: autoApprove ? byUserId : undefined,
+        };
+        // Upsert by name_ar to avoid duplicates
+        const m = await this.model.findOneAndUpdate(
+          { name_ar: doc.name_ar },
+          { $setOnInsert: doc },
+          { upsert: true, new: true, projection: { _id: 0, __v: 0 } },
+        );
+        created.push(m);
+        if (!autoApprove) this.events.emit(EVENTS.MEDICINE_PENDING_REVIEW, { medicine_id: m.id, by_role: byRole });
+      } catch (e: any) {
+        failed.push({ row: r, error: e.message });
+      }
+    }
+    return { ok: true, imported: created.length, failed: failed.length, failed_rows: failed.slice(0, 20), needs_review: !autoApprove };
+  }
+
+  parseCsv(csv: string): any[] {
+    const lines = csv.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) return [];
+    const headers = this.splitCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
+    return lines.slice(1).map((line) => {
+      const cells = this.splitCsvLine(line);
+      const obj: any = {};
+      headers.forEach((h, i) => { obj[h] = (cells[i] || '').trim(); });
+      return obj;
+    });
+  }
+  private splitCsvLine(line: string): string[] {
+    const out: string[] = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') { inQ = !inQ; }
+      else if (c === ',' && !inQ) { out.push(cur); cur = ''; }
+      else { cur += c; }
+    }
+    out.push(cur);
+    return out;
+  }
 }

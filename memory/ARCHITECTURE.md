@@ -1,67 +1,67 @@
-# Nabd Healthcare OS - Architecture & Credentials (NestJS Core)
+# Nabd Healthcare OS - Architecture & Rulebook (NestJS Core)
 
 ## Architecture
-- **Legacy (Stable)**: `/app/backend-fastapi/` → FastAPI on `http://localhost:8001` (preserved, NOT modified)
-- **Core (Future)**: `/app/backend/` → NestJS on `http://localhost:8002` (event-driven, state machines)
-- **Patient Frontend**: `/app/frontend/` (Expo, to be moved to `/app/apps/patient/` in next session)
-- **Provider App**: `/app/apps/provider/` (TODO - next session)
-- **Admin Web**: `/app/apps/admin-web/` (TODO - Next.js next session)
+- **Legacy (Stable, fallback)**: `/app/backend-fastapi/` → FastAPI on `http://localhost:8001`
+   - Now also acts as **public reverse-proxy** for new NestJS endpoints via `/api/v2/*`
+- **Core (Future)**: `/app/backend/` → NestJS on `http://localhost:8002`
+   - Event-driven + state machines + WebSocket
+- **Patient Frontend**: `/app/frontend/` (Expo) — symlinked as `/app/apps/patient/`
+- **Provider App**: `/app/apps/provider/` (TODO future)
+- **Admin Web**: `/app/apps/admin-web/` (Next.js, runs locally on 3001)
 
-## NestJS Modules Built (10 modules)
-✅ AuthModule (JWT + register/login/guest/me)
-✅ UsersModule (profile + admin user mgmt)
-✅ MedicinesModule (master DB + manual entry + admin review queue)
-✅ PrescriptionsModule (state machine + manual entries + substitution)
-✅ OrdersModule (full state machine with 14 states + admin override)
-✅ EmergencyModule (state machine + admin dispatch)
-✅ AiModule (triage + voice + OCR - rule-based stubs)
-✅ NotificationsModule (auto-notify via @OnEvent + OneSignal stub)
-✅ RealtimeModule (WebSocket Gateway: user/role/channel rooms)
-✅ I18nCoreModule (centralized AR/EN/UR dictionary + /api/i18n)
+## Public Routing
+- `/api/*` → FastAPI (port 8001) — legacy endpoints
+- `/api/v2/*` → proxied by FastAPI to NestJS (port 8002) — new endpoints
 
-## State Machines Enforced
-- **OrderState**: 14 states, 13 events emitted, admin can override
-- **PrescriptionState**: 6 states
-- **EmergencyState**: 7 states with auto-progress
-- **MedicationDoseState**: 5 states
+## System Rules (DO NOT VIOLATE)
+1. **i18n**: Every user-facing string MUST come from the centralized dictionary at `/app/backend/src/modules/i18n/i18n.service.ts` mirrored in frontend `src/i18n/dict.ts`. NO HARDCODED STRINGS.
+2. **State Machines**: Every state transition MUST emit an event (`order.*`, `prescription.*`, `emergency.*`, `medicine.*`).
+3. **No partial implementations**: Every screen MUST have loading + empty + error states.
+4. **OneSignal disabled in native mode**: No Apple/Google native configs needed. The notification abstraction layer handles delivery (in-app feed + optional push).
+5. **Notification abstraction layer only**: All push/in-app notifications go through `NotificationsService.create({ title_key, body_key })`. Never call OneSignal/FCM directly elsewhere.
+6. **Medicines bulk import (CSV/JSON)** during dev: All imports go to admin review queue (`verified=false`), become operational immediately, public after admin approval.
+7. **Provider onboarding** supports BOTH self-registration AND admin-assisted creation. Status starts `PENDING` → admin approves → `ACTIVE`.
+8. **All imported data** (medicines, providers, etc.) MUST pass through validation + admin review queue before becoming publicly visible (verified=true / status=active).
+9. **AI is assistant only** — never blocks workflows or overrides doctor decisions.
 
-## Event-Driven Architecture
-- `EventEmitter2` global with wildcard pattern
-- Events emit on every state transition  
-- `NotificationsService` listens with `@OnEvent` and auto-creates DB notifications
-- `RealtimeGateway` listens and broadcasts to user/role channels via Socket.IO
-- All future modules just emit events - no coupling
+## Active Integrations
+| Integration | Status | Notes |
+|-------------|--------|-------|
+| Agora (Video/Voice) | APP_ID set: `63b22b9391654a1ca533f16ca8b6a7d2` | Token-less dev mode |
+| OneSignal | MOCKED (stub) | Abstraction layer always returns success; real keys to be wired later |
+| OpenAI (Emergent LLM key) | Configured | `sk-emergent-f61Bf8a98F7D0A0506` |
+| Google Maps | MOCKED | Static lat/lng for now |
 
 ## Admin Credentials
 - Phone: `+966500000000`
 - Password: `Admin@123`
-- Test patient: `+966509999999` / `Test@123`
 
-## Test Endpoints (NestJS on 8002)
-| Endpoint | Status |
-|----------|--------|
-| GET /api/ (health) | ✅ |
-| GET /api/i18n?lang=ar | ✅ AR/EN/UR dictionary |
-| POST /api/auth/login | ✅ JWT |
-| POST /api/auth/register | ✅ |
-| POST /api/ai/triage | ✅ Rule-based (Emergent LLM upgrade pending env) |
-| POST /api/orders/create | ✅ Auto-validates, emits events |
-| POST /api/emergency/trigger | ✅ Auto-progresses state, notifies admin |
-| GET /api/notifications | ✅ User+role auto-aggregation |
-| POST /api/admin/* | ✅ Role-guarded |
-| WebSocket /socket.io | ✅ JWT-authenticated, role/user rooms |
+## Test Patient (seed)
+- Phone: `+966509999999`
+- Password: `Test@123`
 
-## What's Still STUB (per blueprint instructions)
-- OneSignal push: keys needed (`__provide_later__`)
-- Emergent LLM real call: env var needs propagation from FastAPI
-- Agora: APP_ID set, token-less mode for dev
-- Maps: not wired (per user's request: integrate later)
+## Test Pharmacy (seed)
+- Phone: `+966555000001`
+- Password: `Pharm@123`
 
-## Next Sessions Roadmap
-1. **Session 2**: Wire frontend Patient app to NestJS endpoints + Socket.IO realtime
-2. **Session 3**: Build full Provider App (single app, role-based UI)
-3. **Session 4**: Next.js Admin Web Dashboard
-4. **Session 5**: OneSignal + Real Emergent LLM + Migration testing
+## Test Doctor (seed)
+- Phone: `+966544000001`
+- Password: `Doctor@123`
 
-## i18n Coverage
-Full dictionary at `/app/backend/src/modules/i18n/i18n.service.ts`. Every notification/state/UI string is a key. Frontend will fetch `/api/i18n?lang=ar` once at startup and cache.
+## Test Delivery Driver (seed)
+- Phone: `+966577000001`
+- Password: `Driver@123`
+
+## NestJS Modules (11 total)
+✅ AuthModule
+✅ UsersModule
+✅ MedicinesModule (+ bulk import)
+✅ PrescriptionsModule
+✅ OrdersModule
+✅ EmergencyModule
+✅ AiModule
+✅ NotificationsModule (with OneSignal stub)
+✅ RealtimeModule (WebSocket)
+✅ I18nCoreModule
+✅ ProvidersModule (NEW) — self + admin-assisted onboarding
+✅ SeedModule — seeds DB on startup if empty

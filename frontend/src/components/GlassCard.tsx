@@ -1,73 +1,22 @@
-import React from "react";
-import { View, StyleSheet, ViewStyle, Platform } from "react-native";
-import { BlurView } from "expo-blur";
-import { useApp } from "@/src/contexts/AppContext";
-import { RADIUS } from "@/src/theme";
+import React from 'react';
+import { View, StyleSheet, ViewStyle, StyleProp } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { Theme } from '@/src/theme';
 
-interface Props {
-  children: React.ReactNode;
-  style?: ViewStyle;
-  intensity?: number;
-  radius?: number;
-  neonBorder?: boolean;
-  testID?: string;
-}
+type Props = { children: React.ReactNode; style?: StyleProp<ViewStyle>; intensity?: number; tint?: 'light' | 'dark' | 'default' };
 
-export function GlassCard({ children, style, intensity = 30, radius = RADIUS.xl, neonBorder = true, testID }: Props) {
-  const { theme, colors } = useApp();
-  const tint = theme === "dark" ? "dark" : "light";
-
-  // Use BlurView on iOS/Android, fallback to translucent on web
-  if (Platform.OS === "web") {
-    return (
-      <View
-        testID={testID}
-        style={[
-          styles.base,
-          {
-            borderRadius: radius,
-            backgroundColor: colors.glass,
-            borderColor: neonBorder ? colors.border : "transparent",
-            borderWidth: neonBorder ? 1 : 0,
-            // @ts-ignore web-only
-            backdropFilter: "blur(20px)",
-            WebkitBackdropFilter: "blur(20px)",
-          },
-          style,
-        ]}
-      >
-        {children}
-      </View>
-    );
-  }
-
+export function GlassCard({ children, style, intensity = 30, tint = 'dark' }: Props) {
   return (
-    <View
-      testID={testID}
-      style={[
-        styles.base,
-        {
-          borderRadius: radius,
-          borderColor: neonBorder ? colors.border : "transparent",
-          borderWidth: neonBorder ? 1 : 0,
-          overflow: "hidden",
-        },
-        style,
-      ]}
-    >
-      <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFillObject} pointerEvents="none" />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.glass }]} pointerEvents="none" />
-      <View style={{ width: "100%" }}>{children}</View>
+    <View style={[styles.wrap, style]}>
+      <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFill} />
+      <View style={styles.tint} />
+      <View style={styles.inner}>{children}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  base: {
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    elevation: 6,
-  },
+  wrap: { borderRadius: Theme.rL, overflow: 'hidden', borderWidth: 1, borderColor: Theme.border, backgroundColor: 'rgba(255,255,255,0.04)' },
+  tint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(15,23,42,0.45)' },
+  inner: { padding: 0 },
 });

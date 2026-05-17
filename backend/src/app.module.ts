@@ -14,6 +14,8 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { I18nCoreModule } from './modules/i18n/i18n.module';
 import { AiModule } from './modules/ai/ai.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ProvidersModule } from './modules/providers/providers.module';
+import { SeedModule } from './modules/seed/seed.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -32,12 +34,14 @@ import { JwtAuthGuard } from './common/auth.guard';
     AuthModule,
     UsersModule,
     MedicinesModule,
+    ProvidersModule,
     PrescriptionsModule,
     OrdersModule,
     EmergencyModule,
     AiModule,
     NotificationsModule,
     RealtimeModule,
+    SeedModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

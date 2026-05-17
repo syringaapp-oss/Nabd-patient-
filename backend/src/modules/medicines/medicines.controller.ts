@@ -54,4 +54,18 @@ export class MedicinesController {
   update(@Param('id') id: string, @Body() body: any) {
     return this.svc.update(id, body);
   }
+
+  // ============ BULK IMPORT (CSV / JSON) ============
+  @Post('admin/import-json')
+  @Roles(UserRole.ADMIN)
+  importJson(@Body() body: { rows: any[]; auto_approve?: boolean }, @CurrentUser('id') by: string) {
+    return this.svc.bulkImport(body.rows || [], by, 'admin', !!body.auto_approve);
+  }
+
+  @Post('admin/import-csv')
+  @Roles(UserRole.ADMIN)
+  importCsv(@Body() body: { csv: string; auto_approve?: boolean }, @CurrentUser('id') by: string) {
+    const rows = this.svc.parseCsv(body.csv || '');
+    return this.svc.bulkImport(rows, by, 'admin', !!body.auto_approve);
+  }
 }

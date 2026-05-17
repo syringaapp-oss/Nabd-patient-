@@ -1,147 +1,102 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, Image, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useApp } from "@/src/contexts/AppContext";
-import { api } from "@/src/api/client";
-import { AppBackground } from "@/src/components/AppBackground";
-import { GlassCard } from "@/src/components/GlassCard";
-import { Button } from "@/src/components/Button";
-import { COLORS, RADIUS, SPACING } from "@/src/theme";
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { X } from 'lucide-react-native';
+import { ScreenGradient } from '@/src/components/ScreenGradient';
+import { GlassCard } from '@/src/components/GlassCard';
+import { PrimaryButton } from '@/src/components/PrimaryButton';
+import { LoadingState, ErrorState } from '@/src/components/States';
+import { Theme } from '@/src/theme';
+import { t, isRTL } from '@/src/i18n';
+import { api } from '@/src/api/client';
+import { useApp } from '@/src/contexts/AppContext';
 
-export default function ProductDetailScreen() {
+export default function ProductDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, colors, rtl, addToCart } = useApp();
   const router = useRouter();
-  const [product, setProduct] = useState<any>(null);
+  const insets = useSafeAreaInsets();
+  const { addToCart } = useApp();
+  const [m, setM] = useState<any>(null);
   const [alts, setAlts] = useState<any[]>([]);
-  const [showAlts, setShowAlts] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.get(`/products/${id}`).then(setProduct).catch(() => {});
-    api.get(`/products/${id}/alternatives`).then(setAlts).catch(() => {});
-  }, [id]);
+  const load = async () => {
+    setErr(null);
+    try {
+      const med = await api.medicines.one(String(id));
+      setM(med);
+      api.medicines.alternatives(String(id)).then((a) => setAlts(a || [])).catch(() => {});
+    } catch (e: any) { setErr(e?.message); }
+  };
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
 
-  if (!product) return <AppBackground><SafeAreaView style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><Text style={{ color: colors.text }}>{t("loading")}</Text></SafeAreaView></AppBackground>;
+  if (!m && !err) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><LoadingState /></View></ScreenGradient>;
+  if (err && !m) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><ErrorState message={err} onRetry={load} /></View></ScreenGradient>;
 
   return (
-    <AppBackground>
-      <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 150 }}>
-          <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
-            <Pressable testID="back-btn" onPress={() => router.back()}>
-              <GlassCard style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 20, alignSelf: rtl ? "flex-end" : "flex-start" }}>
-                <Ionicons name={rtl ? "chevron-forward" : "chevron-back"} size={20} color={colors.text} />
-              </GlassCard>
-            </Pressable>
-          </View>
-
-          {/* Image */}
-          <View style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.md }}>
-            {product.image ? (
-              <Image source={{ uri: product.image }} style={{ width: "100%", height: 280, borderRadius: RADIUS.xl }} />
-            ) : (
-              <View style={{ width: "100%", height: 280, borderRadius: RADIUS.xl, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" }}>
-                <Ionicons name="medical" size={64} color="#FFF" />
-              </View>
-            )}
-          </View>
-
-          {/* Info */}
-          <View style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.lg }}>
-            <Text style={{ color: colors.text, fontSize: 22, fontWeight: "900", textAlign: rtl ? "right" : "left" }}>{product.name_ar}</Text>
-            <Text style={{ color: colors.textSub, fontSize: 14, marginTop: 4, textAlign: rtl ? "right" : "left" }}>{product.name_en}</Text>
-
-            {product.active_ingredient ? (
-              <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 6, marginTop: SPACING.md }}>
-                <View style={{ backgroundColor: COLORS.secondary, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-                  <Text style={{ color: "#FFF", fontSize: 11, fontWeight: "800" }}>{t("product.active_ingredient")}</Text>
-                </View>
-                <Text style={{ color: colors.text, fontSize: 13, fontWeight: "700" }}>{product.active_ingredient}</Text>
-              </View>
-            ) : null}
-
-            <Text style={{ color: colors.textSub, fontSize: 14, marginTop: SPACING.md, lineHeight: 22, textAlign: rtl ? "right" : "left" }}>
-              {product.description_ar}
-            </Text>
-
-            {product.requires_prescription ? (
-              <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 6, marginTop: SPACING.md, backgroundColor: "rgba(243,156,18,0.2)", padding: 10, borderRadius: 12 }}>
-                <Ionicons name="warning" size={16} color="#F39C12" />
-                <Text style={{ color: "#F39C12", fontWeight: "700", fontSize: 12 }}>{t("product.requires_prescription")}</Text>
-              </View>
-            ) : null}
-          </View>
-
-          {/* Alternatives - show when needed */}
-          {(showAlts || !product.in_stock) && alts.length ? (
-            <View style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.lg }}>
-              <View style={{ flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: 6, marginBottom: SPACING.sm }}>
-                <Ionicons name="swap-horizontal" size={18} color={COLORS.secondary} />
-                <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16, textAlign: rtl ? "right" : "left" }}>
-                  {t("product.alternatives")} ({alts.length})
-                </Text>
-              </View>
-              <Text style={{ color: colors.textMuted, fontSize: 11, marginBottom: SPACING.sm, textAlign: rtl ? "right" : "left" }}>
-                جميع البدائل تحتوي على نفس المادة الفعالة
-              </Text>
-              {alts.map((a) => (
-                <Pressable key={a.id} testID={`alt-${a.id}`} onPress={() => router.replace(`/product/${a.id}`)}>
-                  <GlassCard style={{ padding: SPACING.md, marginBottom: SPACING.sm, flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", gap: SPACING.md }}>
-                    {a.image ? <Image source={{ uri: a.image }} style={{ width: 60, height: 60, borderRadius: 12 }} /> : (
-                      <View style={{ width: 60, height: 60, borderRadius: 12, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" }}><Ionicons name="medical" size={24} color="#FFF" /></View>
-                    )}
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.text, fontWeight: "800" }}>{a.name_ar}</Text>
-                      <Text style={{ color: COLORS.primaryDark, fontWeight: "800", marginTop: 4 }}>{a.price} ر.س</Text>
-                      {a.in_stock ? <Text style={{ color: "#27AE60", fontSize: 10, fontWeight: "700", marginTop: 2 }}>✓ متوفر</Text> : <Text style={{ color: "#F39C12", fontSize: 10, fontWeight: "700", marginTop: 2 }}>⚠ قد يكون ناقص</Text>}
-                    </View>
-                    <Pressable
-                      testID={`add-alt-${a.id}`}
-                      onPress={() => {
-                        addToCart({ product_id: a.id, name_ar: a.name_ar, price: a.price, qty: 1, image: a.image });
-                        Alert.alert("✓", "تمت إضافة البديل");
-                      }}
-                    >
-                      <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: COLORS.primary }}>
-                        <Ionicons name="add-circle" size={18} color="#0A0F1C" />
-                      </View>
-                    </Pressable>
-                  </GlassCard>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-        </ScrollView>
-
-        {/* Sticky CTA */}
-        <View style={[styles.sticky, { backgroundColor: colors.bg + "ee" }]}>
-          {alts.length > 0 ? (
-            <Pressable testID="show-alts-btn" onPress={() => setShowAlts(!showAlts)} style={{ flex: 1 }}>
-              <View style={{ paddingVertical: 12, borderRadius: 28, borderWidth: 1.5, borderColor: COLORS.secondary, alignItems: "center" }}>
-                <Text style={{ color: COLORS.secondary, fontWeight: "800", fontSize: 13 }}>{t("product.show_alternatives")}</Text>
-              </View>
-            </Pressable>
-          ) : null}
-          <View style={{ flex: 1 }}>
-            <Button
-              testID="add-to-cart-btn"
-              title={`${t("product.add_to_cart")} • ${product.price} ر.س`}
-              fullWidth
-              disabled={!product.in_stock}
-              onPress={() => {
-                addToCart({ product_id: product.id, name_ar: product.name_ar, price: product.price, qty: 1, image: product.image });
-                Alert.alert("✓", "تمت الإضافة");
-              }}
-            />
-          </View>
+    <ScreenGradient>
+      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}><X color={Theme.text} size={20} /></TouchableOpacity>
+        <View style={{ width: 40 }} />
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 100 }}>
+        <View style={{ alignItems: 'center', marginVertical: 10 }}>
+          <View style={styles.heroIcon}><Text style={{ fontSize: 90 }}>💊</Text></View>
         </View>
-      </SafeAreaView>
-    </AppBackground>
+        <Text style={styles.name}>{m.name_ar}</Text>
+        {!!m.name_en && <Text style={styles.nameEn}>{m.name_en}</Text>}
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 12 }}>
+          {m.requires_prescription && <View style={[styles.pill, { backgroundColor: 'rgba(248,113,113,0.15)' }]}><Text style={[styles.pillText, { color: Theme.danger }]}>{t('med.prescription_required')}</Text></View>}
+          {!m.verified && <View style={[styles.pill, { backgroundColor: 'rgba(251,191,36,0.15)' }]}><Text style={[styles.pillText, { color: Theme.warning }]}>{t('med.unverified')}</Text></View>}
+        </View>
+        <GlassCard style={{ padding: 18, marginTop: 20 }}>
+          {!!m.active_ingredient && <Row label="المادة الفعالة" value={m.active_ingredient} />}
+          {!!m.manufacturer && <Row label="الشركة" value={m.manufacturer} />}
+          <Row label="الفئة" value={t(`cat.${m.category}`)} />
+          <View style={styles.divider} />
+          <Row label="السعر" value={`${m.price} ${t('common.currency')}`} bold />
+        </GlassCard>
+        {alts.length > 0 && (
+          <>
+            <Text style={styles.section}>{t('med.alternatives') || 'البدائل'}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {alts.map((a) => (
+                <TouchableOpacity key={a.id} onPress={() => router.replace(`/product/${a.id}` as any)} style={styles.altCard}>
+                  <Text style={{ fontSize: 30, textAlign: 'center', marginBottom: 6 }}>💊</Text>
+                  <Text numberOfLines={2} style={{ color: Theme.text, fontWeight: '700', fontSize: 12 }}>{a.name_ar}</Text>
+                  <Text style={{ color: Theme.accent, fontWeight: '900', marginTop: 6 }}>{a.price}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </>
+        )}
+        <View style={{ marginTop: 22 }}>
+          <PrimaryButton title={t('med.add_to_cart')} onPress={() => { addToCart({ medicine_id: m.id, name_ar: m.name_ar, name_en: m.name_en, price: m.price, qty: 1, image: m.image }); router.back(); }} />
+        </View>
+      </ScrollView>
+    </ScreenGradient>
+  );
+}
+
+function Row({ label, value, bold }: any) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+      <Text style={{ color: bold ? Theme.text : Theme.textMuted, fontWeight: bold ? '900' : '500', fontSize: bold ? 16 : 13 }}>{label}</Text>
+      <Text style={{ color: bold ? Theme.accent : Theme.text, fontWeight: bold ? '900' : '700', fontSize: bold ? 18 : 13 }}>{value}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sticky: { position: "absolute", bottom: 0, left: 0, right: 0, padding: SPACING.lg, flexDirection: "row", gap: SPACING.md, alignItems: "center", borderTopWidth: 1, borderColor: "rgba(170,240,209,0.4)" },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
+  iconBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  heroIcon: { width: 160, height: 160, borderRadius: 36, backgroundColor: 'rgba(34,211,238,0.1)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(34,211,238,0.3)' },
+  name: { color: Theme.text, fontWeight: '900', fontSize: 22, textAlign: 'center', marginTop: 8 },
+  nameEn: { color: Theme.textMuted, fontSize: 14, textAlign: 'center', marginTop: 4 },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  pillText: { fontSize: 11, fontWeight: '800' },
+  divider: { height: 1, backgroundColor: Theme.border, marginVertical: 8 },
+  section: { color: Theme.textMuted, fontWeight: '800', fontSize: 12, marginTop: 22, marginBottom: 8, letterSpacing: 1 },
+  altCard: { width: 110, padding: 12, borderRadius: Theme.r, borderWidth: 1, borderColor: Theme.border, backgroundColor: 'rgba(255,255,255,0.05)' },
 });

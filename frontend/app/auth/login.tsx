@@ -1,121 +1,94 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useApp } from "@/src/contexts/AppContext";
-import { api } from "@/src/api/client";
-import { storage } from "@/src/utils/storage";
-import { AppBackground } from "@/src/components/AppBackground";
-import { GlassCard } from "@/src/components/GlassCard";
-import { Button } from "@/src/components/Button";
-import { COLORS, RADIUS, SPACING } from "@/src/theme";
+import React, { useState } from 'react';
+import { View, Text, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useApp } from '@/src/contexts/AppContext';
+import { ScreenGradient } from '@/src/components/ScreenGradient';
+import { GlassCard } from '@/src/components/GlassCard';
+import { PrimaryButton } from '@/src/components/PrimaryButton';
+import { Theme } from '@/src/theme';
+import { t, isRTL } from '@/src/i18n';
 
-export default function LoginScreen() {
-  const { t, colors, rtl, setUser } = useApp();
+export default function Login() {
   const router = useRouter();
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
+  const insets = useSafeAreaInsets();
+  const { login, guestLogin } = useApp();
+  const [phone, setPhone] = useState('+966509999999');
+  const [password, setPassword] = useState('Test@123');
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
 
-  const performLogin = async (p: string, pw: string) => {
-    setBusy(true);
+  const onSubmit = async () => {
+    setErr(''); setBusy(true);
     try {
-      const res = await api.post("/auth/login", { phone: p, password: pw });
-      await api.setToken(res.token);
-      setUser(res.user);
-      await storage.setItem("nabd_onboarded", true);
-      if (res.user.role === "admin") router.replace("/admin");
-      else if (res.user.role === "doctor") router.replace("/(provider)/dashboard");
-      else router.replace("/(patient)/home");
+      await login(phone.trim(), password);
+      router.replace('/(tabs)/home');
     } catch (e: any) {
-      Alert.alert(t("error"), e.message);
-    } finally {
-      setBusy(false);
-    }
+      setErr(e?.message || t('auth.invalid_credentials'));
+    } finally { setBusy(false); }
   };
-
-  const doLogin = async () => {
-    if (!phone || !password) {
-      Alert.alert(t("error"), t("errors.fields_required"));
-      return;
-    }
-    await performLogin(phone, password);
-  };
-
-  const quickLoginAdmin = async () => {
-    setPhone("+966500000000"); setPassword("Admin@123");
-    await performLogin("+966500000000", "Admin@123");
+  const onGuest = async () => {
+    setErr(''); setBusy(true);
+    try { await guestLogin(); router.replace('/(tabs)/home'); }
+    catch (e: any) { setErr(e?.message || t('common.error')); }
+    finally { setBusy(false); }
   };
 
   return (
-    <AppBackground>
-      <SafeAreaView style={{ flex: 1 }}>
-        <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
-          <Pressable testID="back-btn" onPress={() => router.back()}>
-            <GlassCard style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 20, alignSelf: rtl ? "flex-end" : "flex-start" }}>
-              <Ionicons name={rtl ? "chevron-forward" : "chevron-back"} size={20} color={colors.text} />
-            </GlassCard>
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 80, flexGrow: 1, justifyContent: "center" }}>
-          <Text style={{ color: colors.text, fontSize: 28, fontWeight: "900", textAlign: "center", marginBottom: SPACING.lg }}>
-            {t("onboarding.login")}
-          </Text>
-          <GlassCard style={{ padding: SPACING.lg, gap: SPACING.md }}>
-            <View>
-              <Text style={[styles.lbl, { color: colors.textSub }]}>{t("contact.phone")}</Text>
-              <View style={styles.inputBox}>
-                <TextInput testID="login-phone" value={phone} onChangeText={setPhone} placeholder="+966xxxxxxxxx" placeholderTextColor={colors.textMuted} keyboardType="phone-pad" style={[styles.input, { color: colors.text, textAlign: rtl ? "right" : "left" }]} />
-              </View>
-            </View>
-            <View>
-              <Text style={[styles.lbl, { color: colors.textSub }]}>{t("doctor_signup.password")}</Text>
-              <View style={styles.inputBox}>
-                <TextInput testID="login-password" value={password} onChangeText={setPassword} secureTextEntry style={[styles.input, { color: colors.text, textAlign: rtl ? "right" : "left" }]} />
-              </View>
-            </View>
-            <Button testID="login-submit" title={t("onboarding.login")} fullWidth onPress={doLogin} loading={busy} />
-            <Pressable testID="go-register" onPress={() => router.replace("/auth/register")}>
-              <Text style={{ color: COLORS.secondary, textAlign: "center", fontWeight: "700" }}>{t("onboarding.create_account")} →</Text>
-            </Pressable>
-          </GlassCard>
-
-          {/* Quick Test Access */}
-          <View style={{ marginTop: SPACING.lg }}>
-            <Text style={{ color: colors.textMuted, fontSize: 11, textAlign: "center", marginBottom: SPACING.sm, letterSpacing: 1 }}>
-              ⚡ دخول تجريبي سريع (للاختبار)
-            </Text>
-            <View style={{ flexDirection: rtl ? "row-reverse" : "row", gap: SPACING.sm }}>
-              <Pressable testID="quick-admin" onPress={quickLoginAdmin} style={{ flex: 1 }}>
-                <LinearGradient colors={["#9B59B6", COLORS.secondary]} style={styles.quickBtn}>
-                  <Ionicons name="shield-checkmark" size={18} color="#FFF" />
-                  <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 12 }}>دخول كأدمن</Text>
-                </LinearGradient>
-              </Pressable>
-              <Pressable testID="quick-join-doctor" onPress={() => router.push("/join-network")} style={{ flex: 1 }}>
-                <LinearGradient colors={[COLORS.primary, COLORS.primaryDark]} style={styles.quickBtn}>
-                  <Ionicons name="medkit" size={18} color="#0A0F1C" />
-                  <Text style={{ color: "#0A0F1C", fontWeight: "800", fontSize: 12 }}>تسجيل طبيب</Text>
-                </LinearGradient>
-              </Pressable>
-            </View>
-            <View style={{ marginTop: SPACING.sm, padding: SPACING.sm, backgroundColor: "rgba(46,91,255,0.08)", borderRadius: 12 }}>
-              <Text style={{ color: colors.textMuted, fontSize: 10, textAlign: "center" }}>
-                Admin: +966500000000 / Admin@123
-              </Text>
-            </View>
+    <ScreenGradient>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
+          <View style={{ alignItems: 'center', marginBottom: 28 }}>
+            <View style={styles.logo}><Text style={styles.logoEmoji}>💚</Text></View>
+            <Text style={styles.brand}>{t('app.name')}</Text>
+            <Text style={styles.tag}>{t('app.tagline')}</Text>
           </View>
+          <GlassCard style={{ padding: 22 }}>
+            <Text style={styles.title}>{t('auth.login')}</Text>
+            <Text style={styles.label}>{t('auth.phone')}</Text>
+            <TextInput
+              style={[styles.input, { textAlign: 'left' }]}
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              placeholder="+966 ..."
+              placeholderTextColor={Theme.textSubtle}
+            />
+            <Text style={styles.label}>{t('auth.password')}</Text>
+            <TextInput
+              style={[styles.input, { textAlign: isRTL() ? 'right' : 'left' }]}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              placeholder="••••••••"
+              placeholderTextColor={Theme.textSubtle}
+            />
+            {!!err && <Text style={styles.err}>{err}</Text>}
+            <View style={{ marginTop: 18 }}>
+              <PrimaryButton title={t('auth.login')} onPress={onSubmit} loading={busy} />
+            </View>
+            <View style={{ marginTop: 10 }}>
+              <PrimaryButton title={t('auth.guest')} variant="mute" onPress={onGuest} loading={busy} />
+            </View>
+            <TouchableOpacity onPress={() => router.push('/auth/register')} style={{ marginTop: 18 }}>
+              <Text style={styles.linkText}>{t('auth.no_account')} <Text style={{ color: Theme.accent, fontWeight: '800' }}>{t('auth.register')}</Text></Text>
+            </TouchableOpacity>
+          </GlassCard>
         </ScrollView>
-      </SafeAreaView>
-    </AppBackground>
+      </KeyboardAvoidingView>
+    </ScreenGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  lbl: { fontSize: 12, marginBottom: 4, fontWeight: "600" },
-  inputBox: { borderWidth: 1, borderColor: "rgba(170,240,209,0.5)", borderRadius: RADIUS.md, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: "rgba(255,255,255,0.5)" },
-  input: { fontSize: 14, minHeight: 36, outlineStyle: "none" as any },
-  quickBtn: { paddingVertical: 12, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 6, flexDirection: "row" },
+  scroll: { paddingHorizontal: 20 },
+  logo: { width: 86, height: 86, borderRadius: 28, backgroundColor: 'rgba(170,240,209,0.12)', borderWidth: 1, borderColor: 'rgba(170,240,209,0.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  logoEmoji: { fontSize: 38 },
+  brand: { color: Theme.text, fontWeight: '900', fontSize: 32, letterSpacing: 0.5 },
+  tag: { color: Theme.textMuted, fontSize: 13, marginTop: 4 },
+  title: { color: Theme.text, fontWeight: '800', fontSize: 18, marginBottom: 14, textAlign: 'center' },
+  label: { color: Theme.textMuted, fontSize: 12, marginBottom: 6, marginTop: 8 },
+  input: { backgroundColor: 'rgba(255,255,255,0.06)', borderColor: Theme.border, borderWidth: 1, borderRadius: Theme.r, paddingHorizontal: 14, paddingVertical: 12, color: Theme.text, fontSize: 15 },
+  err: { color: Theme.danger, fontSize: 12, marginTop: 12, textAlign: 'center' },
+  linkText: { color: Theme.textMuted, fontSize: 13, textAlign: 'center' },
 });

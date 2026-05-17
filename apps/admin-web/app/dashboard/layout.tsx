@@ -4,13 +4,15 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { setToken, getToken, api } from '@/lib/api';
 import { useSocket } from '@/lib/socket';
-import { LayoutDashboard, ShoppingBag, Users, Stethoscope, AlertTriangle, Pill, Bell, Activity, LogOut, Languages } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Users, Stethoscope, AlertTriangle, Pill, Bell, Activity, LogOut, Languages, Upload } from 'lucide-react';
 
 const NAV = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'لوحة حية' },
   { href: '/dashboard/orders', icon: ShoppingBag, label: 'الطلبات' },
   { href: '/dashboard/users', icon: Users, label: 'المستخدمون' },
+  { href: '/dashboard/providers', icon: Stethoscope, label: 'مقدمو الخدمة' },
   { href: '/dashboard/medicines', icon: Pill, label: 'الأدوية' },
+  { href: '/dashboard/bulk-import', icon: Upload, label: 'استيراد دفعة' },
   { href: '/dashboard/emergencies', icon: AlertTriangle, label: 'الطوارئ' },
   { href: '/dashboard/notifications', icon: Bell, label: 'الإشعارات' },
   { href: '/dashboard/live-feed', icon: Activity, label: 'الحدث المباشر' },

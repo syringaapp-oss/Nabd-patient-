@@ -361,3 +361,89 @@ agent_communication:
       ✅ Agora Token: POST /agora/token returns app_id (32 chars), channel, uid=user.id, token=null (dev mode). Unauth → 401.
 
       All flows production-quality. Only one minor data-quality bug in /clinics list. Ready to finalize.
+
+    -agent: "testing"
+    -message: |
+      ✅ NESTJS v2 BACKEND — 36/36 CHECKS PASSED via public proxy https://flutter-pharmacy.preview.emergentagent.com/api/v2 (test script: /app/backend_test_nest.py)
+
+      HEALTH: GET /api/v2/ → status=ok, app=Nabd Healthcare OS (NestJS).
+
+      AUTH:
+        - Login (201) for all 4 seed accounts: admin (+966500000000), patient (+966509999999), pharmacy (+966555000001), doctor (+966544000001). Each returns {token, user} with correct role.
+        - GET /auth/me with patient bearer returns the patient profile (controller defines GET — review request said POST, the actual route is GET).
+        - POST /auth/guest returns guest token + user.role=patient (guest).
+        - POST /auth/register creates a new patient with unique phone and returns token.
+
+      SEED DATA:
+        - /medicines returns 36 items (>=25). Each has name_ar, name_en, active_ingredient, price, category, verified, source, manufacturer. Saudi-localized: أوجمنتين, بنادول, بروفين, etc. present.
+        - /providers?type=pharmacy → 4 (>=3). /providers?type=doctor → 4 (>=3) with specialty + price_clinic + consultation_modes on profile.
+
+      I18N: /i18n?lang=ar / en / ur all return 142 keys, including app.name, auth.login, order.state.DELIVERED.
+
+      PROVIDERS MODULE (NEW):
+        - Public GET /providers works.
+        - POST /providers/apply (doctor) → ok=true, profile.status=pending, user.active=false, applicant_id returned.
+        - GET /providers/admin/pending (admin) contains the new applicant id.
+        - POST /providers/admin/create (auto_approve=true) → profile.status=active, user.active=true, generated_password present in response.
+        - POST /providers/{id}/approve flips pending→active.
+        - POST /providers/{id}/reject with reason sets status=rejected.
+        - Patient hitting admin endpoints is correctly blocked. Minor: NestJS JwtAuthGuard returns 401 for role mismatch instead of 403 (the role check is inside the auth guard rather than a separate RolesGuard). Functionally protects the route — only HTTP code is non-standard. Non-blocking.
+
+      MEDICINES BULK IMPORT (NEW):
+        - POST /medicines/admin/import-json with 2 rows → ok=true, imported=2, needs_review=true.
+        - POST /medicines/admin/import-csv with CSV (2 rows) → ok=true, imported=2.
+        - GET /medicines/admin/pending-review returns items with source='bulk_import' and verified=false.
+        - PATCH /medicines/{id} with {verified:true} updates the medicine.
+        - Patient correctly blocked (401 instead of 403 — same minor as above).
+
+      ORDERS state-machine:
+        - Patient creates order with pharmacy_id=<pharmacy user_id> and one medicine → state=PHARMACY_RECEIVED, state_history length=3 (auto-validation+receive transitions logged).
+        - GET /orders/mine contains the new order.
+        - GET /orders/{id} returns full state_history.
+
+      EMERGENCY: POST /emergency/trigger with severity=critical → 201 with id returned. Minor: response field naming differs (no top-level "status" — but record is created and accessible to admins).
+
+      Recommend: switch NestJS guard to throw ForbiddenException (403) when JWT verifies but role mismatch — currently a single UnauthorizedException is used for both missing/invalid tokens AND role mismatch. Cosmetic/spec issue only.
+
+      All NEW endpoints (Providers module, Medicines bulk import, Seeds) are production-ready. Ready to finalize.
+
+    -agent: "main"
+    -message: |
+      🚀 SESSION 2 — MAJOR ARCHITECTURAL UPGRADE COMPLETE (Patient App Rebuild + NestJS Modules)
+
+      Backend (NestJS) - port 8002:
+        ✅ NEW: ProvidersModule — self-registration (`POST /providers/apply`) + admin-assisted (`POST /providers/admin/create` with auto_approve flag) + approve/reject/suspend
+        ✅ NEW: SeedModule — idempotent seeds on startup: 3 pharmacies, 3 doctors, 2 delivery drivers, 1 test patient, 25+ Saudi-localized medicines
+        ✅ NEW: Medicines bulk import (CSV + JSON) → `POST /medicines/admin/import-csv` + `POST /medicines/admin/import-json` — all imports go to admin review queue
+        ✅ Extended I18nService dictionary: 142 keys across AR/EN/UR
+        ✅ EMERGENT_LLM_KEY now wired into NestJS .env
+
+      FastAPI (legacy) - port 8001:
+        ✅ NEW: Reverse proxy `/api/v2/*` → `http://localhost:8002/api/*` (httpx-based) — lets public Patient App reach NestJS via the existing ingress
+
+      Frontend (Patient App) - completely rebuilt in /app/frontend (symlinked as /app/apps/patient):
+        ✅ Modern Glassmorphism dark theme (BlurView + LinearGradient orbs + 8pt grid)
+        ✅ Centralized i18n module with offline fallback + server-bundle merge (AR / EN / UR with RTL)
+        ✅ Auth flow: Login, Register, Guest
+        ✅ Tabs: Home, Search, Cart, Health Timeline, Profile (with cart badge, blur tab bar)
+        ✅ Order tracking screen with state-machine timeline + 5s polling fallback
+        ✅ Emergency screen one-tap trigger
+        ✅ Product detail with alternatives
+        ✅ States: every screen has Loading / Empty / Error
+        ✅ Language picker in profile (AR/EN/UR) with persistence + RTL toggle
+
+      Admin Web (admin-web) - port 3001:
+        ✅ NEW: /dashboard/providers page — approval queue + admin-assisted creation modal
+        ✅ NEW: /dashboard/bulk-import page — CSV/JSON upload with sample-data button + auto-approve toggle + result viewer
+
+      End-to-end verified via curl (auth → providers → medicines → order create → state transitions). Patient App loads in mobile viewport showing Arabic RTL Glassmorphism UI.
+
+      Need backend testing for the NEW NestJS endpoints via the FastAPI proxy at `/api/v2`:
+        1. Providers: POST /api/v2/providers/apply, POST /api/v2/providers/admin/create, GET /api/v2/providers/admin/pending, POST /api/v2/providers/{id}/approve, POST /api/v2/providers/{id}/reject, GET /api/v2/providers?type=pharmacy
+        2. Medicines bulk import: POST /api/v2/medicines/admin/import-json, POST /api/v2/medicines/admin/import-csv, GET /api/v2/medicines/admin/pending-review
+        3. Seeds present: GET /api/v2/medicines (>=25 items), GET /api/v2/providers?type=pharmacy (>=3), GET /api/v2/providers?type=doctor (>=3)
+        4. Order end-to-end: login as patient (+966509999999 / Test@123) → POST /api/v2/orders/create → confirm state transitions in order.state_history
+        5. i18n: GET /api/v2/i18n?lang=ar should return >=140 keys
+        6. Emergency: POST /api/v2/emergency/trigger after login
+
+      Admin credentials: +966500000000 / Admin@123 | Patient: +966509999999 / Test@123
