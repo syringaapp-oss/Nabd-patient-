@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, AlertTriangle, Pill, FileText, Sparkles, MapPin, Truck } from 'lucide-react-native';
+import { Bell, AlertTriangle, Pill, Stethoscope, Video, FlaskConical, Scan, Building2, Home as HomeIcon, Sparkles, Calendar, Heart } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -10,13 +10,20 @@ import { t, isRTL } from '@/src/i18n';
 import { useApp } from '@/src/contexts/AppContext';
 import { api } from '@/src/api/client';
 
-const CATEGORIES = [
-  { key: 'medications', icon: '💊', color: '#0EA5E9' },
-  { key: 'vitamins', icon: '🌿', color: '#10B981' },
-  { key: 'skincare', icon: '✨', color: '#EC4899' },
-  { key: 'baby', icon: '👶', color: '#F59E0B' },
-  { key: 'personal_care', icon: '🧼', color: '#8B5CF6' },
-  { key: 'medical_devices', icon: '🩺', color: '#EF4444' },
+/**
+ * Patient HOME — Unified Healthcare Super-App entry point.
+ * Pharmacy is the only ACTIVE service; the rest are listed as "coming soon" — they
+ * remain visible as part of the unified product identity (Careem/Uber for Healthcare).
+ */
+const SERVICES = [
+  { key: 'pharmacy', icon: Pill, color: '#0EA5E9', route: '/(tabs)/search', active: true },
+  { key: 'doctor', icon: Stethoscope, color: '#10B981', route: '/coming-soon?svc=doctor', active: false },
+  { key: 'video', icon: Video, color: '#8B5CF6', route: '/coming-soon?svc=video', active: false },
+  { key: 'lab', icon: FlaskConical, color: '#F59E0B', route: '/coming-soon?svc=lab', active: false },
+  { key: 'radiology', icon: Scan, color: '#EC4899', route: '/coming-soon?svc=radiology', active: false },
+  { key: 'hospital', icon: Building2, color: '#06B6D4', route: '/coming-soon?svc=hospital', active: false },
+  { key: 'home_care', icon: HomeIcon, color: '#84CC16', route: '/coming-soon?svc=home_care', active: false },
+  { key: 'ai', icon: Sparkles, color: '#A78BFA', route: '/coming-soon?svc=ai', active: false },
 ];
 
 export default function Home() {
@@ -31,8 +38,7 @@ export default function Home() {
     try {
       const med = await api.medicines.list();
       setPopular((med || []).slice(0, 6));
-    } catch (e) {}
-    finally { setRefreshing(false); }
+    } finally { setRefreshing(false); }
   };
   useEffect(() => { load(); }, []);
 
@@ -42,7 +48,7 @@ export default function Home() {
         contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 100, paddingHorizontal: 18 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={Theme.primary} />}
       >
-        {/* Greeting */}
+        {/* Header */}
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.greet}>{t('home.hello')} 👋</Text>
@@ -53,45 +59,47 @@ export default function Home() {
           </TouchableOpacity>
         </View>
 
-        {/* Hero banner: how it works */}
+        {/* Hero — Healthcare super-app vision */}
         <GlassCard style={styles.heroBanner}>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{t('home.hero_title')}</Text>
             <Text style={styles.heroSub}>{t('home.hero_sub')}</Text>
           </View>
-          <View style={styles.heroIcon}><Truck color="#fff" size={28} /></View>
+          <View style={styles.heroIcon}><Heart color="#fff" size={28} /></View>
         </GlassCard>
 
-        {/* Search */}
-        <TouchableOpacity onPress={() => router.push('/(tabs)/search')} activeOpacity={0.8}>
+        {/* Search bar */}
+        <TouchableOpacity onPress={() => router.push('/(tabs)/search')} activeOpacity={0.85}>
           <GlassCard style={{ padding: 14, marginBottom: 22, flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center' }}>
             <Text style={{ fontSize: 20, marginHorizontal: 6 }}>🔍</Text>
             <Text style={{ color: Theme.textMuted, fontSize: 14, flex: 1, paddingHorizontal: 8 }}>{t('home.search_placeholder')}</Text>
           </GlassCard>
         </TouchableOpacity>
 
-        {/* Quick actions — pharmacy only */}
-        <Text style={styles.section}>{t('home.quick_actions')}</Text>
-        <View style={styles.quickGrid}>
-          <QuickCard icon={<Pill color={Theme.primary} size={24} />} title={t('home.order_medicine')} onPress={() => router.push('/(tabs)/search')} bgColor={Theme.primarySoft} />
-          <QuickCard icon={<FileText color={Theme.accent} size={24} />} title={t('home.upload_prescription')} onPress={() => router.push('/(tabs)/health')} bgColor={Theme.accentSoft} />
-          <QuickCard icon={<MapPin color={Theme.purple} size={24} />} title={t('home.my_orders')} onPress={() => router.push('/(tabs)/health')} bgColor="rgba(139,92,246,0.12)" />
-          <QuickCard icon={<AlertTriangle color={Theme.danger} size={24} />} title={t('home.emergency')} onPress={() => router.push('/emergency')} bgColor={Theme.dangerSoft} />
+        {/* Healthcare Services Grid — unified app identity */}
+        <Text style={styles.section}>{t('home.services')}</Text>
+        <View style={styles.servicesGrid}>
+          {SERVICES.map((s) => {
+            const Icon = s.icon;
+            return (
+              <TouchableOpacity key={s.key} onPress={() => router.push(s.route as any)} activeOpacity={0.85} style={{ width: '23%' }}>
+                <View style={[styles.svcTile, { backgroundColor: '#fff', borderColor: Theme.borderSoft, opacity: s.active ? 1 : 0.85 }]}>
+                  <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: s.color + '15', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon color={s.color} size={22} />
+                  </View>
+                  <Text numberOfLines={1} style={[styles.svcLabel, { color: Theme.text }]}>{t(`svc.${s.key}.name`)}</Text>
+                  {!s.active && <View style={styles.soonDot}><Text style={styles.soonText}>{t('svc.coming_soon')}</Text></View>}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        {/* Categories */}
-        <Text style={styles.section}>{t('home.categories')}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }} style={{ marginBottom: 18 }}>
-          {CATEGORIES.map((c) => (
-            <TouchableOpacity key={c.key} onPress={() => router.push(`/(tabs)/search?cat=${c.key}` as any)} style={[styles.catChip, { backgroundColor: c.color + '12', borderColor: c.color + '40' }]}>
-              <Text style={{ fontSize: 26 }}>{c.icon}</Text>
-              <Text style={[styles.catLabel, { color: c.color }]}>{t(`cat.${c.key}`)}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* Popular */}
-        <Text style={styles.section}>{t('home.popular_medicines')}</Text>
+        {/* Popular medicines (since Pharmacy is the active priority) */}
+        <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+          <Text style={styles.section}>{t('home.popular_medicines')}</Text>
+          <TouchableOpacity onPress={() => router.push('/(tabs)/search')}><Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 12 }}>{t('common.next')} →</Text></TouchableOpacity>
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }} style={{ marginBottom: 18 }}>
           {popular.map((m) => (
             <TouchableOpacity key={m.id} onPress={() => router.push(`/product/${m.id}` as any)} style={styles.popCard}>
@@ -101,19 +109,17 @@ export default function Home() {
             </TouchableOpacity>
           ))}
         </ScrollView>
+
+        {/* My orders quick link */}
+        <TouchableOpacity onPress={() => router.push('/(tabs)/health')} activeOpacity={0.85}>
+          <GlassCard style={[styles.bottomCard, { borderColor: Theme.primarySoft, backgroundColor: Theme.primarySoft + '70' }]}>
+            <Calendar color={Theme.primary} size={22} />
+            <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 14, marginHorizontal: 12, flex: 1 }}>{t('home.my_orders')}</Text>
+            <Text style={{ color: Theme.primary, fontSize: 22 }}>‹</Text>
+          </GlassCard>
+        </TouchableOpacity>
       </ScrollView>
     </ScreenGradient>
-  );
-}
-
-function QuickCard({ icon, title, onPress, bgColor }: { icon: React.ReactNode; title: string; onPress: () => void; bgColor: string }) {
-  return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ width: '47%' }}>
-      <GlassCard style={{ padding: 18, minHeight: 110, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: bgColor, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>{icon}</View>
-        <Text style={{ color: Theme.text, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{title}</Text>
-      </GlassCard>
-    </TouchableOpacity>
   );
 }
 
@@ -127,10 +133,13 @@ const styles = StyleSheet.create({
   heroSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 4, lineHeight: 18 },
   heroIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   section: { color: Theme.text, fontWeight: '800', fontSize: 15, marginBottom: 10, marginTop: 6 },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 22 },
-  catChip: { width: 100, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1 },
-  catLabel: { fontSize: 12, fontWeight: '700', marginTop: 6 },
+  servicesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: '2.6%' as any, rowGap: 10, marginBottom: 22 },
+  svcTile: { padding: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, minHeight: 110 },
+  svcLabel: { fontSize: 11, fontWeight: '800', marginTop: 8, textAlign: 'center' },
+  soonDot: { marginTop: 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(245,158,11,0.12)' },
+  soonText: { color: '#D97706', fontSize: 9, fontWeight: '800' },
   popCard: { width: 140, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: Theme.borderSoft, backgroundColor: '#fff' },
   popName: { color: Theme.text, fontSize: 12, fontWeight: '700', minHeight: 32 },
   popPrice: { color: Theme.primary, fontWeight: '900', fontSize: 14, marginTop: 6 },
+  bottomCard: { padding: 16, flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
 });

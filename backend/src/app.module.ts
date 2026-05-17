@@ -16,6 +16,8 @@ import { AiModule } from './modules/ai/ai.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { SeedModule } from './modules/seed/seed.module';
+import { DriversModule } from './modules/drivers/drivers.module';
+import { PharmacyOpsModule } from './modules/pharmacy_ops/pharmacy_ops.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -42,6 +44,8 @@ import { JwtAuthGuard } from './common/auth.guard';
     NotificationsModule,
     RealtimeModule,
     SeedModule,
+    DriversModule,
+    PharmacyOpsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

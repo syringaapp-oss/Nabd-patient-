@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useApp } from '@/src/contexts/AppContext';
@@ -15,6 +15,9 @@ export default function Index() {
     );
   }
   if (!user) return <Redirect href="/auth/login" />;
+  // Role-based routing
+  if (user.role === 'delivery') return <Redirect href="/driver" />;
+  if (user.role === 'pharmacy' || user.role === 'hospital') return <Redirect href="/pharmacy" />;
   return <Redirect href="/(tabs)/home" />;
 }
 

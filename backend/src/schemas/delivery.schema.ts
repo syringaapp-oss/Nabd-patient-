@@ -18,6 +18,9 @@ export class Delivery {
   @Prop() eta_minutes?: number;
   @Prop() fee?: number;
   @Prop() notes?: string;
+  @Prop() signature?: string;
+  @Prop() photo_proof?: string;
+  @Prop() delivered_at?: Date;
 }
 export type DeliveryDocument = Delivery & Document;
 export const DeliverySchema = SchemaFactory.createForClass(Delivery);

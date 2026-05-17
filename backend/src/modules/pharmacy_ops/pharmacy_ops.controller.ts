@@ -1,0 +1,30 @@
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { PharmacyOpsService } from './pharmacy_ops.service';
+import { CurrentUser, JwtAuthGuard, Roles } from '../../common/auth.guard';
+import { UserRole } from '../../common/enums';
+import { OrdersService } from '../orders/orders.service';
+
+@Controller('pharmacy')
+@UseGuards(JwtAuthGuard)
+@Roles(UserRole.PHARMACY)
+export class PharmacyOpsController {
+  constructor(private svc: PharmacyOpsService, private ordersSvc: OrdersService) {}
+
+  // Order queue tabs
+  @Get('orders/incoming') incoming(@CurrentUser() u: any) { return this.svc.incoming(u); }
+  @Get('orders/preparing') preparing(@CurrentUser() u: any) { return this.svc.preparing(u); }
+  @Get('orders/ready') ready(@CurrentUser() u: any) { return this.svc.ready(u); }
+  @Get('orders/completed') completed(@CurrentUser() u: any) { return this.svc.completed(u); }
+
+  // Order actions — delegate to OrdersService transitions
+  @Post('orders/:id/accept') accept(@CurrentUser() u: any, @Param('id') id: string) { return this.ordersSvc.accept(id, u); }
+  @Post('orders/:id/reject') reject(@CurrentUser() u: any, @Param('id') id: string, @Body() b: { reason?: string }) { return this.ordersSvc.reject(id, u, b?.reason || ''); }
+  @Post('orders/:id/preparing') preparingAction(@CurrentUser() u: any, @Param('id') id: string) { return this.ordersSvc.markPreparing(id, u); }
+  @Post('orders/:id/ready') readyAction(@CurrentUser() u: any, @Param('id') id: string) { return this.ordersSvc.markReady(id, u); }
+  @Post('orders/:id/partial') partial(@CurrentUser() u: any, @Param('id') id: string, @Body() b: { unavailable_medicine_ids: string[] }) { return this.ordersSvc.markPartial(id, u, b.unavailable_medicine_ids || []); }
+
+  // Inventory
+  @Get('inventory') inventory(@CurrentUser() u: any) { return this.svc.getInventory(u); }
+  @Post('inventory/stock') stock(@CurrentUser() u: any, @Body() b: { medicine_id: string; stock_qty: number; is_available?: boolean }) { return this.svc.updateStock(u, b.medicine_id, b.stock_qty, b.is_available !== false); }
+  @Post('inventory/add') addMed(@CurrentUser() u: any, @Body() b: any) { return this.svc.addMedicineToInventory(u, b); }
+}
