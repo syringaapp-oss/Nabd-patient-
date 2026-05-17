@@ -1,4 +1,4 @@
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
 import { SetMetadata } from '@nestjs/common';
@@ -27,7 +27,7 @@ export class JwtAuthGuard implements CanActivate {
       (req as any).user = payload;
       const roles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
       if (roles && roles.length && !roles.includes(payload.role)) {
-        throw new UnauthorizedException('Insufficient role');
+        throw new ForbiddenException('Insufficient role');
       }
       return true;
     } catch (e) {
