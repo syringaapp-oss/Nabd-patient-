@@ -104,6 +104,13 @@ export const api = {
   notifications: {
     list: () => request('GET', '/notifications'),
   },
+  medicines: {
+    list: (search?: string, category?: string) => request('GET', `/medicines?${new URLSearchParams({ search: search || '', category: category || '' })}`),
+    autocomplete: (q: string) => request('GET', `/medicines/autocomplete?q=${encodeURIComponent(q)}`),
+    categories: () => request('GET', '/medicines/categories'),
+    one: (id: string) => request('GET', `/medicines/${id}`),
+    alternatives: (id: string) => request('GET', `/medicines/${id}/alternatives`),
+  },
   care: {
     specialties: () => request('GET', '/care/specialties'),
     insurance: () => request('GET', '/care/insurance'),

@@ -15,6 +15,18 @@ export class MedicinesController {
   }
 
   @Public()
+  @Get('autocomplete')
+  autocomplete(@Query('q') q: string) {
+    return this.svc.autocomplete(q);
+  }
+
+  @Public()
+  @Get('categories')
+  categoriesList() {
+    return this.svc.categories();
+  }
+
+  @Public()
   @Get(':id')
   one(@Param('id') id: string) {
     return this.svc.getById(id);

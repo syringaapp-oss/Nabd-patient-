@@ -24,6 +24,27 @@ export class MedicinesService {
     return this.model.find(q, { _id: 0, __v: 0 }).sort({ verified: -1, usage_count: -1, name_ar: 1 }).limit(500);
   }
 
+  /** Light autocomplete - id+name only for live suggestions */
+  async autocomplete(query: string) {
+    const q = (query || '').trim();
+    if (q.length < 1) return [];
+    const re = new RegExp(q, 'i');
+    return this.model.find(
+      { $or: [{ name_ar: re }, { name_en: re }, { active_ingredient: re }] },
+      { _id: 0, id: 1, name_ar: 1, name_en: 1, active_ingredient: 1, image: 1, price: 1, requires_prescription: 1, category: 1 }
+    ).sort({ usage_count: -1 }).limit(10);
+  }
+
+  /** Category counts for category strip in Pharmacy tab */
+  async categories() {
+    const agg: any[] = await this.model.aggregate([
+      { $group: { _id: '$category', count: { $sum: 1 } } },
+      { $project: { _id: 0, slug: '$_id', count: 1 } },
+      { $sort: { count: -1 } },
+    ]);
+    return agg;
+  }
+
   async getById(id: string) {
     const m = await this.model.findOne({ id }, { _id: 0, __v: 0 });
     if (!m) throw new NotFoundException();

@@ -91,4 +91,12 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   onMedicine(payload: any) {
     this.realtime.emitToRole('admin', 'medicine_event', payload);
   }
+  // Appointments → fan out to patient + doctor + admin
+  @OnEvent('appointment.*')
+  onAppointment(payload: any) {
+    if (!payload) return;
+    if (payload.patient_id) this.realtime.emitToUser(payload.patient_id, 'appointment_event', payload);
+    if (payload.doctor_user_id) this.realtime.emitToUser(payload.doctor_user_id, 'appointment_event', payload);
+    this.realtime.emitToRole('admin', 'appointment_event', payload);
+  }
 }

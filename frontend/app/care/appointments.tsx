@@ -2,13 +2,14 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, ArrowRight, Calendar, Clock, Stethoscope, Video, Home as HomeIcon, X } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight, Calendar, Clock, Stethoscope, Video, Home as HomeIcon, X, Wifi } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { LoadingState, EmptyState, ErrorState } from '@/src/components/States';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
+import { useSocket, useSocketEvent } from '@/src/hooks/useSocket';
 
 const STATE_COLORS: Record<string, string> = {
   PENDING: '#F59E0B',
@@ -36,6 +37,13 @@ export default function AppointmentsList() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  // Realtime: live updates on appointment state transitions
+  const { connected } = useSocket();
+  useSocketEvent('appointment_event', (payload) => {
+    // Re-fetch on any change. (Could also patch in-place for snappier UX.)
+    load();
+  });
+
   const onRefresh = async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } };
 
   const filtered = (data || []).filter((a) => {
@@ -61,7 +69,10 @@ export default function AppointmentsList() {
       {/* Header */}
       <View style={[styles.topbar, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}><Back color={Theme.text} size={20} /></TouchableOpacity>
-        <Text style={styles.topTitle}>{t('appts.title')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={styles.topTitle}>{t('appts.title')}</Text>
+          {connected && <View style={styles.liveDot} />}
+        </View>
         <View style={{ width: 40 }} />
       </View>
 
@@ -135,4 +146,5 @@ const styles = StyleSheet.create({
   tabActive: { borderColor: Theme.primary, backgroundColor: Theme.primarySoft },
   tabText: { color: Theme.text, fontWeight: '800', fontSize: 13 },
   cancelBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: Theme.dangerSoft },
+  liveDot: { width: 8, height: 8, borderRadius: 999, backgroundColor: '#10B981' },
 });
