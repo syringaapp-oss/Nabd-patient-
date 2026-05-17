@@ -664,3 +664,33 @@ frontend:
           
           NEEDS retesting via deep_testing_backend_v2 for new endpoints and filter combinations.
 
+  - task: "Doctor Profile UX Redesign (single-screen inline booking)"
+    implemented: true
+    working: true
+    file: "/app/frontend/app/care/doctor/[id].tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          Rewrote Doctor Profile to match Vezeeta/Sehhaty UX with Apple Health aesthetic.
+          KEY UX CHANGE: NO MORE WIZARD — single-screen inline booking.
+          Layout:
+            1. Header (back, "عرض الملف", share)
+            2. HERO: large 112px avatar with verified BadgeCheck overlay, degree pill (e.g., "استشاري"), big name, specialty subtitle, clickable hospital+city/district line, stats row (rating ⭐ + experience + languages + insurance shield)
+            3. INLINE SERVICE SWITCHER: 3 tiles (Clinic/Video/Home) — disabled+greyed if doctor doesn't support that mode; selected tile gets colored 2px border; price updates per tile
+            4. DATE STRIP: 14-day horizontal scroll with day name ("اليوم"/"غداً"/weekday) + date + month abbreviation; price badge "300 ر.س" pinned next to "اختر التاريخ" header
+            5. SLOTS GRID: tappable chips, line-through on booked, primary fill on picked
+            6. ABOUT: doctor bio card
+            7. INSURANCES: green-tinted chips with Shield icon
+            8. REVIEWS SUMMARY: avg rating, 5-stars, 3 progress bars (انتظار / مساعد / شرح واضح)
+            9. FAQ: 5 expandable Q&A driven by doctor's actual data (video toggle / home toggle / pricing / insurance / address)
+            10. FLOATING BOTTOM BAR: chat icon + "Book Now · 09:00" CTA that updates with picked slot. Disabled when no slot picked.
+          
+          On book press: clinic+video → POST /care/appointments inline (single API call, success alert + redirect to appointments); home → routes to /care/booking/{id}?preset_slot=&preset_type=home to capture address (only step needing wizard).
+
+          Verified live: navigated to د. فاطمة الجبر (consultant pediatrician), hero shows verified badge, degree pill "استشاري", clickable hospital, stats row complete with insurance badge. Service switcher renders all 3 modes with prices, home disabled (she's clinic+video only). Date strip shows 14 days. Slots load reactively. FAQ section renders. Bottom bar shows "اختر الوقت" (disabled) until slot picked.
+          NO backend changes needed — uses existing /care/doctors/:id, /care/doctors/:id/slots, /care/appointments endpoints. Old wizard at /care/booking/[doctorId].tsx kept for home-visit address flow.
+
