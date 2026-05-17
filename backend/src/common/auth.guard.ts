@@ -22,18 +22,21 @@ export class JwtAuthGuard implements CanActivate {
       if (isPublic) return true;
       throw new UnauthorizedException('Missing token');
     }
+    // Verify JWT FIRST. Any failure here → 401.
+    let payload: any;
     try {
-      const payload = await this.jwt.verifyAsync(token, { secret: process.env.JWT_SECRET });
-      (req as any).user = payload;
-      const roles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
-      if (roles && roles.length && !roles.includes(payload.role)) {
-        throw new ForbiddenException('Insufficient role');
-      }
-      return true;
+      payload = await this.jwt.verifyAsync(token, { secret: process.env.JWT_SECRET });
     } catch (e) {
       if (isPublic) return true;
       throw new UnauthorizedException('Invalid token');
     }
+    (req as any).user = payload;
+    // Role check is SEPARATE from JWT verification → 403 (not caught above).
+    const roles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
+    if (roles && roles.length && !roles.includes(payload.role)) {
+      throw new ForbiddenException('Insufficient role');
+    }
+    return true;
   }
 }
 
