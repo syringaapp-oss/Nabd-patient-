@@ -19,6 +19,7 @@ import { SeedModule } from './modules/seed/seed.module';
 import { DriversModule } from './modules/drivers/drivers.module';
 import { PharmacyOpsModule } from './modules/pharmacy_ops/pharmacy_ops.module';
 import { CareModule } from './modules/care/care.module';
+import { LabsModule } from './modules/labs/labs.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -48,6 +49,7 @@ import { JwtAuthGuard } from './common/auth.guard';
     DriversModule,
     PharmacyOpsModule,
     CareModule,
+    LabsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

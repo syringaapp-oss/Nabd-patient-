@@ -81,6 +81,25 @@ export default function Cart() {
     if (!name.trim()) { Alert.alert(t('cart.guest.name')); return; }
     if (!phone.trim()) { Alert.alert(t('cart.guest.phone')); return; }
     if (!address.trim() && !coords) { Alert.alert(t('cart.needs_location')); return; }
+
+    // Rx-required guard — show modal with 3 options if any item needs a prescription
+    const rxItems = cart.items.filter((i) => i.requires_prescription);
+    if (rxItems.length > 0) {
+      Alert.alert(
+        t('rx.guard.title'),
+        `${t('cart.has_rx_items', { n: rxItems.length })}\n\n${t('rx.guard.body')}`,
+        [
+          { text: t('rx.guard.upload'), onPress: () => router.push('/pharmacy/upload' as any) },
+          { text: t('rx.guard.consult'), onPress: () => router.push('/(tabs)?service_type=video' as any) },
+          { text: t('rx.guard.continue_without'), style: 'destructive', onPress: () => placeOrder() },
+        ],
+      );
+      return;
+    }
+    placeOrder();
+  };
+
+  const placeOrder = async () => {
     setPlacing(true);
     try {
       // Persist profile for next time
@@ -95,6 +114,7 @@ export default function Cart() {
           price: i.price,
           custom_item: !!i.custom_item,
           custom_notes: i.custom_notes,
+          requires_prescription: !!i.requires_prescription,
           active_ingredient: i.active_ingredient,
         })),
         delivery_address: {

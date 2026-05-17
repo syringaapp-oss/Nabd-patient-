@@ -1,0 +1,34 @@
+import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { LabsService } from './labs.service';
+import { Public, CurrentUser } from '../../common/auth.guard';
+
+@Controller('labs')
+export class LabsController {
+  constructor(private readonly svc: LabsService) {}
+
+  @Public() @Get('services')
+  services(@Query('category') cat?: string, @Query('search') q?: string, @Query('home_only') ho?: string) {
+    return this.svc.list({ category: cat, search: q, home_only: ho === '1' });
+  }
+
+  @Public() @Get('packages')
+  packages() { return this.svc.list({ packages_only: true }); }
+
+  @Public() @Get('categories')
+  categories() { return this.svc.categoryCounts(); }
+
+  @Public() @Get('services/:id')
+  one(@Param('id') id: string) { return this.svc.getById(id); }
+
+  @Post('bookings')
+  book(@Body() body: any, @CurrentUser() user: any) { return this.svc.book(user, body); }
+
+  @Get('bookings/mine')
+  mine(@CurrentUser() user: any) { return this.svc.mineFor(user); }
+
+  @Get('bookings/:id')
+  oneBooking(@Param('id') id: string, @CurrentUser() user: any) { return this.svc.getBooking(id, user); }
+
+  @Post('bookings/:id/cancel')
+  cancel(@Param('id') id: string, @CurrentUser() user: any) { return this.svc.cancel(id, user); }
+}

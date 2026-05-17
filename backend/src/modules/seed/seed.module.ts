@@ -7,6 +7,7 @@ import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-p
 import { Medicine, MedicineSchema } from '../../schemas/medicine.schema';
 import { PharmacyInventory, PharmacyInventorySchema } from '../../schemas/inventory.schema';
 import { Facility, FacilitySchema } from '../../schemas/facility.schema';
+import { LabServiceSchema } from '../../schemas/lab.schema';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { Facility, FacilitySchema } from '../../schemas/facility.schema';
       { name: Medicine.name, schema: MedicineSchema },
       { name: PharmacyInventory.name, schema: PharmacyInventorySchema },
       { name: Facility.name, schema: FacilitySchema },
+      { name: 'LabService', schema: LabServiceSchema },
     ]),
   ],
   providers: [SeedService],

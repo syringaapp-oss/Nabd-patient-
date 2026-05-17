@@ -8,9 +8,11 @@ import { ProviderProfile, ProviderProfileDocument } from '../../schemas/provider
 import { Medicine, MedicineDocument } from '../../schemas/medicine.schema';
 import { PharmacyInventory, PharmacyInventoryDocument } from '../../schemas/inventory.schema';
 import { Facility, FacilityDocument } from '../../schemas/facility.schema';
+import { LabService } from '../../schemas/lab.schema';
 import { UserRole, ProviderType, ProviderStatus } from '../../common/enums';
 import { SEED_USERS, SEED_PHARMACIES, SEED_DOCTORS, SEED_DELIVERY, SEED_MEDICINES } from './seed.data';
 import { SEED_FACILITIES } from './seed.facilities';
+import { LAB_SEED } from '../labs/labs.seed';
 
 @Injectable()
 export class SeedService implements OnModuleInit {
@@ -23,6 +25,7 @@ export class SeedService implements OnModuleInit {
     @InjectModel(Medicine.name) private medModel: Model<MedicineDocument>,
     @InjectModel(PharmacyInventory.name) private invModel: Model<PharmacyInventoryDocument>,
     @InjectModel(Facility.name) private facilityModel: Model<FacilityDocument>,
+    @InjectModel('LabService') private labSvcModel: Model<LabService>,
   ) {}
 
   async onModuleInit() {
@@ -34,7 +37,8 @@ export class SeedService implements OnModuleInit {
       await this.seedDoctors();
       await this.seedDelivery();
       await this.seedInventory();
-      this.logger.log('Seed complete — idempotent (with facilities + inventory)');
+      await this.seedLabs();
+      this.logger.log('Seed complete — idempotent (with facilities + inventory + labs)');
     } catch (e: any) {
       this.logger.error(`Seed failed: ${e.message}`);
     }
@@ -197,5 +201,13 @@ export class SeedService implements OnModuleInit {
       await this.invModel.insertMany(rows, { ordered: false }).catch(() => {});
       this.logger.log(`Seeded ${rows.length} pharmacy inventory rows`);
     }
+  }
+
+  private async seedLabs() {
+    const existing = await this.labSvcModel.countDocuments();
+    if (existing >= LAB_SEED.length) return;
+    const docs = LAB_SEED.map((x: any) => ({ ...x, active: true }));
+    await this.labSvcModel.insertMany(docs, { ordered: false }).catch(() => {});
+    this.logger.log(`Seeded ${docs.length} lab services`);
   }
 }

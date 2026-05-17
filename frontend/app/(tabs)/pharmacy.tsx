@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search as SearchIcon, ShoppingCart, X, Truck, Upload, Camera, RotateCcw } from 'lucide-react-native';
+import { Search as SearchIcon, ShoppingCart, X, Truck, Upload, Camera, RotateCcw, Plus } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -28,7 +28,7 @@ const CAT_ICONS: Record<string, string> = { medications: '💊', vitamins: '🌿
 export default function PharmacyTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { cart } = useApp();
+  const { cart, addToCart } = useApp();
   const { connected } = useSocket();
 
   const [q, setQ] = useState('');
@@ -189,6 +189,15 @@ export default function PharmacyTab() {
                   <Text style={styles.medPrice}>{m.price} {t('common.currency')}</Text>
                   {m.requires_prescription && <View style={styles.rxPill}><Text style={styles.rxPillTxt}>Rx</Text></View>}
                 </View>
+                {/* Quick add (+) — no need to enter product page */}
+                <TouchableOpacity
+                  onPress={(e: any) => { e.stopPropagation && e.stopPropagation(); addToCart({ medicine_id: m.id, name_ar: m.name_ar, name_en: m.name_en, price: m.price, qty: 1, requires_prescription: !!m.requires_prescription, category: m.category, active_ingredient: m.active_ingredient }); }}
+                  style={styles.quickAdd}
+                  accessibilityLabel={t('pharmacy.quick_add')}
+                  hitSlop={8}
+                >
+                  <Plus color="#fff" size={18} />
+                </TouchableOpacity>
               </TouchableOpacity>
             ))}
           </View>
@@ -245,4 +254,5 @@ const styles = StyleSheet.create({
   medPrice: { color: Theme.primary, fontWeight: '900', fontSize: 13 },
   rxPill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: Theme.dangerSoft },
   rxPillTxt: { color: Theme.danger, fontSize: 10, fontWeight: '800' },
+  quickAdd: { position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: 999, backgroundColor: Theme.primary, alignItems: 'center', justifyContent: 'center' },
 });

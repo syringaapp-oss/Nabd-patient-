@@ -57,12 +57,14 @@ export default function ProductDetail() {
           {!m.verified && <Pill_chip color={Theme.warning} bg={Theme.warningSoft} label={t('med.unverified')} />}
           {m.cold_chain && <Pill_chip color={'#3B82F6'} bg={'rgba(59,130,246,0.15)'} label={t('med.cold_chain')} />}
           {m.controlled && <Pill_chip color={Theme.danger} bg={Theme.dangerSoft} label={t('med.controlled')} />}
-          {stock.in_stock ? (
-            <Pill_chip color={Theme.success} bg={Theme.successSoft} label={t('pharmacy.available_in_pharmacies', { n: stock.pharmacies_count || 0 })} />
-          ) : (
-            <Pill_chip color={Theme.textMuted} bg={Theme.bgSoft} label={t('pharmacy.out_of_stock')} />
-          )}
         </View>
+
+        {/* Admin-set unavailability — soft notice ONLY. Inventory is NOT a blocker. */}
+        {m.unavailable === true && (
+          <GlassCard style={{ padding: 12, marginTop: 12, backgroundColor: Theme.warningSoft }}>
+            <Text style={{ color: Theme.warning, fontWeight: '800', fontSize: 12 }}>{t('pharmacy.maybe_unavailable')}</Text>
+          </GlassCard>
+        )}
 
         <GlassCard style={{ padding: 14, marginTop: 18 }}>
           {!!m.active_ingredient && <Row label={t('med.active_ingredient')} value={m.active_ingredient} />}
@@ -119,10 +121,10 @@ export default function ProductDetail() {
         <PrimaryButton
           title={inCart ? t('med.added_to_cart') : t('med.add_to_cart')}
           onPress={() => {
-            addToCart({ medicine_id: m.id, name_ar: m.name_ar, name_en: m.name_en, price: m.price, qty: 1, image: m.image });
+            addToCart({ medicine_id: m.id, name_ar: m.name_ar, name_en: m.name_en, price: m.price, qty: 1, image: m.image, requires_prescription: !!m.requires_prescription, category: m.category, active_ingredient: m.active_ingredient });
             Alert.alert(t('med.added_to_cart'));
           }}
-          disabled={!stock.in_stock}
+          disabled={m.unavailable === true}
         />
       </View>
     </ScreenGradient>

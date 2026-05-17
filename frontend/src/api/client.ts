@@ -115,6 +115,22 @@ export const api = {
     medicineImageSearch: (image_base64: string) => request('POST', '/ai/medicine-image-search', { image_base64 }),
     triage: (symptoms: string, age?: number, gender?: string) => request('POST', '/ai/triage', { symptoms, age, gender }),
   },
+  labs: {
+    services: (category?: string, search?: string, home_only?: boolean) => {
+      const q = new URLSearchParams();
+      if (category) q.set('category', category);
+      if (search) q.set('search', search);
+      if (home_only) q.set('home_only', '1');
+      return request('GET', `/labs/services${q.toString() ? '?' + q : ''}`);
+    },
+    packages: () => request('GET', '/labs/packages'),
+    categories: () => request('GET', '/labs/categories'),
+    one: (id: string) => request('GET', `/labs/services/${id}`),
+    book: (data: any) => request('POST', '/labs/bookings', data),
+    myBookings: () => request('GET', '/labs/bookings/mine'),
+    booking: (id: string) => request('GET', `/labs/bookings/${id}`),
+    cancel: (id: string) => request('POST', `/labs/bookings/${id}/cancel`),
+  },
   care: {
     specialties: () => request('GET', '/care/specialties'),
     insurance: () => request('GET', '/care/insurance'),

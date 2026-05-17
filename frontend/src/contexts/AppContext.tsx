@@ -15,6 +15,9 @@ type CartItem = {
   price: number; qty: number;
   image?: string;
   is_manual_entry?: boolean;
+  // Catalog medicine flags propagated to the cart
+  requires_prescription?: boolean;
+  category?: string;
   // Custom item support (medicine not in catalog)
   custom_item?: boolean;
   custom_notes?: string; // dose / frequency / etc

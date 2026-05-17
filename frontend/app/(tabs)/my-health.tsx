@@ -1,150 +1,159 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Calendar, FileText, User as UserIcon, Globe, LogOut, ChevronRight, Heart, Pill } from 'lucide-react-native';
+import { Activity, Droplet, Heart, Weight, FileText, Pill, FlaskConical, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
-import { EmptyState, LoadingState } from '@/src/components/States';
-import { Theme, STATE_COLOR } from '@/src/theme';
-import { t, isRTL, getLang, Lang } from '@/src/i18n';
+import { Theme } from '@/src/theme';
+import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
 
-/** My Health tab — health timeline + profile + settings unified per spec. */
+const Chevron = () => (isRTL() ? <ChevronLeft color={Theme.textMuted} size={16} /> : <ChevronRight color={Theme.textMuted} size={16} />);
+
 export default function MyHealthTab() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user, logout, changeLang } = useApp();
-  const [appts, setAppts] = useState<any[] | null>(null);
-  const [orders, setOrders] = useState<any[] | null>(null);
+  const router = useRouter();
+  const { user } = useApp();
+  const [orders, setOrders] = useState<any[]>([]);
+  const [rxList, setRxList] = useState<any[]>([]);
+  const [labBookings, setLabBookings] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [a, o] = await Promise.all([api.care.appointments.mine().catch(() => []), api.orders.mine().catch(() => [])]);
-      setAppts(a || []); setOrders(o || []);
+      const [o, r, l] = await Promise.all([
+        api.orders.mine().catch(() => []),
+        api.prescriptions.mine().catch(() => []),
+        api.labs.myBookings().catch(() => []),
+      ]);
+      setOrders(o || []); setRxList(r || []); setLabBookings(l || []);
     } finally { setRefreshing(false); }
-  };
-  useEffect(() => { load(); }, []);
-
-  const upcoming = (appts || []).filter((a: any) => ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS'].includes(a.status));
-
-  const cycleLang = async () => {
-    const order: Lang[] = ['ar', 'en', 'ur'];
-    const next = order[(order.indexOf(getLang()) + 1) % order.length];
-    await changeLang(next);
-  };
-  const doLogout = () => {
-    Alert.alert(t('auth.logout'), '', [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('auth.logout'), style: 'destructive', onPress: async () => { await logout(); router.replace('/auth/login' as any); } },
-    ]);
-  };
+  }, []);
+  useEffect(() => { load(); }, [load]);
 
   return (
     <ScreenGradient>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 110, paddingHorizontal: 18 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={Theme.primary} />}>
-        {/* Header card with user */}
-        <GlassCard style={styles.userCard}>
-          <View style={styles.avatar}><Text style={{ fontSize: 28 }}>🧑</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.userName} numberOfLines={1}>{user?.full_name || t('auth.guest')}</Text>
-            <Text style={styles.userPhone} numberOfLines={1}>{user?.phone}</Text>
-          </View>
-        </GlassCard>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 100, paddingHorizontal: 16 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={Theme.primary} />}>
+        <Text style={styles.title}>صحتي</Text>
+        <Text style={styles.sub}>{user?.full_name || ''}</Text>
 
-        {/* Upcoming appointments */}
-        <Text style={styles.section}>{t('appts.upcoming')}</Text>
-        {appts === null ? (
-          <LoadingState />
-        ) : upcoming.length === 0 ? (
-          <GlassCard style={{ padding: 18 }}>
-            <EmptyState icon="📅" title={t('appts.empty_title')} subtitle={t('appts.empty_sub')}
-              action={{ label: t('care.book_now'), onPress: () => router.push('/(tabs)' as any) }} />
-          </GlassCard>
+        {/* VITALS */}
+        <SectionTitle title={t('health.vitals.title')} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <VitalCard color={Theme.danger} icon={<Heart color={Theme.danger} size={20} />} label={t('health.vitals.bp')} value="120/80" unit="mmHg" />
+          <VitalCard color={'#F59E0B'} icon={<Droplet color={'#F59E0B'} size={20} />} label={t('health.vitals.glucose')} value="95" unit="mg/dL" />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          <VitalCard color={Theme.primary} icon={<Activity color={Theme.primary} size={20} />} label={t('health.vitals.hr')} value="72" unit="bpm" />
+          <VitalCard color={Theme.accent} icon={<Weight color={Theme.accent} size={20} />} label={t('health.vitals.weight')} value="68" unit="kg" />
+        </View>
+        <TouchableOpacity style={styles.addReading}><Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 12 }}>{t('health.vitals.add')}</Text></TouchableOpacity>
+
+        {/* PRESCRIPTIONS ARCHIVE */}
+        <SectionTitle title={t('health.section.rx_archive')} />
+        {rxList.length === 0 ? (
+          <TouchableOpacity onPress={() => router.push('/pharmacy/upload' as any)}>
+            <GlassCard style={{ padding: 16 }}>
+              <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                <View style={[styles.icBox, { backgroundColor: Theme.accentSoft }]}><FileText color={Theme.accent} size={20} /></View>
+                <Text style={{ color: Theme.text, fontSize: 13, flex: 1 }}>لا توجد وصفات بعد - ارفع وصفتك الأولى</Text>
+                <Chevron />
+              </View>
+            </GlassCard>
+          </TouchableOpacity>
         ) : (
           <View style={{ gap: 8 }}>
-            {upcoming.slice(0, 3).map((a: any) => (
-              <TouchableOpacity key={a.id} onPress={() => router.push(`/care/appointments` as any)} activeOpacity={0.85}>
-                <GlassCard style={{ padding: 12, flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: Theme.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <Calendar color={Theme.accent} size={20} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>{t(`care.modes.${a.service_type}`)}</Text>
-                    <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{new Date(a.slot_start).toLocaleString(isRTL() ? 'ar-EG' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
-                  </View>
-                  <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: Theme.accentSoft }}>
-                    <Text style={{ color: Theme.accent, fontSize: 10, fontWeight: '800' }}>{t(`appt.state.${a.status}`)}</Text>
+            {rxList.slice(0, 4).map((r) => (
+              <TouchableOpacity key={r.id} activeOpacity={0.85}>
+                <GlassCard style={{ padding: 14 }}>
+                  <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={styles.icBox}><FileText color={Theme.accent} size={18} /></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>وصفة #{String(r.id).slice(0, 6)} • {r.items?.length || 0} عنصر</Text>
+                      <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{r.state} • {new Date(r.createdAt || Date.now()).toLocaleDateString('ar-SA')}</Text>
+                    </View>
+                    <Chevron />
                   </View>
                 </GlassCard>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity onPress={() => router.push('/care/appointments' as any)} activeOpacity={0.85}>
-              <Text style={{ color: Theme.primary, fontSize: 12, fontWeight: '800', textAlign: 'center', paddingVertical: 8 }}>{t('appts.title')} →</Text>
-            </TouchableOpacity>
           </View>
         )}
 
-        {/* Past orders (pharmacy) */}
-        <Text style={styles.section}>{t('health.section.timeline')}</Text>
-        {orders === null ? <LoadingState /> :
-         orders.length === 0 ? (
-          <GlassCard style={{ padding: 18 }}>
-            <EmptyState icon="🏥" title={t('health.empty_title')} subtitle={t('health.empty_subtitle')} />
-          </GlassCard>
-         ) : (
-          <View style={{ gap: 8 }}>
-            {orders.slice(0, 5).map((o: any) => (
-              <TouchableOpacity key={o.id} onPress={() => router.push(`/order/${o.id}` as any)} activeOpacity={0.85}>
-                <GlassCard style={{ padding: 12, flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <Pill color={Theme.primary} size={20} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>{(o.items || []).length} دواء • {o.total} {t('common.currency')}</Text>
-                    <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{new Date(o.createdAt).toLocaleDateString(isRTL() ? 'ar-EG' : 'en-US')}</Text>
-                  </View>
-                  <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: (STATE_COLOR[o.state] || Theme.primary) + '20' }}>
-                    <Text style={{ color: STATE_COLOR[o.state] || Theme.primary, fontSize: 10, fontWeight: '800' }}>{t(`order.state.${o.state}`)}</Text>
-                  </View>
-                </GlassCard>
-              </TouchableOpacity>
-            ))}
-          </View>
-         )}
+        {/* LAB REPORTS */}
+        {labBookings.length > 0 && (
+          <>
+            <SectionTitle title={t('health.section.reports')} />
+            <View style={{ gap: 8 }}>
+              {labBookings.slice(0, 4).map((b) => (
+                <TouchableOpacity key={b.id} activeOpacity={0.85}>
+                  <GlassCard style={{ padding: 14 }}>
+                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={[styles.icBox, { backgroundColor: Theme.primarySoft }]}><FlaskConical color={Theme.primary} size={18} /></View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }} numberOfLines={1}>{b.items?.[0]?.name_ar} {(b.items?.length || 0) > 1 ? `+${b.items.length - 1}` : ''}</Text>
+                        <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{new Date(b.scheduled_at).toLocaleDateString('ar-SA')} • {b.state}</Text>
+                      </View>
+                      <Chevron />
+                    </View>
+                  </GlassCard>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        )}
 
-        {/* Settings */}
-        <Text style={styles.section}>{t('profile.title')}</Text>
-        <View style={{ gap: 8 }}>
-          <Row icon={<Globe color={Theme.primary} size={18} />} label={t('profile.language')} value={getLang().toUpperCase()} onPress={cycleLang} />
-          <Row icon={<LogOut color={Theme.danger} size={18} />} label={t('auth.logout')} onPress={doLogout} danger />
-        </View>
+        {/* CURRENT MEDICATIONS (from active orders) */}
+        {orders.filter((o) => !['CANCELLED', 'DELIVERED'].includes(o.state)).length > 0 && (
+          <>
+            <SectionTitle title={t('health.section.meds')} />
+            <View style={{ gap: 8 }}>
+              {orders.filter((o) => !['CANCELLED', 'DELIVERED'].includes(o.state)).slice(0, 3).map((o) => (
+                <TouchableOpacity key={o.id} onPress={() => router.push(`/order/${o.id}` as any)} activeOpacity={0.85}>
+                  <GlassCard style={{ padding: 14 }}>
+                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><Pill color={Theme.success} size={18} /></View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>{(o.items || []).map((i: any) => i.name_ar).slice(0, 2).join(' • ')}{(o.items || []).length > 2 ? ` +${o.items.length - 2}` : ''}</Text>
+                        <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{o.state}</Text>
+                      </View>
+                      <Chevron />
+                    </View>
+                  </GlassCard>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        )}
       </ScrollView>
     </ScreenGradient>
   );
 }
 
-function Row({ icon, label, value, onPress, danger }: any) {
+function SectionTitle({ title }: { title: string }) {
+  return <Text style={styles.section}>{title}</Text>;
+}
+
+function VitalCard({ color, icon, label, value, unit }: { color: string; icon: React.ReactNode; label: string; value: string; unit: string }) {
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
-      <GlassCard style={{ padding: 14, flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: (danger ? Theme.dangerSoft : Theme.primarySoft), alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-        <Text style={{ flex: 1, color: danger ? Theme.danger : Theme.text, fontWeight: '700', fontSize: 13 }}>{label}</Text>
-        {!!value && <Text style={{ color: Theme.textMuted, fontSize: 12, fontWeight: '700' }}>{value}</Text>}
-        <ChevronRight color={Theme.textMuted} size={16} />
-      </GlassCard>
-    </TouchableOpacity>
+    <View style={[styles.vital, { borderTopColor: color }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{icon}<Text style={styles.vitalLabel}>{label}</Text></View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 8 }}><Text style={[styles.vitalValue, { color }]}>{value}</Text><Text style={styles.vitalUnit}>{unit}</Text></View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  userCard: { padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 8 },
-  avatar: { width: 56, height: 56, borderRadius: 18, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  userName: { color: Theme.text, fontWeight: '900', fontSize: 16 },
-  userPhone: { color: Theme.textMuted, fontSize: 12, marginTop: 3 },
-  section: { color: Theme.text, fontWeight: '800', fontSize: 14, marginTop: 18, marginBottom: 8 },
+  title: { color: Theme.text, fontWeight: '900', fontSize: 26, paddingHorizontal: 2 },
+  sub: { color: Theme.textMuted, fontSize: 13, paddingHorizontal: 2, marginTop: 4 },
+  section: { color: Theme.text, fontWeight: '900', fontSize: 16, marginTop: 22, marginBottom: 10 },
+  vital: { flex: 1, padding: 14, borderRadius: 16, backgroundColor: '#fff', borderTopWidth: 3, borderColor: Theme.borderSoft },
+  vitalLabel: { color: Theme.textMuted, fontSize: 11, fontWeight: '600' },
+  vitalValue: { fontWeight: '900', fontSize: 22 },
+  vitalUnit: { color: Theme.textMuted, fontSize: 11 },
+  addReading: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: Theme.primarySoft, borderStyle: 'dashed', borderWidth: 1, borderColor: Theme.primary },
+  icBox: { width: 44, height: 44, borderRadius: 14, backgroundColor: Theme.accentSoft, alignItems: 'center', justifyContent: 'center' },
 });

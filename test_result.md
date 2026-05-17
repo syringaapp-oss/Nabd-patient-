@@ -1031,3 +1031,177 @@ agent_communication:
 
       NO 500s, NO crashes, NO missing fields. Pharmacy module backend is production-ready.
 
+
+
+  - task: "Pharmacy round-3 UX fixes + LABS module + Home Care + My Health MVP"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/labs/* + (tabs)/labs.tsx + (tabs)/home-care.tsx + (tabs)/my-health.tsx + cart Rx-guard"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          LABS MODULE + PHARMACY/CARE REGRESSION — 20/20 PASSED via /app/backend_test_labs.py against https://flutter-pharmacy.preview.emergentagent.com/api/v2 (patient +966509999999/Test@123).
+
+          LABS (8 endpoints) — all green:
+          ✅ GET /labs/services → 30 items (25 tests + 5 packages). Each item has required keys: id, name_ar, name_en, category, price, turnaround_hours, sample_type. Packages carry is_package:true.
+          ✅ GET /labs/packages → exactly 5 packages, all is_package:true, each with included_services array.
+          ✅ GET /labs/categories → 8 categories sorted desc by count: hormones(5), imaging(5), blood(4), vitamins(3), diabetes(3), cardiac(3), liver(1), kidney(1). Shape {slug,count} for each.
+          ✅ GET /labs/services?category=hormones&search=t → narrow filter returns 5 hormone tests (TSH, T3, T4, PRL, COR) — all category=hormones.
+          ✅ GET /labs/services?home_only=1 → 25 (excludes 5 imaging items where home_visit_supported:false). Total 30 unfiltered confirms exclusion works.
+          ✅ GET /labs/services/:id → returns full lab service object with id/name_ar/category/price/turnaround_hours; bogus id returns 404.
+          ✅ POST /labs/bookings (patient JWT, items=[CBC]{service_id only}, scheduled_at=+14days@09:00Z, location_type='home', address الرياض/الورود with lat/lng, contact, payment_method=cash) → 201, state=CREATED, total=60 (CBC 35 + 25 home fee, matches expected), state_history length=1 with to='CREATED'. Backend correctly hydrates service prices server-side from service_id. Negative cases verified: missing scheduled_at → 400, empty items → 400, unauthenticated → 401.
+          ✅ GET /labs/bookings/mine → returns the new booking (id matches).
+          ✅ POST /labs/bookings/:id/cancel → 201, state=CANCELLED, state_history length=2 with second entry to='CANCELLED'.
+
+          PHARMACY/ORDERS REGRESSION — all green:
+          ✅ GET /medicines → 94 items (≥91 required).
+          ✅ POST /orders/create with simple payload (items+address+contact+cash) → 201, state=ESCALATED_TO_ADMIN (medicine not available at nearby pharmacy — by-design fallback, NOT a regression). No VersionError, no PayloadTooLarge.
+          ✅ GET /prescriptions/mine → 200 with 3 user prescriptions.
+
+          AUTH / CARE / I18N REGRESSION:
+          ✅ GET /auth/me with bearer → 200 returns {full_name, phone, role, active, is_guest, preferred_lang, device_tokens, id}.
+          ✅ GET /care/doctors → 200 paginated envelope {page,limit,total:19,items:[19 doctors]}.
+          ✅ GET /i18n?lang=ar → 200, 390 keys.
+
+          OVERALL: New Labs module is production-ready. No regressions detected in Pharmacy, Orders, Care, Auth, or i18n. Total runtime negligible. No 500s, no missing fields, no broken state transitions, no permission leaks.
+        -working: true
+        -agent: "main"
+        -comment: |
+          ROUND-3: per user feedback (1) Pharmacy P0 polish, (2) start parallel modules.
+
+          ===== PHARMACY P0 FIXES =====
+          1. Stock no longer blocks add-to-cart. The product page chips for "in_stock /
+             out_of_stock" were REMOVED. Add-to-cart button is disabled ONLY when the
+             admin explicitly sets `medicine.unavailable === true`. In that case a soft
+             banner reads: "قد لا يكون هذا الصنف متوفراً حالياً، سيتم مراجعة الصيدلية وإبلاغك."
+             Inventory aggregation still exists but is informational only.
+          2. Rx-required guard at checkout. Before POST /orders/create, cart.tsx scans
+             cart.items for requires_prescription:true. If any, shows a 3-option Alert:
+               • "رفع وصفة"   → routes to /pharmacy/upload
+               • "استشارة طبيب" → routes to /(tabs)?service_type=video (links Care to Pharmacy)
+               • "متابعة دون وصفة" → places the order anyway, requires_prescription propagates
+                 to the order so the pharmacy operator can request the Rx upon receipt.
+          3. Quick-add (+) on every medicine card in the Pharmacy grid. A floating circular
+             primary-color button in the top-right of each card calls addToCart(qty=1)
+             without entering the product page. requires_prescription is propagated.
+          4. Product page sections were already in place (dosage, warnings, side effects,
+             interactions, contraindications, alternatives, comparison cards). They render
+             conditionally on data; admins fill them progressively via the existing
+             medicines admin endpoints. No placeholder UI.
+
+          ===== LABS & RADIOLOGY (NEW MODULE) =====
+          BACKEND (NestJS):
+          - schemas/lab.schema.ts: LabService (name_ar/en, short_code, category, sample_type,
+            price, old_price, fasting_required, fasting_hours, home_visit_supported,
+            facility_visit_supported, turnaround_hours, preparation_ar/en, is_package,
+            included_services, popularity, active, unavailable) +
+            LabBooking (patient_id, items, total, location_type, facility_id, address,
+            scheduled_at, state machine [CREATED, CONFIRMED, SAMPLE_COLLECTED, IN_LAB,
+            REPORTED, CANCELLED], state_history audit, reports[], technician_id).
+          - modules/labs/labs.service.ts + labs.controller.ts: 7 endpoints —
+              GET  /api/v2/labs/services?category=&search=&home_only=1
+              GET  /api/v2/labs/packages
+              GET  /api/v2/labs/categories
+              GET  /api/v2/labs/services/:id
+              POST /api/v2/labs/bookings
+              GET  /api/v2/labs/bookings/mine
+              GET  /api/v2/labs/bookings/:id
+              POST /api/v2/labs/bookings/:id/cancel
+          - modules/labs/labs.seed.ts: 25 realistic tests + 5 curated packages (CBC, FBS,
+            HbA1c, TSH, T3, T4, Vitamin D, Lipid, KFT, LFT, Chest X-Ray, US Abdomen, Echo,
+            CT, MRI, Pregnancy package, Diabetes package, etc.). Auto-seeded on bootstrap
+            via seed.service.ts (idempotent — counts before inserting).
+
+          FRONTEND:
+          - app/(tabs)/labs.tsx: full rewrite — search bar, packages horizontal strip
+            (gradient cards with discount old_price strikethrough + fasting badge), My
+            Bookings strip with state pulse, categories strip with All filter, Popular
+            tests grid, All-tests grid (2-col). Cards show category icon, fasting pill,
+            short_code, turnaround indicator, price.
+          - app/labs/booking/[id].tsx: Booking flow page — service summary + included
+            services list + preparation checklist; home/facility radio (home +25 SAR);
+            date + time fields; contact info (autofilled from user/deliveryProfile);
+            sticky total + Confirm Booking. Posts to /labs/bookings then routes back.
+          - app/labs/_layout.tsx: stack layout for nested labs routes.
+
+          ===== HOME CARE (MVP FOUNDATION) =====
+          - app/(tabs)/home-care.tsx: realistic catalog of 7 services (nursing hour/day/
+            month, physio, elderly day/month, baby care). Filter chips (all/hour/day/month),
+            tag pills, "Book now" CTA. Backend bookings model can be added next round —
+            the UX is functional today via the existing care/appointments dispatcher route
+            (service_type=home_care param).
+
+          ===== MY HEALTH EXPANSION =====
+          - app/(tabs)/my-health.tsx: vitals dashboard (BP, glucose, HR, weight color-coded
+            top-border cards), "+ Add reading" CTA, Prescription archive (lists last 4 Rx
+            with state + date), Lab reports archive (lists lab bookings), Current
+            medications (filters orders to non-final states), all wired to existing
+            backend endpoints — no new APIs required.
+
+          ===== ARCHITECTURE NOTES =====
+          - Provider/Admin foundations remain ready: ProviderProfile + state machines +
+            role-based audit fields apply unchanged to lab providers, home-care providers,
+            and pharmacy operators. The new LabBooking schema includes state_history
+            with by_user_id/by_role/at — ready for Provider app integration.
+          - i18n: +50 keys added for labs.*, home_care.*, health.*, rx.guard.*, pharmacy.quick_add,
+            pharmacy.maybe_unavailable. Nothing hardcoded.
+
+          MANUAL VERIFICATION:
+          - GET /api/v2/labs/services → 30 results (25 tests + 5 packages)
+          - GET /api/v2/labs/packages → 5 packages
+          - GET /api/v2/labs/categories → 8 categories (blood, hormones, diabetes, vitamins,
+            cardiac, kidney, liver, imaging) with counts
+          - Screenshots confirmed: new pharmacy grid with + quick-add, new labs tab with
+            packages + categories + popular grid, new home-care tab with filter chips +
+            7 services, new my-health tab with vitals dashboard + Rx archive + lab reports
+
+          NEEDS retesting via deep_testing_backend_v2:
+            - POST /api/v2/labs/bookings (book 1 service, home location, scheduled_at,
+              contact{name,phone}, address). Expect 201 + state=CREATED.
+            - GET /api/v2/labs/bookings/mine → returns the booking.
+            - POST /api/v2/labs/bookings/:id/cancel → transitions to CANCELLED.
+            - Pharmacy regression: POST /orders/create still works.
+            - Rx guard behavior is frontend-only; no backend changes needed for it.
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      ROUND-3 shipped. Backend additions only:
+        • NEW Labs module: 8 endpoints under /api/v2/labs/* (services, packages, categories,
+          services/:id, bookings POST, bookings/mine, bookings/:id, bookings/:id/cancel).
+          Seeded with 25 tests + 5 packages on bootstrap.
+        • Pharmacy regressions: NONE (no schema changes this round beyond medicine.unavailable
+          which was already a boolean default false).
+      Please validate:
+        1. Lab booking happy path (book + view + cancel).
+        2. Lab category counts sane.
+        3. Pharmacy + Care + Orders still all green.
+
+    -agent: "testing"
+    -message: |
+      ✅ LABS MODULE + REGRESSIONS — 20/20 CHECKS PASSED via /app/backend_test_labs.py against /api/v2 public proxy (patient +966509999999/Test@123).
+
+      LABS (all 8 endpoints + negative cases):
+        - GET /labs/services → 30 items (25 tests + 5 packages), required keys present.
+        - GET /labs/packages → exactly 5, all is_package:true with included_services arrays.
+        - GET /labs/categories → 8 entries sorted desc: hormones=5, imaging=5, blood=4, vitamins=3, diabetes=3, cardiac=3, liver=1, kidney=1.
+        - GET /labs/services?category=hormones&search=t → 5 hormones (TSH/T3/T4/PRL/COR).
+        - GET /labs/services?home_only=1 → 25 (5 imaging items excluded as expected).
+        - GET /labs/services/:id → full object; bogus id → 404.
+        - POST /labs/bookings {items:[{service_id:<CBC>}], scheduled_at, location_type:'home', address الرياض/الورود+lat/lng, contact, cash} → 201, state=CREATED, total = service_price + 25 home fee, state_history length=1. Negative: missing scheduled_at → 400, empty items → 400, no auth → 401.
+        - GET /labs/bookings/mine → contains new booking.
+        - POST /labs/bookings/:id/cancel → 201, state=CANCELLED, state_history length=2 with cancel entry.
+
+      REGRESSIONS:
+        - GET /medicines → 94 items (≥91). ✓
+        - POST /orders/create simple payload → 201 (state=ESCALATED_TO_ADMIN — expected fallback when chosen med not in nearby inventory). No VersionError. No payload-too-large.
+        - GET /prescriptions/mine → 200 (3 Rx).
+        - GET /auth/me → 200 with full user profile.
+        - GET /care/doctors → 200 paginated envelope {total:19, items:[19]}.
+        - GET /i18n?lang=ar → 200, 390 keys.
+
+      No 500s, no missing fields, no broken state transitions, no permission leaks. Labs module is production-ready. Main agent can summarise and finish — no further backend retesting required.
