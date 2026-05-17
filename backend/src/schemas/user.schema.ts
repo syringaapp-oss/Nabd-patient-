@@ -1,0 +1,25 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document } from 'mongoose';
+import { UserRole } from '../common/enums';
+import { v4 as uuid } from 'uuid';
+
+@Schema({ timestamps: true, collection: 'users' })
+export class User {
+  @Prop({ default: () => uuid() }) id: string;
+  @Prop() full_name: string;
+  @Prop({ unique: true, sparse: true }) phone: string;
+  @Prop({ unique: true, sparse: true }) email?: string;
+  @Prop() password_hash?: string;
+  @Prop({ type: String, enum: Object.values(UserRole), default: UserRole.PATIENT }) role: UserRole;
+  @Prop({ default: true }) active: boolean;
+  @Prop({ default: false }) is_guest: boolean;
+  @Prop() avatar?: string;
+  @Prop() city?: string;
+  @Prop() district?: string;
+  @Prop({ type: { lat: Number, lng: Number }, _id: false }) location?: { lat: number; lng: number };
+  @Prop({ default: 'ar' }) preferred_lang: string;
+  @Prop({ default: [] }) device_tokens: string[]; // OneSignal player IDs
+  @Prop() last_login_at?: Date;
+}
+export type UserDocument = User & Document;
+export const UserSchema = SchemaFactory.createForClass(User);

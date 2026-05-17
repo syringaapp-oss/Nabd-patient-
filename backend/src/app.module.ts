@@ -1,0 +1,45 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { MongooseModule } from '@nestjs/mongoose';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { PrescriptionsModule } from './modules/prescriptions/prescriptions.module';
+import { MedicinesModule } from './modules/medicines/medicines.module';
+import { EmergencyModule } from './modules/emergency/emergency.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
+import { I18nCoreModule } from './modules/i18n/i18n.module';
+import { AiModule } from './modules/ai/ai.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { HealthController } from './health.controller';
+import { JwtAuthGuard } from './common/auth.guard';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    MongooseModule.forRootAsync({
+      useFactory: () => ({
+        uri: process.env.MONGO_URL || 'mongodb://localhost:27017',
+        dbName: process.env.DB_NAME || 'nabd_nestjs',
+      }),
+    }),
+    EventEmitterModule.forRoot({ wildcard: true, maxListeners: 50 }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 200 }]),
+    I18nCoreModule,
+    AuthModule,
+    UsersModule,
+    MedicinesModule,
+    PrescriptionsModule,
+    OrdersModule,
+    EmergencyModule,
+    AiModule,
+    NotificationsModule,
+    RealtimeModule,
+  ],
+  controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
+})
+export class AppModule {}
