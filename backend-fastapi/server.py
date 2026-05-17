@@ -36,6 +36,11 @@ db = client[DB_NAME]
 
 app = FastAPI(title="Nabd Healthcare API")
 
+# ============ AI router MUST come BEFORE the NestJS proxy to win path matching ============
+# (FastAPI matches routes in registration order; the proxy uses /api/v2/{path:path}.)
+from ai_routes import ai_router as _ai_router
+app.include_router(_ai_router)
+
 # ============ Mount NestJS proxy BEFORE FastAPI's own routes ============
 from nestjs_proxy import proxy_router as _nest_proxy_router
 app.include_router(_nest_proxy_router)

@@ -74,8 +74,11 @@ export const api = {
     bundle: (lang: string) => request('GET', `/i18n?lang=${lang}`),
   },
   medicines: {
-    list: (search = '', category = '') => request('GET', `/medicines?search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}`),
+    list: (search?: string, category?: string) => request('GET', `/medicines?${new URLSearchParams({ search: search || '', category: category || '' })}`),
+    autocomplete: (q: string) => request('GET', `/medicines/autocomplete?q=${encodeURIComponent(q)}`),
+    categories: () => request('GET', '/medicines/categories'),
     one: (id: string) => request('GET', `/medicines/${id}`),
+    details: (id: string) => request('GET', `/medicines/${id}/details`),
     alternatives: (id: string) => request('GET', `/medicines/${id}/alternatives`),
     addManual: (data: any) => request('POST', '/medicines/manual-entry', data),
   },
@@ -100,16 +103,17 @@ export const api = {
   },
   prescriptions: {
     mine: () => request('GET', '/prescriptions/mine'),
+    one: (id: string) => request('GET', `/prescriptions/${id}`),
+    upload: (image_base64: string, items?: any[]) => request('POST', '/prescriptions/upload', { upload_image: image_base64, items: items || [] }),
   },
   notifications: {
     list: () => request('GET', '/notifications'),
   },
-  medicines: {
-    list: (search?: string, category?: string) => request('GET', `/medicines?${new URLSearchParams({ search: search || '', category: category || '' })}`),
-    autocomplete: (q: string) => request('GET', `/medicines/autocomplete?q=${encodeURIComponent(q)}`),
-    categories: () => request('GET', '/medicines/categories'),
-    one: (id: string) => request('GET', `/medicines/${id}`),
-    alternatives: (id: string) => request('GET', `/medicines/${id}/alternatives`),
+  ai: {
+    status: () => request('GET', '/ai/status'),
+    prescriptionOcr: (image_base64: string) => request('POST', '/ai/prescription-ocr', { image_base64 }),
+    medicineImageSearch: (image_base64: string) => request('POST', '/ai/medicine-image-search', { image_base64 }),
+    triage: (symptoms: string, age?: number, gender?: string) => request('POST', '/ai/triage', { symptoms, age, gender }),
   },
   care: {
     specialties: () => request('GET', '/care/specialties'),

@@ -62,14 +62,43 @@ export class PrescriptionsService {
   }
 
   // Patient uploads scan (image OCR pending in AI module)
-  async uploadByPatient(patient: any, data: { upload_image: string }) {
+  async uploadByPatient(patient: any, data: { upload_image: string; items?: any[] }) {
+    const items: any[] = [];
+    let hasManual = false;
+    for (const it of data.items || []) {
+      let medId = it.medicine_id;
+      let medName = it.name_ar || it.name || it.medicine_name_ar;
+      if (!medId && medName) {
+        const m = await this.medicines.createManualEntry(
+          { name_ar: medName, name_en: it.name_en, active_ingredient: it.active_ingredient, category: 'medications' },
+          patient.id,
+          patient.role,
+        );
+        medId = m.id;
+        hasManual = true;
+      }
+      if (!medId) continue;
+      items.push({
+        medicine_id: medId,
+        medicine_name_ar: medName,
+        medicine_name_en: it.name_en,
+        active_ingredient: it.active_ingredient,
+        dose: it.dose,
+        frequency_hours: it.frequency_hours,
+        times_per_day: it.times_per_day,
+        duration_days: it.duration_days,
+        instructions: it.frequency || it.instructions,
+        is_manual_entry: !it.medicine_id,
+      });
+    }
     const rx = await this.model.create({
       patient_id: patient.id,
       upload_image: data.upload_image,
       state: PrescriptionState.CREATED_BY_DOCTOR, // patient-uploaded but still starts here
-      items: [],
+      items,
+      has_manual_entries: hasManual,
     });
-    this.events.emit(EVENTS.PRESCRIPTION_CREATED, { prescription_id: rx.id });
+    this.events.emit(EVENTS.PRESCRIPTION_CREATED, { prescription_id: rx.id, patient_id: rx.patient_id });
     return rx.toObject();
   }
 

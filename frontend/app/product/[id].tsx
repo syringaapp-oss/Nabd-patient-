@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X } from 'lucide-react-native';
+import { X, ShoppingCart, AlertTriangle, Pill, Activity, Shield, Info } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
 import { LoadingState, ErrorState } from '@/src/components/States';
 import { Theme } from '@/src/theme';
-import { t, isRTL } from '@/src/i18n';
+import { t, isRTL, getLang } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
 
@@ -16,87 +16,153 @@ export default function ProductDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { addToCart } = useApp();
+  const { addToCart, cart } = useApp();
   const [m, setM] = useState<any>(null);
-  const [alts, setAlts] = useState<any[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const inCart = cart.items.some((c) => c.medicine_id === (m?.id || ''));
 
   const load = async () => {
     setErr(null);
-    try {
-      const med = await api.medicines.one(String(id));
-      setM(med);
-      api.medicines.alternatives(String(id)).then((a) => setAlts(a || [])).catch(() => {});
-    } catch (e: any) { setErr(e?.message); }
+    try { setM(await api.medicines.details(String(id))); }
+    catch (e: any) { setErr(e?.message); }
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
+
+  const isAr = getLang() === 'ar';
+  const dosage = m && (isAr ? m.dosage_ar : m.dosage_en);
+  const warnings = m && (isAr ? m.warnings_ar : m.warnings_en);
+  const sideEffects = m && (isAr ? m.side_effects_ar : m.side_effects_en);
+  const contraindications = m && (isAr ? m.contraindications_ar : m.contraindications_en);
 
   if (!m && !err) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><LoadingState /></View></ScreenGradient>;
   if (err && !m) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><ErrorState message={err} onRetry={load} /></View></ScreenGradient>;
 
+  const stock = m.stock_status || {};
+
   return (
     <ScreenGradient>
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+      <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}><X color={Theme.text} size={20} /></TouchableOpacity>
         <View style={{ width: 40 }} />
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 100 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 120 }}>
         <View style={{ alignItems: 'center', marginVertical: 10 }}>
-          <View style={styles.heroIcon}><Text style={{ fontSize: 90 }}>💊</Text></View>
+          <View style={styles.heroIcon}><Text style={{ fontSize: 80 }}>💊</Text></View>
         </View>
         <Text style={styles.name}>{m.name_ar}</Text>
         {!!m.name_en && <Text style={styles.nameEn}>{m.name_en}</Text>}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 12 }}>
-          {m.requires_prescription && <View style={[styles.pill, { backgroundColor: 'rgba(248,113,113,0.15)' }]}><Text style={[styles.pillText, { color: Theme.danger }]}>{t('med.prescription_required')}</Text></View>}
-          {!m.verified && <View style={[styles.pill, { backgroundColor: 'rgba(251,191,36,0.15)' }]}><Text style={[styles.pillText, { color: Theme.warning }]}>{t('med.unverified')}</Text></View>}
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 12 }}>
+          {m.requires_prescription && <Pill_chip color={Theme.danger} bg={Theme.dangerSoft} label={t('med.prescription_required')} />}
+          {!m.verified && <Pill_chip color={Theme.warning} bg={Theme.warningSoft} label={t('med.unverified')} />}
+          {m.cold_chain && <Pill_chip color={'#3B82F6'} bg={'rgba(59,130,246,0.15)'} label={t('med.cold_chain')} />}
+          {m.controlled && <Pill_chip color={Theme.danger} bg={Theme.dangerSoft} label={t('med.controlled')} />}
+          {stock.in_stock ? (
+            <Pill_chip color={Theme.success} bg={Theme.successSoft} label={t('pharmacy.available_in_pharmacies', { n: stock.pharmacies_count || 0 })} />
+          ) : (
+            <Pill_chip color={Theme.textMuted} bg={Theme.bgSoft} label={t('pharmacy.out_of_stock')} />
+          )}
         </View>
-        <GlassCard style={{ padding: 18, marginTop: 20 }}>
-          {!!m.active_ingredient && <Row label="المادة الفعالة" value={m.active_ingredient} />}
-          {!!m.manufacturer && <Row label="الشركة" value={m.manufacturer} />}
-          <Row label="الفئة" value={t(`cat.${m.category}`)} />
+
+        <GlassCard style={{ padding: 14, marginTop: 18 }}>
+          {!!m.active_ingredient && <Row label={t('med.active_ingredient')} value={m.active_ingredient} />}
+          {!!m.manufacturer && <Row label={t('med.manufacturer')} value={m.manufacturer} />}
+          {!!m.form && <Row label={t('med.form')} value={m.form} />}
+          {!!m.strength && <Row label={t('med.strength')} value={m.strength} />}
+          <Row label={t('cat.medications')} value={t(`cat.${m.category}`) || m.category} />
           <View style={styles.divider} />
-          <Row label="السعر" value={`${m.price} ${t('common.currency')}`} bold />
+          <Row label={t('common.total')} value={`${m.price} ${t('common.currency')}`} bold />
         </GlassCard>
-        {alts.length > 0 && (
+
+        {!!dosage && (
+          <InfoSection icon={<Pill color={Theme.primary} size={16} />} title={t('med.dosage')}>
+            <Text style={styles.infoText}>{dosage}</Text>
+          </InfoSection>
+        )}
+        {!!(warnings && warnings.length) && (
+          <InfoSection icon={<AlertTriangle color={Theme.warning} size={16} />} title={t('med.warnings')} accentBg={Theme.warningSoft}>
+            {warnings.map((w: string, i: number) => <Text key={i} style={styles.infoText}>• {w}</Text>)}
+          </InfoSection>
+        )}
+        {!!(sideEffects && sideEffects.length) && (
+          <InfoSection icon={<Activity color={Theme.accent} size={16} />} title={t('med.side_effects')}>
+            {sideEffects.map((w: string, i: number) => <Text key={i} style={styles.infoText}>• {w}</Text>)}
+          </InfoSection>
+        )}
+        {!!(contraindications && contraindications.length) && (
+          <InfoSection icon={<Shield color={Theme.danger} size={16} />} title={t('med.contraindications')} accentBg={Theme.dangerSoft}>
+            {contraindications.map((w: string, i: number) => <Text key={i} style={styles.infoText}>• {w}</Text>)}
+          </InfoSection>
+        )}
+        {!!(m.interactions && m.interactions.length) && (
+          <InfoSection icon={<Info color={Theme.purple} size={16} />} title={t('med.interactions')}>
+            {m.interactions.map((w: string, i: number) => <Text key={i} style={styles.infoText}>• {w}</Text>)}
+          </InfoSection>
+        )}
+
+        {!!(m.alternatives && m.alternatives.length) && (
           <>
-            <Text style={styles.section}>{t('med.alternatives') || 'البدائل'}</Text>
+            <Text style={styles.sectionTitle}>{t('med.alternatives')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-              {alts.map((a) => (
+              {m.alternatives.map((a: any) => (
                 <TouchableOpacity key={a.id} onPress={() => router.replace(`/product/${a.id}` as any)} style={styles.altCard}>
                   <Text style={{ fontSize: 30, textAlign: 'center', marginBottom: 6 }}>💊</Text>
-                  <Text numberOfLines={2} style={{ color: Theme.text, fontWeight: '700', fontSize: 12 }}>{a.name_ar}</Text>
-                  <Text style={{ color: Theme.accent, fontWeight: '900', marginTop: 6 }}>{a.price}</Text>
+                  <Text numberOfLines={2} style={{ color: Theme.text, fontWeight: '800', fontSize: 12 }}>{a.name_ar}</Text>
+                  <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13, marginTop: 6 }}>{a.price} {t('common.currency')}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
           </>
         )}
-        <View style={{ marginTop: 22 }}>
-          <PrimaryButton title={t('med.add_to_cart')} onPress={() => { addToCart({ medicine_id: m.id, name_ar: m.name_ar, name_en: m.name_en, price: m.price, qty: 1, image: m.image }); router.back(); }} />
-        </View>
       </ScrollView>
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 14 }]}>
+        <PrimaryButton
+          title={inCart ? t('med.added_to_cart') : t('med.add_to_cart')}
+          onPress={() => {
+            addToCart({ medicine_id: m.id, name_ar: m.name_ar, name_en: m.name_en, price: m.price, qty: 1, image: m.image });
+            Alert.alert(t('med.added_to_cart'));
+          }}
+          disabled={!stock.in_stock}
+        />
+      </View>
     </ScreenGradient>
   );
 }
 
-function Row({ label, value, bold }: any) {
+function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
-      <Text style={{ color: bold ? Theme.text : Theme.textMuted, fontWeight: bold ? '900' : '500', fontSize: bold ? 16 : 13 }}>{label}</Text>
-      <Text style={{ color: bold ? Theme.accent : Theme.text, fontWeight: bold ? '900' : '700', fontSize: bold ? 18 : 13 }}>{value}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
+      <Text style={{ color: bold ? Theme.text : Theme.textMuted, fontWeight: bold ? '900' : '500', fontSize: bold ? 16 : 12 }}>{label}</Text>
+      <Text style={{ color: bold ? Theme.primary : Theme.text, fontWeight: bold ? '900' : '700', fontSize: bold ? 18 : 12 }}>{value}</Text>
     </View>
   );
 }
 
+function Pill_chip({ color, bg, label }: { color: string; bg: string; label: string }) {
+  return <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: bg }}><Text style={{ color, fontSize: 11, fontWeight: '800' }}>{label}</Text></View>;
+}
+
+function InfoSection({ icon, title, children, accentBg }: { icon: React.ReactNode; title: string; children: React.ReactNode; accentBg?: string }) {
+  return (
+    <GlassCard style={{ padding: 14, marginTop: 12, backgroundColor: accentBg || '#fff' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+        {icon}
+        <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>{title}</Text>
+      </View>
+      {children}
+    </GlassCard>
+  );
+}
+
 const styles = StyleSheet.create({
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
-  iconBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-  heroIcon: { width: 160, height: 160, borderRadius: 36, backgroundColor: 'rgba(34,211,238,0.1)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(34,211,238,0.3)' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 },
+  iconBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.bgSoft, alignItems: 'center', justifyContent: 'center' },
+  heroIcon: { width: 140, height: 140, borderRadius: 32, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
   name: { color: Theme.text, fontWeight: '900', fontSize: 22, textAlign: 'center', marginTop: 8 },
   nameEn: { color: Theme.textMuted, fontSize: 14, textAlign: 'center', marginTop: 4 },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  pillText: { fontSize: 11, fontWeight: '800' },
-  divider: { height: 1, backgroundColor: Theme.border, marginVertical: 8 },
-  section: { color: Theme.textMuted, fontWeight: '800', fontSize: 12, marginTop: 22, marginBottom: 8, letterSpacing: 1 },
-  altCard: { width: 110, padding: 12, borderRadius: Theme.r, borderWidth: 1, borderColor: Theme.border, backgroundColor: 'rgba(255,255,255,0.05)' },
+  divider: { height: 1, backgroundColor: Theme.borderSoft, marginVertical: 8 },
+  sectionTitle: { color: Theme.text, fontWeight: '900', fontSize: 14, marginTop: 18, marginBottom: 8 },
+  infoText: { color: Theme.text, fontSize: 12, paddingVertical: 2, lineHeight: 18 },
+  altCard: { width: 130, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: Theme.borderSoft, backgroundColor: '#fff' },
+  bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 14, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderColor: Theme.borderSoft },
 });

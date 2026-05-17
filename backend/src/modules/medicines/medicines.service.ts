@@ -51,6 +51,46 @@ export class MedicinesService {
     return m;
   }
 
+  /**
+   * Enriched details: medicine + alternatives + live stock aggregation + insurance coverage.
+   * Single call to power the Medicine Detail screen.
+   */
+  async details(id: string) {
+    const med = await this.getById(id);
+    const [alts, stock] = await Promise.all([
+      med.active_ingredient
+        ? this.model.find(
+            { active_ingredient: med.active_ingredient, id: { $ne: id } },
+            { _id: 0, id: 1, name_ar: 1, name_en: 1, price: 1, manufacturer: 1, requires_prescription: 1 },
+          ).limit(8)
+        : [],
+      this.aggregateStock(id),
+    ]);
+    // Lazily refresh denormalized aggregates if stale
+    if (stock.aggregate_stock !== (med as any).aggregate_stock || stock.pharmacies_count !== (med as any).pharmacies_count) {
+      this.model.updateOne({ id }, { $set: { aggregate_stock: stock.aggregate_stock, pharmacies_count: stock.pharmacies_count } }).catch(() => {});
+    }
+    return {
+      ...((med as any).toObject ? (med as any).toObject() : med),
+      alternatives: alts,
+      stock_status: stock,
+    };
+  }
+
+  /** Aggregate stock across all pharmacies via the inventory collection. */
+  async aggregateStock(medicine_id: string) {
+    // We use a soft import to avoid coupling — query the inventory collection directly via the model connection.
+    const conn: any = (this.model as any).db;
+    const InvModel = conn.models?.PharmacyInventory || conn.model?.('PharmacyInventory');
+    if (!InvModel) return { aggregate_stock: 0, pharmacies_count: 0, in_stock: false };
+    const agg = await InvModel.aggregate([
+      { $match: { medicine_id, is_available: true } },
+      { $group: { _id: null, total: { $sum: '$stock_qty' }, n: { $sum: { $cond: [{ $gt: ['$stock_qty', 0] }, 1, 0] } } } },
+    ]);
+    const row = (agg && agg[0]) || { total: 0, n: 0 };
+    return { aggregate_stock: row.total || 0, pharmacies_count: row.n || 0, in_stock: (row.total || 0) > 0 };
+  }
+
   async alternatives(id: string) {
     const med = await this.getById(id);
     if (!med.active_ingredient) return [];

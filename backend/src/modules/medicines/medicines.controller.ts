@@ -33,6 +33,12 @@ export class MedicinesController {
   }
 
   @Public()
+  @Get(':id/details')
+  details(@Param('id') id: string) {
+    return this.svc.details(id);
+  }
+
+  @Public()
   @Get(':id/alternatives')
   alts(@Param('id') id: string) {
     return this.svc.alternatives(id);

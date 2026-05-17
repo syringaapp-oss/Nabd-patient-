@@ -24,6 +24,25 @@ export class Medicine {
   @Prop() approved_at?: Date;
   @Prop() rejected_reason?: string;
   @Prop({ default: 0 }) usage_count: number; // how many times referenced
+  // ============ MEDICAL INFO (production-ready medicine details) ============
+  @Prop() dosage_ar?: string;
+  @Prop() dosage_en?: string;
+  @Prop({ default: [] }) warnings_ar: string[];
+  @Prop({ default: [] }) warnings_en: string[];
+  @Prop({ default: [] }) side_effects_ar: string[];
+  @Prop({ default: [] }) side_effects_en: string[];
+  @Prop({ default: [] }) interactions: string[]; // active ingredients that interact
+  @Prop({ default: [] }) contraindications_ar: string[];
+  @Prop({ default: [] }) contraindications_en: string[];
+  @Prop() form?: string; // tablet | syrup | injection | cream
+  @Prop() strength?: string; // 500mg, 5mg/5ml ...
+  @Prop({ default: false }) cold_chain: boolean; // needs refrigeration
+  @Prop({ default: false }) controlled: boolean; // narcotics
+  // ============ INSURANCE ============
+  @Prop({ default: [] }) covered_by_insurance: string[]; // insurance company ids
+  // ============ GLOBAL AGGREGATES (denormalized for fast list rendering) ============
+  @Prop({ default: 0 }) aggregate_stock: number; // total qty across pharmacies
+  @Prop({ default: 0 }) pharmacies_count: number; // pharmacies with stock>0
 }
 export type MedicineDocument = Medicine & Document;
 export const MedicineSchema = SchemaFactory.createForClass(Medicine);
