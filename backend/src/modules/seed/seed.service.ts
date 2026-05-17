@@ -92,22 +92,32 @@ export class SeedService implements OnModuleInit {
 
   async seedDoctors() {
     for (const d of SEED_DOCTORS) {
-      const exists = await this.userModel.findOne({ phone: d.phone });
-      if (exists) continue;
-      const hash = await bcrypt.hash(d.password, 8);
-      const u = await this.userModel.create({
-        full_name: d.full_name, phone: d.phone, password_hash: hash,
-        role: UserRole.DOCTOR, city: d.city, district: d.district,
-      });
-      await this.providerModel.create({
-        user_id: u.id, type: ProviderType.DOCTOR, status: ProviderStatus.ACTIVE,
+      let user = await this.userModel.findOne({ phone: d.phone });
+      if (!user) {
+        const hash = await bcrypt.hash(d.password, 8);
+        user = await this.userModel.create({
+          full_name: d.full_name, phone: d.phone, password_hash: hash,
+          role: UserRole.DOCTOR, city: d.city, district: d.district,
+        });
+      }
+      const update = {
+        user_id: user.id, type: ProviderType.DOCTOR, status: ProviderStatus.ACTIVE,
         name_ar: d.name_ar, name_en: d.name_en,
         specialty: d.specialty, title: d.title, license_number: d.license_number,
         years_experience: d.years_experience, city: d.city, district: d.district,
         consultation_modes: d.consultation_modes,
         price_clinic: d.price_clinic, price_online: d.price_online, price_home: (d as any).price_home,
         rating: d.rating, license_verified: true, approved_at: new Date(),
-      });
+        hospital: (d as any).hospital,
+        bio: (d as any).bio,
+        languages: (d as any).languages || [],
+        working_hours: (d as any).working_hours || [],
+      };
+      await this.providerModel.updateOne(
+        { user_id: user.id, type: ProviderType.DOCTOR },
+        { $set: update },
+        { upsert: true },
+      );
     }
   }
 

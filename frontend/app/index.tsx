@@ -18,7 +18,7 @@ export default function Index() {
   // Role-based routing
   if (user.role === 'delivery') return <Redirect href="/driver" />;
   if (user.role === 'pharmacy' || user.role === 'hospital') return <Redirect href="/pharmacy" />;
-  return <Redirect href="/(tabs)/home" />;
+  return <Redirect href="/(tabs)" />;
 }
 
 const styles = StyleSheet.create({ center: { flex: 1, alignItems: 'center', justifyContent: 'center' } });

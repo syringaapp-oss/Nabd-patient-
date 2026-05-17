@@ -1,11 +1,19 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Home, HeartPulse, Pill, Activity, User } from 'lucide-react-native';
-import { Platform, View, StyleSheet } from 'react-native';
+import { Stethoscope, Pill, FlaskConical, HomeIcon, Heart } from 'lucide-react-native';
+import { Platform } from 'react-native';
 import { Theme } from '@/src/theme';
 import { t } from '@/src/i18n';
 
-/** Healthcare-first 5-tab bottom navigation */
+/**
+ * NABD Healthcare OS — LOCKED 5-tab bottom navigation.
+ * 1. Consultations (DEFAULT HOME, file: index.tsx)
+ * 2. Pharmacy
+ * 3. Labs & Imaging
+ * 4. Home Care
+ * 5. My Health
+ * All other legacy tab files are hidden via href:null.
+ */
 export default function TabsLayout() {
   return (
     <Tabs
@@ -25,14 +33,11 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: 2 },
       }}
     >
-      <Tabs.Screen name="home" options={{ title: t('tab.home'), tabBarIcon: ({ color, size }) => <Home color={color} size={size - 2} /> }} />
-      <Tabs.Screen name="care" options={{ title: t('tab.care'), tabBarIcon: ({ color, size }) => <HeartPulse color={color} size={size - 2} /> }} />
+      <Tabs.Screen name="index" options={{ title: t('tab.consultations'), tabBarIcon: ({ color, size }) => <Stethoscope color={color} size={size - 2} /> }} />
       <Tabs.Screen name="pharmacy" options={{ title: t('tab.pharmacy'), tabBarIcon: ({ color, size }) => <Pill color={color} size={size - 2} /> }} />
-      <Tabs.Screen name="health" options={{ title: t('tab.health'), tabBarIcon: ({ color, size }) => <Activity color={color} size={size - 2} /> }} />
-      <Tabs.Screen name="profile" options={{ title: t('tab.profile'), tabBarIcon: ({ color, size }) => <User color={color} size={size - 2} /> }} />
-      {/* Hide legacy routes from tabs */}
-      <Tabs.Screen name="search" options={{ href: null }} />
-      <Tabs.Screen name="cart" options={{ href: null }} />
+      <Tabs.Screen name="labs" options={{ title: t('tab.labs'), tabBarIcon: ({ color, size }) => <FlaskConical color={color} size={size - 2} /> }} />
+      <Tabs.Screen name="home-care" options={{ title: t('tab.home_care'), tabBarIcon: ({ color, size }) => <HomeIcon color={color} size={size - 2} /> }} />
+      <Tabs.Screen name="my-health" options={{ title: t('tab.my_health'), tabBarIcon: ({ color, size }) => <Heart color={color} size={size - 2} /> }} />
     </Tabs>
   );
 }

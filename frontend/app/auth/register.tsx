@@ -26,7 +26,7 @@ export default function Register() {
     setErr(''); setBusy(true);
     try {
       await register({ full_name: name.trim(), phone: phone.trim(), password });
-      router.replace('/(tabs)/home');
+      router.replace('/(tabs)');
     } catch (e: any) { setErr(e?.message || t('common.error')); }
     finally { setBusy(false); }
   };

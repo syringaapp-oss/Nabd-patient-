@@ -22,14 +22,14 @@ export default function Login() {
     setErr(''); setBusy(true);
     try {
       await login(phone.trim(), password);
-      router.replace('/(tabs)/home');
+      router.replace('/(tabs)');
     } catch (e: any) {
       setErr(e?.message || t('auth.invalid_credentials'));
     } finally { setBusy(false); }
   };
   const onGuest = async () => {
     setErr(''); setBusy(true);
-    try { await guestLogin(); router.replace('/(tabs)/home'); }
+    try { await guestLogin(); router.replace('/(tabs)'); }
     catch (e: any) { setErr(e?.message || t('common.error')); }
     finally { setBusy(false); }
   };

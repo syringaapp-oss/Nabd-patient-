@@ -48,6 +48,22 @@ export const FALLBACK_DICT: Record<string, Record<Lang, string>> = {
   'home.featured_pharmacies': { ar: 'صيدليات قريبة', en: 'Nearby Pharmacies', ur: 'فارمیسی' },
   'home.popular_medicines': { ar: 'الأكثر طلباً', en: 'Most Popular', ur: 'مقبول' },
   'home.categories': { ar: 'الأقسام', en: 'Categories', ur: 'زمرے' },
+  // Tabs (locked 5)
+  'tab.consultations': { ar: 'استشارات', en: 'Consultations', ur: 'مشورے' },
+  'tab.pharmacy': { ar: 'صيدلية', en: 'Pharmacy', ur: 'فارمیسی' },
+  'tab.labs': { ar: 'تحاليل وأشعة', en: 'Labs & Imaging', ur: 'لیبز' },
+  'tab.home_care': { ar: 'رعاية منزلية', en: 'Home Care', ur: 'گھریلو' },
+  'tab.my_health': { ar: 'صحتي', en: 'My Health', ur: 'میری صحت' },
+  // Service summaries
+  'svc.lab.name': { ar: 'تحاليل مخبرية', en: 'Laboratory Tests', ur: 'لیب ٹیسٹ' },
+  'svc.lab.desc': { ar: 'عيّنات في المنزل', en: 'Sample collection at home', ur: 'گھر سے سیمپل' },
+  'svc.radiology.name': { ar: 'أشعة', en: 'Radiology', ur: 'ریڈیولوجی' },
+  'svc.radiology.desc': { ar: 'احجز فحصاً شعاعياً', en: 'Book a scan', ur: 'اسکین' },
+  'svc.coming_soon': { ar: 'قريباً', en: 'Coming Soon', ur: 'جلد ہی' },
+  // Care quick (minimum so screens render before bundle loads)
+  'care.book_now': { ar: 'احجز الآن', en: 'Book Now', ur: 'بک کریں' },
+  'care.greeting': { ar: 'إيه الخدمة الصحية اللي محتاجها؟', en: 'What service do you need?', ur: 'آپ کو کیا چاہیے؟' },
+  'common.next': { ar: 'التالي', en: 'Next', ur: 'اگلا' },
   'cat.medications': { ar: 'أدوية', en: 'Medications', ur: 'ادویات' },
   'cat.vitamins': { ar: 'فيتامينات', en: 'Vitamins', ur: 'وٹامنز' },
   'cat.skincare': { ar: 'العناية بالبشرة', en: 'Skincare', ur: 'سکن' },

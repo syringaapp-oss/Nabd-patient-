@@ -31,6 +31,8 @@ export class ProviderProfile {
   @Prop() price_online?: number;
   @Prop() price_home?: number;
   @Prop() hospital?: string;
+  @Prop() bio?: string;
+  @Prop({ default: [] }) languages: string[];
   @Prop({ default: [] }) accepted_insurance: string[];
   // Pharmacy-specific
   @Prop() pharmacy_chain?: string;

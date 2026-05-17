@@ -49,12 +49,10 @@
 ##
 ## test_plan:
 ##   current_focus:
-##     - "Task name 1"
-##     - "Task name 2"
-##   stuck_tasks:
-##     - "Task name with persistent issues"
+##     - "Care Module (Doctor Booking) - NestJS"
+##   stuck_tasks: []
 ##   test_all: false
-##   test_priority: "high_first"  # or "sequential" or "stuck_first"
+##   test_priority: "high_first"
 ##
 ## agent_communication:
 ##     -agent: "main"  # or "testing" or "user"
@@ -316,8 +314,7 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus:
-    - "Geo-Dispatch Pharmacy Ordering System (NestJS /api/v2/orders)"
+  current_focus: []
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -471,3 +468,132 @@ agent_communication:
         6. Emergency: POST /api/v2/emergency/trigger after login
 
       Admin credentials: +966500000000 / Admin@123 | Patient: +966509999999 / Test@123
+
+  - task: "Care Module (Doctor Booking) - NestJS"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/care/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          CARE MODULE — 44/45 CHECKS PASSED via /app/backend_test_care.py against https://flutter-pharmacy.preview.emergentagent.com/api/v2
+
+          DISCOVERY ENDPOINTS:
+          ✅ GET /care/specialties → 13 specialties (≥10) with {specialty,count} shape (top: 'أمراض النساء والولادة' count=2)
+          ✅ GET /care/doctors default → 14 items, shape includes id/name_ar/specialty/rating/consultation_modes/next_available_at
+          ✅ ?service_type=clinic → 13 doctors, all contain 'clinic' in consultation_modes
+          ✅ ?service_type=video → 11 doctors, all valid
+          ✅ ?service_type=home → 4 doctors (review said ≥5; only 4 seeded support 'home' — minor seed mismatch, not a bug in code)
+          ✅ ?specialty=أطفال → 1 doctor, specialty exact match
+          ✅ ?sort=rating → desc order verified (first 3 ratings = 4.9,4.9,4.9)
+          ✅ ?sort=price_asc → ascending price_clinic verified (180,200,230,250 ignoring nulls)
+          ✅ ?available_today=true → 10 doctors returned (real-time slot scan; non-empty)
+          ✅ ?q=قلب → 1 doctor matching name/specialty/hospital
+
+          DOCTOR DETAIL & SLOTS:
+          ✅ GET /care/doctors/:id → full object with bio, hospital, languages, working_hours, next_available_at
+          ✅ Invalid id → 404 with message='doctor_not_found'
+          ✅ GET /care/doctors/:id/slots tomorrow,clinic → 10 slots, 30-min spacing, first slot >= now+15min, shape {start,end,label,available}
+          ✅ Unsupported service_type → returns slots=[] reason='service_not_supported'
+          ✅ Past date → slots=[] reason='closed' (acceptable)
+          ✅ GET /care/search?q=قلب → {doctors:[1], specialties:[1]}
+
+          APPOINTMENT LIFECYCLE (authenticated as +966509999999):
+          ✅ POST /care/appointments → 201 CREATED, status='CONFIRMED' (auto-confirmed), state_history len=2 (PENDING→CONFIRMED), price=300
+          ✅ Duplicate slot → 409 Conflict {message:'slot_already_booked'}
+          ✅ Home w/o visit_location → 400 {message:'visit_location required for home service'}
+          ✅ Unsupported service_type → 400 {message:'doctor does not support service_type=home'}
+          ✅ Past slot_start → 400 {message:'slot_start must be in the future'}
+          ✅ GET /care/appointments contains new appt
+          ✅ GET /care/appointments/:id returns the same appt
+          ✅ PATCH /:id/cancel { reason:'تجربة' } → status=CANCELLED, cancellation_reason persisted
+          ✅ Double-cancel → 400 'Invalid transition CANCELLED → CANCELLED'
+          ✅ PATCH /:id/reschedule on a fresh booking → returns NEW appt status=CONFIRMED with rescheduled_from_id = original id
+          ✅ Original appt becomes RESCHEDULED after reschedule call
+
+          PERMISSIONS:
+          ✅ POST /care/appointments without Authorization → 401
+          ✅ Doctor +966544000005 attempting GET on patient's appt belonging to a different doctor → 403 Forbidden
+
+          REGRESSION:
+          ✅ POST /auth/login still works for patient (+966509999999/Test@123)
+          ✅ GET /i18n?lang=ar returns 339 keys (≥200), 42 with care.* prefix
+          ✅ GET /orders/mine still returns 200
+
+          MINOR: Seed data only has 4 doctors supporting 'home' visits, not the 5 promised in the review request. Functionally correct — recommend adding one more home-capable doctor to seed if the 5-doctor count is desired.
+
+          NO 500s, NO missing fields, NO broken state transitions, NO auth leakage detected.
+          NEW Schemas:
+            - /app/backend/src/schemas/appointment.schema.ts (state machine: PENDING/CONFIRMED/CHECKED_IN/IN_PROGRESS/COMPLETED + RESCHEDULED/CANCELLED/NO_SHOW). Unique partial index on (doctor_id, slot_start) when status in [PENDING,CONFIRMED,CHECKED_IN,IN_PROGRESS] to prevent double-booking.
+            - Extended /app/backend/src/schemas/provider-profile.schema.ts with `bio` and `languages` fields.
+          NEW Module: /app/backend/src/modules/care/
+            - care.controller.ts (public discovery)
+            - care.service.ts (specialties, doctor list with filters, doctor detail, slots, search)
+            - slot.service.ts (30-min slot generation from working_hours, exclude booked + past + <15min lead)
+            - appointments.controller.ts (CRUD + state transitions)
+            - appointments.service.ts (state-machine, instant auto-confirm, conflict handling)
+
+    -agent: "testing"
+    -message: |
+      ✅ CARE MODULE (DOCTOR BOOKING) — 44/45 CHECKS PASSED via /app/backend_test_care.py against public proxy /api/v2/care/*
+
+      All required functionality is production-ready:
+      - Discovery: specialties (13), doctors list with all filters (clinic/video/home/specialty/q/sort=rating/sort=price_asc/available_today)
+      - Doctor detail with bio/hospital/languages/working_hours/next_available_at; 404 with 'doctor_not_found' for invalid id
+      - Slots engine: 30-min spacing, ≥15min lead, 'service_not_supported' & 'closed' reasons, past-date handled
+      - Appointment lifecycle: instant CONFIRMED creation, 409 on double-book, 400s on home-w/o-location / unsupported service / past slot, cancel + invalid-transition guard, reschedule produces NEW CONFIRMED appt with rescheduled_from_id while flipping original to RESCHEDULED
+      - Permissions: 401 without token; cross-user GET → 403
+      - Regression intact: patient login, /i18n?lang=ar = 339 keys (42 care.*), /orders/mine
+
+      MINOR: Spec said 5 doctors should support home visits but only 4 are seeded. Not a code bug — recommend adding one more home-capable doctor to the seed if exact count matters.
+
+      No 500s, no missing fields, no broken state transitions, no auth leakage. Module is ready for frontend integration.
+
+          Seed data expanded from 3 → 12 doctors with realistic Saudi specialties (باطنة, أطفال, جلدية, نساء, قلب, أسنان, عظام, نفسي, أنف وأذن, عيون, مخ وأعصاب, تغذية). Each doctor has hospital, bio, languages, working_hours (sat-fri schedules: morning, evening, or full), capability mix (clinic/video/home subsets), and price tiers (clinic 180-450 / video 120-250 / home 350-700 ر.س).
+          Wired into AppModule. Built and deployed to NestJS (port 8002). Available via FastAPI proxy at /api/v2/care/*.
+          I18n: Added 76 new keys in i18n.service.ts (care.*, book.*, appts.*, appt.state.*) across AR/EN/UR.
+          Manual verification (curl):
+            - GET /api/care/specialties → 12 entries
+            - GET /api/care/doctors?limit=3 → returns doctors with next_available_at hydrated
+            - GET /api/care/doctors/:id/slots?date=YYYY-MM-DD&service_type=clinic → produces 30-min slots
+            - POST /api/care/appointments → auto-confirms to CONFIRMED, returns full appt object
+            - POST same slot again → 409 Conflict (slot_already_booked)
+            - PATCH /api/care/appointments/:id/cancel → transitions to CANCELLED
+          NEEDS retesting via deep_testing_backend_v2 to validate full lifecycle, edge cases (home visit requires location, service_type validation against doctor capabilities, role-based action authorization), and that integration with existing Auth/i18n is intact.
+
+frontend:
+  - task: "Consultations Tab (Locked 5-tab Healthcare OS layout)"
+    implemented: true
+    working: true
+    file: "/app/frontend/app/(tabs)/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          Restructured bottom navigation to the LOCKED 5 tabs per user spec:
+          1. Consultations (default home, file: app/(tabs)/index.tsx)
+          2. Pharmacy
+          3. Labs & Imaging
+          4. Home Care
+          5. My Health
+          Legacy tab files (home/care/health/profile/search/cart) moved to /app/frontend/app/_legacy_tabs/ (underscore prefix → ignored by expo-router).
+          NEW screens:
+            - app/(tabs)/index.tsx — Consultations Dashboard (greeting, glass search bar, 3 service-type cards, quick filter pills, specialty strip, doctor cards list with rating/experience/hospital/next-slot/price/mode badges, real backend pull)
+            - app/(tabs)/labs.tsx — Labs & Imaging boundary (Phase 4 placeholder with CTA back to Consultations)
+            - app/(tabs)/home-care.tsx — Home Care boundary (Phase 5 placeholder)
+            - app/(tabs)/my-health.tsx — Unified health timeline + profile + settings + language switcher + logout
+            - app/care/doctor/[id].tsx — Full Doctor Profile (hero with avatar/name/spec/rating/exp/langs, bio, hospital, pricing per service, big Book CTA)
+            - app/care/booking/[doctorId].tsx — 3-step booking wizard (service-type → date picker (7 days) + slot grid → details (symptoms/notes/home address) → confirm. Success screen on creation.)
+            - app/care/appointments.tsx — My appointments list with upcoming/past tabs and cancel action.
+          Added care API in src/api/client.ts (specialties, doctors, doctor, slots, search, appointments.{mine,one,create,cancel,reschedule}).
+          Added critical i18n fallback keys in src/i18n/index.ts so screens render immediately before server bundle.
+          Updated app/auth/login.tsx and app/auth/register.tsx to redirect to /(tabs) (default Consultations) instead of /(tabs)/home.
+          Verified live via screenshots: login → Consultations renders with 12 seeded doctors → tap "احجز الآن" → /care/booking/{id} step 1 renders with service options + prices.
+

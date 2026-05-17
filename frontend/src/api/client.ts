@@ -104,4 +104,28 @@ export const api = {
   notifications: {
     list: () => request('GET', '/notifications'),
   },
+  care: {
+    specialties: () => request('GET', '/care/specialties'),
+    doctors: (params: { specialty?: string; service_type?: string; available_today?: boolean; q?: string; sort?: string; page?: number; limit?: number } = {}) => {
+      const q = new URLSearchParams();
+      if (params.specialty) q.set('specialty', params.specialty);
+      if (params.service_type) q.set('service_type', params.service_type);
+      if (params.available_today) q.set('available_today', 'true');
+      if (params.q) q.set('q', params.q);
+      if (params.sort) q.set('sort', params.sort);
+      if (params.page) q.set('page', String(params.page));
+      if (params.limit) q.set('limit', String(params.limit));
+      return request('GET', `/care/doctors${q.toString() ? '?' + q : ''}`);
+    },
+    doctor: (id: string) => request('GET', `/care/doctors/${id}`),
+    slots: (id: string, date: string, service_type: string) => request('GET', `/care/doctors/${id}/slots?date=${date}&service_type=${service_type}`),
+    search: (q: string) => request('GET', `/care/search?q=${encodeURIComponent(q)}`),
+    appointments: {
+      mine: (status?: string) => request('GET', `/care/appointments${status ? `?status=${status}` : ''}`),
+      one: (id: string) => request('GET', `/care/appointments/${id}`),
+      create: (data: any) => request('POST', '/care/appointments', data),
+      cancel: (id: string, reason = '') => request('PATCH', `/care/appointments/${id}/cancel`, { reason }),
+      reschedule: (id: string, slot_start: string) => request('PATCH', `/care/appointments/${id}/reschedule`, { slot_start }),
+    },
+  },
 };
