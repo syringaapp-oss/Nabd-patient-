@@ -8,9 +8,10 @@ export default function Root({ children }: PropsWithChildren) {
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-        <title>نبض | Nabd Healthcare</title>
+        <meta name="theme-color" content="#F7FAFC" />
+        <title>نبض | Nabd Pharmacy Delivery</title>
         <ScrollViewStyleReset />
-        <style dangerouslySetInnerHTML={{ __html: `html,body{background:#0A0F1E;}` }} />
+        <style dangerouslySetInnerHTML={{ __html: `html,body{background:#F7FAFC;}` }} />
       </head>
       <body>{children}</body>
     </html>

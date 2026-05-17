@@ -53,6 +53,17 @@ export class Order {
   @Prop() notes?: string;
   @Prop({ default: 'cash' }) payment_method: string;
   @Prop({ default: 'pending' }) payment_status: string;
+  // ============ GEO DISPATCH ============
+  @Prop({ type: Object, default: null }) dispatch?: {
+    current_radius_km: number;
+    attempts: { radius_km: number; candidates: { pharmacy_id: string; distance_km: number; available_count: number; total_requested: number; score: number; status: 'pending' | 'accepted' | 'rejected' | 'timeout' }[]; at: Date }[];
+    selected_pharmacy_id?: string;
+    selection_reason?: string;
+    started_at: Date;
+  };
+  @Prop({ default: false }) is_split: boolean;
+  @Prop() parent_order_id?: string;
+  @Prop({ type: [String], default: [] }) sub_order_ids: string[];
 }
 export type OrderDocument = Order & Document;
 export const OrderSchema = SchemaFactory.createForClass(Order);

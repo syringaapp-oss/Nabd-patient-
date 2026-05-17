@@ -6,6 +6,7 @@ import { User, UserDocument } from '../../schemas/user.schema';
 import { PatientProfile, PatientProfileDocument } from '../../schemas/patient-profile.schema';
 import { ProviderProfile, ProviderProfileDocument } from '../../schemas/provider-profile.schema';
 import { Medicine, MedicineDocument } from '../../schemas/medicine.schema';
+import { PharmacyInventory, PharmacyInventoryDocument } from '../../schemas/inventory.schema';
 import { UserRole, ProviderType, ProviderStatus } from '../../common/enums';
 import { SEED_USERS, SEED_PHARMACIES, SEED_DOCTORS, SEED_DELIVERY, SEED_MEDICINES } from './seed.data';
 
@@ -18,6 +19,7 @@ export class SeedService implements OnModuleInit {
     @InjectModel(PatientProfile.name) private patientModel: Model<PatientProfileDocument>,
     @InjectModel(ProviderProfile.name) private providerModel: Model<ProviderProfileDocument>,
     @InjectModel(Medicine.name) private medModel: Model<MedicineDocument>,
+    @InjectModel(PharmacyInventory.name) private invModel: Model<PharmacyInventoryDocument>,
   ) {}
 
   async onModuleInit() {
@@ -27,7 +29,8 @@ export class SeedService implements OnModuleInit {
       await this.seedPharmacies();
       await this.seedDoctors();
       await this.seedDelivery();
-      this.logger.log('Seed complete — idempotent');
+      await this.seedInventory();
+      this.logger.log('Seed complete — idempotent (with inventory)');
     } catch (e: any) {
       this.logger.error(`Seed failed: ${e.message}`);
     }
@@ -117,6 +120,42 @@ export class SeedService implements OnModuleInit {
         full_name: dd.full_name, phone: dd.phone, password_hash: hash,
         role: UserRole.DELIVERY, city: dd.city, active: true,
       });
+    }
+  }
+
+  /**
+   * Seed PharmacyInventory: distribute medicines across the 3 pharmacies so
+   * that EACH pharmacy carries ~80% of all medicines (with varied stock levels).
+   * This guarantees the geo-dispatcher always has SOMETHING to choose.
+   */
+  async seedInventory() {
+    // Skip if any inventory rows already exist
+    const existing = await this.invModel.countDocuments();
+    if (existing > 0) return;
+    const pharmacies = await this.providerModel.find({ type: ProviderType.PHARMACY });
+    const medicines = await this.medModel.find({});
+    if (pharmacies.length === 0 || medicines.length === 0) return;
+    const rows: any[] = [];
+    for (let pIdx = 0; pIdx < pharmacies.length; pIdx++) {
+      const ph = pharmacies[pIdx];
+      for (let mIdx = 0; mIdx < medicines.length; mIdx++) {
+        const med = medicines[mIdx];
+        // Each pharmacy carries 80% of medicines deterministically; offset by index for variety
+        const carries = ((mIdx + pIdx) % 5) !== 0;
+        if (!carries) continue;
+        rows.push({
+          pharmacy_id: ph.user_id,
+          medicine_id: med.id,
+          stock_qty: 5 + ((mIdx * 7 + pIdx * 13) % 25), // 5..29 units
+          price: med.price,
+          is_available: true,
+          last_restocked_at: new Date(),
+        });
+      }
+    }
+    if (rows.length > 0) {
+      await this.invModel.insertMany(rows, { ordered: false }).catch(() => {});
+      this.logger.log(`Seeded ${rows.length} pharmacy inventory rows`);
     }
   }
 }

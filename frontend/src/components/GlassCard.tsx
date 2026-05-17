@@ -1,22 +1,30 @@
 import React from 'react';
-import { View, StyleSheet, ViewStyle, StyleProp } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { View, StyleSheet, ViewStyle, StyleProp, Platform } from 'react-native';
 import { Theme } from '@/src/theme';
 
-type Props = { children: React.ReactNode; style?: StyleProp<ViewStyle>; intensity?: number; tint?: 'light' | 'dark' | 'default' };
+type Props = { children: React.ReactNode; style?: StyleProp<ViewStyle>; elevated?: boolean };
 
-export function GlassCard({ children, style, intensity = 30, tint = 'dark' }: Props) {
+/**
+ * Light-mode primary card: clean white surface, soft shadow, subtle border (Apple Health vibe).
+ * No blur/glass effect in light mode — it would look noisy.
+ */
+export function GlassCard({ children, style, elevated = true }: Props) {
   return (
-    <View style={[styles.wrap, style]}>
-      <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFill} />
-      <View style={styles.tint} />
-      <View style={styles.inner}>{children}</View>
+    <View style={[styles.card, elevated && styles.elevated, style]}>
+      {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderRadius: Theme.rL, overflow: 'hidden', borderWidth: 1, borderColor: Theme.border, backgroundColor: 'rgba(255,255,255,0.04)' },
-  tint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(15,23,42,0.45)' },
-  inner: { padding: 0 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.rL,
+    borderWidth: 1,
+    borderColor: Theme.borderSoft,
+  },
+  elevated: Platform.select({
+    web: { boxShadow: '0 2px 12px rgba(15,23,42,0.06)' } as any,
+    default: { shadowColor: '#0F172A', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  }) as any,
 });

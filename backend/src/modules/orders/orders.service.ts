@@ -7,6 +7,7 @@ import { Medicine, MedicineDocument } from '../../schemas/medicine.schema';
 import { Delivery, DeliveryDocument } from '../../schemas/delivery.schema';
 import { OrderState, ORDER_TRANSITIONS, UserRole, DeliveryState } from '../../common/enums';
 import { EVENTS } from '../../common/events';
+import { DispatchService } from './dispatch.service';
 
 @Injectable()
 export class OrdersService {
@@ -15,67 +16,129 @@ export class OrdersService {
     @InjectModel(Medicine.name) private medModel: Model<MedicineDocument>,
     @InjectModel(Delivery.name) private delModel: Model<DeliveryDocument>,
     private events: EventEmitter2,
+    private dispatchSvc: DispatchService,
   ) {}
 
   // ============ CREATE ============
-  async create(patient: any, data: { items: any[]; pharmacy_id?: string; prescription_id?: string; delivery_address?: any; notes?: string }) {
+  /**
+   * NEW FLOW (Geo Dispatch):
+   *  - Patient submits items + delivery_address (with lat/lng)
+   *  - NO pharmacy_id from client — system auto-selects
+   *  - Backend dispatches: nearest pharmacy with best inventory match
+   *  - If best pharmacy has <100% items, splits remaining into sub-order to next-best pharmacy
+   */
+  async create(patient: any, data: { items: any[]; prescription_id?: string; delivery_address?: any; notes?: string }) {
     if (!data.items || data.items.length === 0) throw new BadRequestException('Empty cart');
-    // Resolve medicines and price + handle manual entries
-    const items = [];
+    if (!data.delivery_address?.lat || !data.delivery_address?.lng) {
+      throw new BadRequestException('Delivery location (lat/lng) required for dispatch');
+    }
+    const origin = { lat: data.delivery_address.lat, lng: data.delivery_address.lng };
+
+    // 1. Resolve items + handle manual entries
+    const items: any[] = [];
     let subtotal = 0;
     for (const it of data.items) {
       let med: any = null;
       if (it.medicine_id) med = await this.medModel.findOne({ id: it.medicine_id });
       const qty = Math.max(1, it.qty || 1);
       const price = med?.price ?? it.price ?? 0;
-      const isManual = !med;
-      // If manual entry, create unverified medicine + emit event (RULE: don't block)
-      if (isManual && it.name_ar) {
+      if (!med && it.name_ar) {
         med = await this.medModel.create({
-          name_ar: it.name_ar,
-          name_en: it.name_en,
-          active_ingredient: it.active_ingredient,
-          price: price,
-          category: 'medications',
-          verified: false,
-          source: 'patient',
-          created_by_user_id: patient.id,
-          created_by_role: patient.role,
+          name_ar: it.name_ar, name_en: it.name_en, active_ingredient: it.active_ingredient,
+          price, category: 'medications', verified: false, source: 'patient',
+          created_by_user_id: patient.id, created_by_role: patient.role,
         });
         this.events.emit(EVENTS.MEDICINE_PENDING_REVIEW, { medicine_id: med.id, by_role: patient.role });
       }
       if (!med) continue;
-      items.push({
-        medicine_id: med.id,
-        name_ar: med.name_ar,
-        name_en: med.name_en,
-        qty,
-        price,
-        image: med.image,
-        is_manual_entry: isManual,
-      });
+      items.push({ medicine_id: med.id, name_ar: med.name_ar, name_en: med.name_en, qty, price, image: med.image, is_manual_entry: !it.medicine_id });
       subtotal += price * qty;
     }
     const delivery_fee = 15;
+
+    // 2. Run dispatch
+    const result = await this.dispatchSvc.dispatch(origin, items.map((i) => ({ medicine_id: i.medicine_id, qty: i.qty })));
+
+    // 3. Create primary order
     const order = await this.orderModel.create({
       patient_id: patient.id,
       patient_name: patient.full_name,
       patient_phone: patient.phone,
-      pharmacy_id: data.pharmacy_id,
+      pharmacy_id: result.selected_pharmacy_id || undefined,
       prescription_id: data.prescription_id,
-      items,
-      subtotal,
+      items: result.ok && result.missing_items.length > 0
+        ? items.filter((it) => result.fulfilled_items.some((f) => f.medicine_id === it.medicine_id))
+        : items,
+      subtotal: (result.ok && result.missing_items.length > 0
+        ? items.filter((it) => result.fulfilled_items.some((f) => f.medicine_id === it.medicine_id))
+        : items).reduce((s, it) => s + it.price * it.qty, 0),
       delivery_fee,
-      total: subtotal + delivery_fee,
+      total: 0, // set below
       delivery_address: data.delivery_address,
       notes: data.notes,
       state: OrderState.CREATED,
       state_history: [{ from: '', to: OrderState.CREATED, by_user_id: patient.id, by_role: patient.role, at: new Date() }],
+      dispatch: {
+        current_radius_km: result.radius_used,
+        attempts: result.attempts,
+        selected_pharmacy_id: result.selected_pharmacy_id || undefined,
+        selection_reason: result.ok ? `Auto-selected nearest pharmacy with highest item availability (${result.best_candidate?.available_count}/${items.length} items within ${result.radius_used}km)` : 'No pharmacy could fulfill any items — escalated to admin',
+        started_at: new Date(),
+      },
+      is_split: false,
     });
+    order.total = order.subtotal + delivery_fee;
+    await order.save();
     this.events.emit(EVENTS.ORDER_CREATED, { order_id: order.id, patient_id: patient.id });
-    // Auto-validate (we can add business rules later)
+
+    // 4. If no dispatch possible -> escalate
+    if (!result.ok) {
+      order.state = OrderState.ESCALATED_TO_ADMIN;
+      order.escalated = true;
+      order.state_history.push({ from: OrderState.CREATED, to: OrderState.ESCALATED_TO_ADMIN, by_user_id: 'system', by_role: 'system', reason: 'no-pharmacy-available', at: new Date() } as any);
+      await order.save();
+      this.events.emit(EVENTS.ORDER_ESCALATED, { order_id: order.id });
+      return this.getById(order.id);
+    }
+
+    // 5. Transition primary order to PHARMACY_RECEIVED
     await this.transition(order.id, OrderState.VALIDATED, patient);
-    if (data.pharmacy_id) await this.transition(order.id, OrderState.PHARMACY_RECEIVED, patient);
+    await this.transition(order.id, OrderState.PHARMACY_RECEIVED, { id: 'system', role: 'system' });
+    this.events.emit(EVENTS.ORDER_RECEIVED_BY_PHARMACY, { order_id: order.id, pharmacy_id: result.selected_pharmacy_id });
+
+    // 6. If split needed -> create sub-order for remaining items
+    if (result.missing_items.length > 0) {
+      const missingFullItems = items.filter((it) => result.missing_items.some((m) => m.medicine_id === it.medicine_id));
+      const splitResult = await this.dispatchSvc.dispatchSplit(
+        origin,
+        missingFullItems.map((i) => ({ medicine_id: i.medicine_id, qty: i.qty })),
+        [result.selected_pharmacy_id!],
+      );
+      const sub = await this.orderModel.create({
+        patient_id: patient.id, patient_name: patient.full_name, patient_phone: patient.phone,
+        pharmacy_id: splitResult.selected_pharmacy_id || undefined,
+        items: splitResult.ok ? missingFullItems.filter((it) => splitResult.fulfilled_items.some((f) => f.medicine_id === it.medicine_id)) : missingFullItems,
+        subtotal: missingFullItems.reduce((s, it) => s + it.price * it.qty, 0),
+        delivery_fee: 0, // bundled
+        total: missingFullItems.reduce((s, it) => s + it.price * it.qty, 0),
+        delivery_address: data.delivery_address, notes: data.notes,
+        state: splitResult.ok ? OrderState.PHARMACY_RECEIVED : OrderState.ESCALATED_TO_ADMIN,
+        state_history: [{ from: '', to: OrderState.CREATED, by_user_id: patient.id, by_role: patient.role, at: new Date() }],
+        dispatch: {
+          current_radius_km: splitResult.radius_used,
+          attempts: [],
+          selected_pharmacy_id: splitResult.selected_pharmacy_id || undefined,
+          selection_reason: 'Split-order fallback to next nearest pharmacy',
+          started_at: new Date(),
+        },
+        is_split: true, parent_order_id: order.id,
+      });
+      order.sub_order_ids = [sub.id];
+      order.is_split = true;
+      await order.save();
+      this.events.emit(EVENTS.ORDER_CREATED, { order_id: sub.id, patient_id: patient.id, split_from: order.id });
+    }
+
     return this.getById(order.id);
   }
 
@@ -84,36 +147,34 @@ export class OrdersService {
     const order = await this.orderModel.findOne({ id: orderId });
     if (!order) throw new NotFoundException();
     const allowed = ORDER_TRANSITIONS[order.state] || [];
-    // Admin can override any transition
-    if (by.role !== UserRole.ADMIN && !allowed.includes(to)) {
+    if (by.role !== UserRole.ADMIN && by.role !== 'system' && !allowed.includes(to)) {
       throw new BadRequestException(`Invalid transition ${order.state} → ${to}`);
     }
     const from = order.state;
     order.state = to;
     order.state_history.push({ from, to, by_user_id: by.id, by_role: by.role, reason, at: new Date() } as any);
     if (to === OrderState.REJECTED) {
-      order.rejection_reason = reason;
-      order.rejected_by = by.id;
+      order.rejection_reason = reason; order.rejected_by = by.id;
       this.events.emit(EVENTS.ORDER_REJECTED, { order_id: order.id });
-      // RULE: Rejection triggers admin escalation
       order.escalated = true;
       order.state_history.push({ from: to, to: OrderState.ESCALATED_TO_ADMIN, by_user_id: 'system', by_role: 'system', reason: 'auto-escalate-on-reject', at: new Date() } as any);
       order.state = OrderState.ESCALATED_TO_ADMIN;
       this.events.emit(EVENTS.ORDER_ESCALATED, { order_id: order.id });
     }
     if (to === OrderState.READY_FOR_DISPATCH) {
-      // If pharmacy has no own drivers, escalate to admin for delivery assignment
       const existingDel = await this.delModel.findOne({ order_id: order.id });
-      if (!existingDel) {
-        await this.delModel.create({ order_id: order.id, pharmacy_id: order.pharmacy_id, state: DeliveryState.UNASSIGNED });
-      }
+      if (!existingDel) await this.delModel.create({ order_id: order.id, pharmacy_id: order.pharmacy_id, state: DeliveryState.UNASSIGNED });
       this.events.emit(EVENTS.ORDER_READY, { order_id: order.id });
     }
     if (to === OrderState.ASSIGNED_TO_DELIVERY) this.events.emit(EVENTS.ORDER_ASSIGNED, { order_id: order.id });
     if (to === OrderState.OUT_FOR_DELIVERY) this.events.emit(EVENTS.ORDER_OUT_FOR_DELIVERY, { order_id: order.id });
     if (to === OrderState.DELIVERED) this.events.emit(EVENTS.ORDER_DELIVERED, { order_id: order.id });
     if (to === OrderState.CANCELLED) this.events.emit(EVENTS.ORDER_CANCELLED, { order_id: order.id });
-    if (to === OrderState.ACCEPTED) this.events.emit(EVENTS.ORDER_ACCEPTED, { order_id: order.id });
+    if (to === OrderState.ACCEPTED) {
+      this.events.emit(EVENTS.ORDER_ACCEPTED, { order_id: order.id });
+      // Decrement inventory at pharmacy on accept
+      if (order.pharmacy_id) await this.dispatchSvc.deductStock(order.pharmacy_id, order.items.map((it: any) => ({ medicine_id: it.medicine_id, qty: it.qty })));
+    }
     if (to === OrderState.PREPARING) this.events.emit(EVENTS.ORDER_PREPARING, { order_id: order.id });
     if (to === OrderState.PARTIALLY_FULFILLED) this.events.emit(EVENTS.ORDER_PARTIAL, { order_id: order.id });
     if (to === OrderState.PHARMACY_RECEIVED) this.events.emit(EVENTS.ORDER_RECEIVED_BY_PHARMACY, { order_id: order.id });
@@ -125,10 +186,15 @@ export class OrdersService {
   async getById(id: string) {
     const o = await this.orderModel.findOne({ id }, { _id: 0, __v: 0 });
     if (!o) throw new NotFoundException();
+    // Hydrate sub-orders
+    if (o.is_split && o.sub_order_ids?.length) {
+      const subs = await this.orderModel.find({ id: { $in: o.sub_order_ids } }, { _id: 0, __v: 0 });
+      (o as any).sub_orders = subs;
+    }
     return o;
   }
   async listMine(patient_id: string) {
-    return this.orderModel.find({ patient_id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100);
+    return this.orderModel.find({ patient_id, parent_order_id: { $exists: false } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100);
   }
   async listForPharmacy(pharmacy_id: string, state?: OrderState) {
     const q: any = { pharmacy_id };
@@ -147,14 +213,35 @@ export class OrdersService {
 
   // ============ PHARMACY ACTIONS ============
   async accept(orderId: string, by: any) { return this.transition(orderId, OrderState.ACCEPTED, by); }
-  async reject(orderId: string, by: any, reason: string) { return this.transition(orderId, OrderState.REJECTED, by, reason); }
+  async reject(orderId: string, by: any, reason: string) {
+    // On rejection, attempt re-dispatch to next best pharmacy automatically
+    const order = await this.orderModel.findOne({ id: orderId });
+    if (!order) throw new NotFoundException();
+    const rejectedPharm = order.pharmacy_id;
+    await this.transition(orderId, OrderState.REJECTED, by, reason);
+    if (order.delivery_address?.lat && order.delivery_address?.lng) {
+      const result = await this.dispatchSvc.dispatchSplit(
+        { lat: order.delivery_address.lat, lng: order.delivery_address.lng },
+        order.items.map((it: any) => ({ medicine_id: it.medicine_id, qty: it.qty })),
+        rejectedPharm ? [rejectedPharm] : [],
+      );
+      if (result.ok) {
+        order.pharmacy_id = result.selected_pharmacy_id!;
+        order.escalated = false;
+        order.state = OrderState.CREATED;
+        order.state_history.push({ from: OrderState.ESCALATED_TO_ADMIN, to: OrderState.CREATED, by_user_id: 'system', by_role: 'system', reason: 're-dispatch-after-rejection', at: new Date() } as any);
+        await order.save();
+        await this.transition(orderId, OrderState.PHARMACY_RECEIVED, { id: 'system', role: 'system' });
+      }
+    }
+    return this.getById(orderId);
+  }
   async markPreparing(orderId: string, by: any) { return this.transition(orderId, OrderState.PREPARING, by); }
   async markReady(orderId: string, by: any) { return this.transition(orderId, OrderState.READY_FOR_DISPATCH, by); }
   async markPartial(orderId: string, by: any, unavailableMedicineIds: string[]) {
     const o = await this.orderModel.findOne({ id: orderId });
     if (!o) throw new NotFoundException();
     o.items = o.items.map((it: any) => ({ ...it, unavailable: unavailableMedicineIds.includes(it.medicine_id) } as any));
-    // Recalc total
     o.subtotal = o.items.filter((it: any) => !it.unavailable).reduce((s: number, it: any) => s + it.price * it.qty, 0);
     o.total = o.subtotal + (o.delivery_fee || 0);
     await o.save();
@@ -168,11 +255,9 @@ export class OrdersService {
     if (!o) throw new NotFoundException();
     let del = await this.delModel.findOne({ order_id: orderId });
     if (!del) del = await this.delModel.create({ order_id: orderId, pharmacy_id: o.pharmacy_id });
-    del.driver_id = driver_id;
-    del.state = DeliveryState.ASSIGNED;
+    del.driver_id = driver_id; del.state = DeliveryState.ASSIGNED;
     await del.save();
-    o.delivery_id = del.id;
-    await o.save();
+    o.delivery_id = del.id; await o.save();
     this.events.emit(EVENTS.DELIVERY_ASSIGNED, { order_id: orderId, driver_id });
     return this.transition(orderId, OrderState.ASSIGNED_TO_DELIVERY, by);
   }
@@ -187,13 +272,12 @@ export class OrdersService {
     return del;
   }
 
-  // Reorder (clone items from previous order)
+  // Reorder — keep items, re-dispatch via geo
   async reorder(orderId: string, patient: any) {
     const o = await this.orderModel.findOne({ id: orderId, patient_id: patient.id });
     if (!o) throw new NotFoundException();
     return this.create(patient, {
       items: o.items.map((it: any) => ({ medicine_id: it.medicine_id, qty: it.qty })),
-      pharmacy_id: o.pharmacy_id,
       delivery_address: o.delivery_address,
     });
   }
