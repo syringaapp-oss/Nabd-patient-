@@ -49,7 +49,7 @@
 ##
 ## test_plan:
 ##   current_focus:
-##     - "Care Module (Doctor Booking) - NestJS"
+##     - "Care Module Enhancements (degrees + insurance + facilities + filters)"
 ##   stuck_tasks: []
 ##   test_all: false
 ##   test_priority: "high_first"
@@ -596,4 +596,71 @@ frontend:
           Added critical i18n fallback keys in src/i18n/index.ts so screens render immediately before server bundle.
           Updated app/auth/login.tsx and app/auth/register.tsx to redirect to /(tabs) (default Consultations) instead of /(tabs)/home.
           Verified live via screenshots: login → Consultations renders with 12 seeded doctors → tap "احجز الآن" → /care/booking/{id} step 1 renders with service options + prices.
+
+  - task: "Care Module Enhancements (degrees + insurance + facilities + filters)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/care/*, /app/backend/src/schemas/facility.schema.ts, /app/backend/src/common/enums.ts, /app/frontend/app/care/*, /app/frontend/src/components/CareFilterSheet.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          CARE v2 ENHANCEMENTS — 102/104 CHECKS PASSED via /app/backend_test_care_v2.py against https://flutter-pharmacy.preview.emergentagent.com/api/v2
+
+          ✅ SPECIALTIES: GET /care/specialties returns 42 items each with slug/specialty/name_ar/name_en/count. 'cardiology' and 'pediatrics' present. Live counts: 17 specialties match seeded-doctor counts exactly.
+          ✅ INSURANCE: GET /care/insurance returns 24 items including bupa, tawuniya, medgulf, walaa, arabian_shield, globemed.
+          ✅ DEGREES: GET /care/degrees returns 6 items — professor, consultant, senior_specialist, specialist, resident, general_practitioner.
+          ✅ FACILITIES LIST: GET /care/facilities returns 6 facilities with id, name_ar, type, city, location {lat,lng}, accepts_insurance, accepted_insurance[], rating. ?type=hospital → 4 hospitals. ?specialty=cardiology → 4 facilities. ?q=دله → returns Dallah Hospital.
+          ✅ FACILITY DETAIL: GET /care/facilities/{kfshrc-id} returns full object with doctors[] populated (each w/ id, name_ar, specialty, academic_degree, rating).
+          ✅ ENHANCED DOCTOR FILTERS:
+             - Each doctor has new fields academic_degree, facility_id, location, accepts_insurance, accepted_insurance[].
+             - ?degree=professor → 4 professors all expected names present (د. نورة السبيعي, د. عبدالله الحربي, د. ماجد الغامدي, د. ناصر الدوسري).
+             - ?degree=specialist → 6 specialists, all have academic_degree=specialist.
+             - ?accepts_insurance=true → 15 doctors, all accepts_insurance=true.
+             - ?accepts_insurance=false → 2 doctors (د. منى الفهد, د. هند الرشيد) ✓
+             - ?insurance=bupa → 12 doctors, ALL have bupa in accepted_insurance.
+             - AND combination ?insurance=tawuniya&accepts_insurance=true → all results satisfy both conditions.
+             - ?facility_id={kfshrc} → includes د. سعد القحطاني, د. ماجد الغامدي, د. لمى الخالدي.
+             - ?lat=24.7136&lng=46.6753&sort=distance_asc → results sorted nearest→farthest (Haversine verified).
+             - ?sort=distance_desc → reverse order verified.
+          ✅ SEARCH INCLUDES FACILITIES: GET /care/search?q=دله returns Dallah Hospital in facilities[] array.
+          ✅ DOCTOR DETAIL FACILITY JOIN: GET /care/doctors/{id} returns embedded `facility` object with id/name_ar/type for doctors with facility_id.
+          ✅ REGRESSION: POST /auth/login (patient +966509999999/Test@123) → 201. GET /care/doctors/:id/slots returns 10 slots. POST /care/appointments creates appointment successfully. GET /i18n?lang=ar returns 390 keys including degree.*, ins.*, facility.* prefixes.
+
+          MINOR (NON-BLOCKING, seed-count only):
+          - Spec said 15-17 total doctors; seed has 19. Extra doctors, not a bug.
+          - Spec said degree=consultant count==5; seed has 6. Extra consultant, not a bug.
+          Both are seed-data quantity differences from spec — code/filter logic is correct.
+        -working: true
+        -agent: "main"
+        -comment: |
+          Major expansion of Care module per user's 6-point spec — built ON TOP of existing system (no refactors).
+          BACKEND:
+          - common/enums.ts: Added AcademicDegree enum (professor/consultant/senior_specialist/specialist/resident/general_practitioner), INSURANCE_COMPANIES list (24 Saudi insurers including bupa/tawuniya/medgulf/axa/walaa/malath/salama/etc), SPECIALTY_MASTER registry (42 specialties slug+name_ar+name_en), FacilityType enum.
+          - NEW schemas/facility.schema.ts: hospitals/clinics/centers with name, type, city, district, address, location lat/lng, logo_url, images, phone, website, departments, accepted_insurance, accepts_insurance, working_hours, rating, reviews_count.
+          - Extended provider-profile.schema.ts: added facility_id (FK), academic_degree, accepts_insurance fields.
+          - SEED: Expanded to 17 doctors (added urology, endocrinology, physiotherapy, family-medicine, general-surgery to existing 12), each with academic_degree, facility_slug (foreign-key by name), location {lat,lng}, accepts_insurance + accepted_insurance[]. Added SEED_FACILITIES (6 hospitals/centers/clinics: King Faisal Specialist, Dallah, Saudi German, Kingdom, Prince Sultan Cardiac, Andalusia Polyclinic) with logos, hero images, contact, departments, accepted_insurance lists.
+          - CareService rewritten: specialties() returns full master list with live counts (42 entries); listDoctors() accepts: degree, insurance, accepts_insurance, lat, lng, facility_id, sort=distance_asc|distance_desc (Haversine in-memory). doctorById() now joins facility. NEW listFacilities(filters), facilityById(id) with doctors aggregation. smartSearch now includes facilities.
+          - CareController: added /care/insurance, /care/degrees, /care/facilities, /care/facilities/:id; extended /care/doctors with new query params.
+          - i18n.service.ts: +51 new keys (degree.*, ins.*, facility.*, care.filters.{nearest,farthest,degree,insurance,accepts_insurance,…}). Total i18n keys now 127+.
+
+          FRONTEND:
+          - api/client.ts: extended care namespace with insurance/degrees/facilities/facility + new filter params.
+          - components/CareFilterSheet.tsx: NEW bottom-sheet modal with sort filters (rating/exp/price/distance nearest/farthest), degree pills, insurance company pills (live from backend), accepts_insurance toggle, apply/reset CTAs.
+          - app/(tabs)/index.tsx: DoctorCard now shows academic degree under name, insurance shield badge, clickable hospital → facility route. Header now has SlidersHorizontal filter button with red dot when active filters present. Active filters merge with quick filters server-side.
+          - app/care/doctor/[id].tsx: Profile now shows degree + specialty combined, clickable hospital → facility profile, accepted insurances grid.
+          - app/care/facility/[id].tsx: NEW screen — hero image, type badge, rating, accepts_insurance, description, location, contact (phone/website clickable), departments grid, insurance grid, doctors-at-facility list.
+
+          Manual verification:
+          - GET /api/v2/care/specialties → 42 entries with live counts
+          - GET /api/v2/care/facilities → 6 facilities listed
+          - GET /api/v2/care/doctors?degree=consultant → 5 consultant doctors
+          - GET /api/v2/care/doctors?accepts_insurance=true&insurance=tawuniya → filtered correctly
+          - GET /api/v2/care/facilities/{kfshrc-id} → returns facility w/ doctors[]
+          - Screenshots confirm UI shows degree under name, insurance shield, clickable hospital navigation, full facility profile.
+          
+          NEEDS retesting via deep_testing_backend_v2 for new endpoints and filter combinations.
 

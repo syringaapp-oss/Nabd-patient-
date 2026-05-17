@@ -31,9 +31,13 @@ export class ProviderProfile {
   @Prop() price_online?: number;
   @Prop() price_home?: number;
   @Prop() hospital?: string;
+  @Prop() facility_id?: string; // → Facility.id
+  @Prop({ type: String, enum: ['professor', 'consultant', 'senior_specialist', 'specialist', 'resident', 'general_practitioner'] })
+  academic_degree?: string;
   @Prop() bio?: string;
   @Prop({ default: [] }) languages: string[];
   @Prop({ default: [] }) accepted_insurance: string[];
+  @Prop({ default: false }) accepts_insurance: boolean;
   // Pharmacy-specific
   @Prop() pharmacy_chain?: string;
   @Prop({ default: false }) has_own_drivers: boolean;

@@ -51,7 +51,7 @@ export default function DoctorProfile() {
         <GlassCard style={styles.hero}>
           <View style={styles.heroAvatar}><Text style={{ fontSize: 44 }}>👨‍⚕️</Text></View>
           <Text style={styles.heroName} numberOfLines={2}>{doctor.name_ar}</Text>
-          <Text style={styles.heroSpec}>{doctor.specialty}</Text>
+          <Text style={styles.heroSpec}>{doctor.academic_degree ? t(`degree.${doctor.academic_degree}` as any) + ' · ' : ''}{doctor.specialty}</Text>
           <View style={styles.heroStats}>
             <Stat icon={<Star color="#F59E0B" size={14} fill="#F59E0B" />} value={(doctor.rating ?? 0).toFixed(1)} />
             <View style={styles.statDivider} />
@@ -85,11 +85,29 @@ export default function DoctorProfile() {
         {!!doctor.hospital && (
           <>
             <Text style={styles.section}>{t('care.hospital')}</Text>
-            <GlassCard style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <MapPin color={Theme.primary} size={18} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>{doctor.hospital}</Text>
-                {!!doctor.city && <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{doctor.city}{doctor.district ? ` • ${doctor.district}` : ''}</Text>}
+            <TouchableOpacity disabled={!doctor.facility_id} onPress={() => doctor.facility_id && router.push(`/care/facility/${doctor.facility_id}` as any)} activeOpacity={0.85}>
+              <GlassCard style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <MapPin color={Theme.primary} size={18} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: doctor.facility_id ? Theme.primary : Theme.text, fontWeight: '800', fontSize: 13, textDecorationLine: doctor.facility_id ? 'underline' : 'none' }}>{doctor.hospital}</Text>
+                  {!!doctor.city && <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{doctor.city}{doctor.district ? ` • ${doctor.district}` : ''}</Text>}
+                </View>
+              </GlassCard>
+            </TouchableOpacity>
+          </>
+        )}
+
+        {/* Insurance */}
+        {doctor.accepts_insurance && !!doctor.accepted_insurance?.length && (
+          <>
+            <Text style={styles.section}>{t('care.filters.insurance')}</Text>
+            <GlassCard style={{ padding: 14 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {doctor.accepted_insurance.map((ins: string) => (
+                  <View key={ins} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: '#10B98115' }}>
+                    <Text style={{ color: '#10B981', fontWeight: '800', fontSize: 11 }}>{t(`ins.${ins}` as any) || ins}</Text>
+                  </View>
+                ))}
               </View>
             </GlassCard>
           </>

@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search as SearchIcon, Stethoscope, Video, Home as HomeIcon, Star, MapPin, Bell, Calendar, Clock, CheckCircle2 } from 'lucide-react-native';
+import { Search as SearchIcon, Stethoscope, Video, Home as HomeIcon, Star, MapPin, Bell, Calendar, Clock, CheckCircle2, SlidersHorizontal, Shield } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { EmptyState, LoadingState, ErrorState } from '@/src/components/States';
+import { CareFilterSheet, CareFilterState } from '@/src/components/CareFilterSheet';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
@@ -48,6 +49,8 @@ export default function Consultations() {
   const [serviceType, setServiceType] = useState<ServiceType | null>(null);
   const [specialty, setSpecialty] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>('');
+  const [filters, setFilters] = useState<CareFilterState>({});
+  const [showFilters, setShowFilters] = useState(false);
   const [specialties, setSpecialties] = useState<{ specialty: string; count: number }[]>([]);
   const [doctors, setDoctors] = useState<any[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +58,10 @@ export default function Consultations() {
 
   // Initial load
   useEffect(() => {
-    api.care.specialties().then(setSpecialties).catch(() => {});
+    api.care.specialties().then((r: any) => {
+      // Backend returns full master registry with counts (0 for empty). Only show specialties with doctors.
+      setSpecialties(r.filter((s: any) => s.count > 0));
+    }).catch(() => {});
   }, []);
 
   const loadDoctors = useCallback(async () => {
@@ -67,13 +73,18 @@ export default function Consultations() {
       if (q.trim()) params.q = q.trim();
       if (activeFilter === 'available_today') params.available_today = true;
       else if (activeFilter && activeFilter !== '') params.sort = activeFilter;
+      // Merge in advanced filters
+      if (filters.degree) params.degree = filters.degree;
+      if (filters.insurance) params.insurance = filters.insurance;
+      if (filters.accepts_insurance) params.accepts_insurance = true;
+      if (filters.sort) params.sort = filters.sort;
       const r: any = await api.care.doctors(params);
       setDoctors(r.items || []);
     } catch (e: any) {
       setError(e?.message || t('common.error'));
       setDoctors([]);
     }
-  }, [serviceType, specialty, activeFilter, q]);
+  }, [serviceType, specialty, activeFilter, q, filters]);
 
   useEffect(() => { loadDoctors(); }, [loadDoctors]);
 
@@ -100,6 +111,10 @@ export default function Consultations() {
           </View>
           <TouchableOpacity onPress={() => router.push('/care/appointments' as any)} style={styles.iconBtn}>
             <Calendar color={Theme.primary} size={20} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setShowFilters(true)} style={styles.iconBtn}>
+            <SlidersHorizontal color={Theme.primary} size={20} />
+            {(filters.degree || filters.insurance || filters.accepts_insurance || filters.sort) && <View style={styles.filterDot} />}
           </TouchableOpacity>
         </View>
 
@@ -190,18 +205,20 @@ export default function Consultations() {
               <EmptyState icon="🩺" title={t('care.no_doctors')} subtitle={t('care.no_doctors_sub')} />
             </GlassCard>
           ) : (
-            doctors.map((d) => <DoctorCard key={d.id} doctor={d} onPress={() => router.push(`/care/doctor/${d.id}` as any)} onBook={() => router.push(`/care/booking/${d.id}` as any)} />)
+            doctors.map((d) => <DoctorCard key={d.id} doctor={d} onPress={() => router.push(`/care/doctor/${d.id}` as any)} onBook={() => router.push(`/care/booking/${d.id}` as any)} onFacility={() => d.facility_id && router.push(`/care/facility/${d.facility_id}` as any)} />)
           )}
         </View>
       </ScrollView>
+      <CareFilterSheet visible={showFilters} initial={filters} onClose={() => setShowFilters(false)} onApply={setFilters} />
     </ScreenGradient>
   );
 }
 
-function DoctorCard({ doctor, onPress, onBook }: any) {
+function DoctorCard({ doctor, onPress, onBook, onFacility }: any) {
   const modes: string[] = doctor.consultation_modes || [];
   const minPrice = Math.min(...['price_clinic', 'price_online', 'price_home'].map((k) => doctor[k]).filter((p) => typeof p === 'number'));
   const nextLabel = formatNextSlot(doctor.next_available_at);
+  const degreeLabel = doctor.academic_degree ? t(`degree.${doctor.academic_degree}` as any) : '';
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.9}>
       <GlassCard style={styles.docCard}>
@@ -210,14 +227,24 @@ function DoctorCard({ doctor, onPress, onBook }: any) {
           <View style={styles.docAvatar}>
             <Text style={{ fontSize: 28 }}>{doctor.specialty?.includes('أطفال') ? '👶' : doctor.specialty?.includes('قلب') ? '❤️' : doctor.specialty?.includes('أسنان') ? '🦷' : '👨‍⚕️'}</Text>
           </View>
-          <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flex: 1, gap: 3 }}>
             <Text style={styles.docName} numberOfLines={1}>{doctor.name_ar}</Text>
-            <Text style={styles.docSpec} numberOfLines={1}>{doctor.specialty}{doctor.years_experience ? ` • ${t('care.experience_years', { n: doctor.years_experience })}` : ''}</Text>
+            {!!degreeLabel && <Text style={styles.docDegree} numberOfLines={1}>{degreeLabel} {doctor.specialty}</Text>}
+            {!degreeLabel && <Text style={styles.docSpec} numberOfLines={1}>{doctor.specialty}</Text>}
             <View style={styles.docMetaRow}>
               <Star color="#F59E0B" size={12} fill="#F59E0B" />
               <Text style={styles.docMetaText}>{(doctor.rating ?? 0).toFixed(1)}</Text>
-              {!!doctor.hospital && <><Text style={styles.docMetaDot}>•</Text><MapPin color={Theme.textMuted} size={11} /><Text style={styles.docMetaText} numberOfLines={1}>{doctor.hospital}</Text></>}
+              <Text style={styles.docMetaDot}>•</Text>
+              <Text style={styles.docMetaText}>{t('care.experience_years', { n: doctor.years_experience || 0 })}</Text>
+              {doctor.accepts_insurance && (<><Text style={styles.docMetaDot}>•</Text><Shield color="#10B981" size={11} /><Text style={[styles.docMetaText, { color: '#10B981' }]}>{t('care.insurance_label')}</Text></>)}
             </View>
+            {!!doctor.hospital && (
+              <TouchableOpacity onPress={onFacility} disabled={!doctor.facility_id} activeOpacity={0.7}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                <MapPin color={Theme.textMuted} size={11} />
+                <Text style={[styles.docMetaText, doctor.facility_id && { color: Theme.primary, textDecorationLine: 'underline' }]} numberOfLines={1}>{doctor.hospital}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -276,7 +303,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   greet: { color: Theme.textMuted, fontSize: 13 },
   title: { color: Theme.text, fontWeight: '900', fontSize: 19, marginTop: 4 },
-  iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  filterDot: { position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 999, backgroundColor: '#EF4444' },
+  docDegree: { color: Theme.accent, fontWeight: '800', fontSize: 12 },
   searchWrap: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, color: Theme.text, fontSize: 14, padding: 0, ...(Platform.OS === 'web' ? { outlineWidth: 0, outlineStyle: 'none' } as any : {}) },
   serviceRow: { flexDirection: 'row', gap: 10, marginTop: 14 },

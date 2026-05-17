@@ -106,20 +106,22 @@ export const api = {
   },
   care: {
     specialties: () => request('GET', '/care/specialties'),
-    doctors: (params: { specialty?: string; service_type?: string; available_today?: boolean; q?: string; sort?: string; page?: number; limit?: number } = {}) => {
+    insurance: () => request('GET', '/care/insurance'),
+    degrees: () => request('GET', '/care/degrees'),
+    doctors: (params: { specialty?: string; service_type?: string; available_today?: boolean; q?: string; sort?: string; page?: number; limit?: number; degree?: string; insurance?: string; accepts_insurance?: boolean; lat?: number; lng?: number; facility_id?: string } = {}) => {
       const q = new URLSearchParams();
-      if (params.specialty) q.set('specialty', params.specialty);
-      if (params.service_type) q.set('service_type', params.service_type);
-      if (params.available_today) q.set('available_today', 'true');
-      if (params.q) q.set('q', params.q);
-      if (params.sort) q.set('sort', params.sort);
-      if (params.page) q.set('page', String(params.page));
-      if (params.limit) q.set('limit', String(params.limit));
+      Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '' && v !== false) q.set(k, String(v)); });
       return request('GET', `/care/doctors${q.toString() ? '?' + q : ''}`);
     },
     doctor: (id: string) => request('GET', `/care/doctors/${id}`),
     slots: (id: string, date: string, service_type: string) => request('GET', `/care/doctors/${id}/slots?date=${date}&service_type=${service_type}`),
     search: (q: string) => request('GET', `/care/search?q=${encodeURIComponent(q)}`),
+    facilities: (params: { city?: string; type?: string; specialty?: string; q?: string; limit?: number } = {}) => {
+      const q = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') q.set(k, String(v)); });
+      return request('GET', `/care/facilities${q.toString() ? '?' + q : ''}`);
+    },
+    facility: (id: string) => request('GET', `/care/facilities/${id}`),
     appointments: {
       mine: (status?: string) => request('GET', `/care/appointments${status ? `?status=${status}` : ''}`),
       one: (id: string) => request('GET', `/care/appointments/${id}`),

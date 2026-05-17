@@ -7,8 +7,10 @@ import { PatientProfile, PatientProfileDocument } from '../../schemas/patient-pr
 import { ProviderProfile, ProviderProfileDocument } from '../../schemas/provider-profile.schema';
 import { Medicine, MedicineDocument } from '../../schemas/medicine.schema';
 import { PharmacyInventory, PharmacyInventoryDocument } from '../../schemas/inventory.schema';
+import { Facility, FacilityDocument } from '../../schemas/facility.schema';
 import { UserRole, ProviderType, ProviderStatus } from '../../common/enums';
 import { SEED_USERS, SEED_PHARMACIES, SEED_DOCTORS, SEED_DELIVERY, SEED_MEDICINES } from './seed.data';
+import { SEED_FACILITIES } from './seed.facilities';
 
 @Injectable()
 export class SeedService implements OnModuleInit {
@@ -20,6 +22,7 @@ export class SeedService implements OnModuleInit {
     @InjectModel(ProviderProfile.name) private providerModel: Model<ProviderProfileDocument>,
     @InjectModel(Medicine.name) private medModel: Model<MedicineDocument>,
     @InjectModel(PharmacyInventory.name) private invModel: Model<PharmacyInventoryDocument>,
+    @InjectModel(Facility.name) private facilityModel: Model<FacilityDocument>,
   ) {}
 
   async onModuleInit() {
@@ -27,12 +30,24 @@ export class SeedService implements OnModuleInit {
       await this.seedMedicines();
       await this.seedPatient();
       await this.seedPharmacies();
+      await this.seedFacilities();
       await this.seedDoctors();
       await this.seedDelivery();
       await this.seedInventory();
-      this.logger.log('Seed complete — idempotent (with inventory)');
+      this.logger.log('Seed complete — idempotent (with facilities + inventory)');
     } catch (e: any) {
       this.logger.error(`Seed failed: ${e.message}`);
+    }
+  }
+
+  /** Seed facilities (hospitals/clinics) with stable IDs by slug. */
+  async seedFacilities() {
+    for (const f of SEED_FACILITIES) {
+      await this.facilityModel.updateOne(
+        { name_ar: f.name_ar },
+        { $set: { ...f, is_active: true } },
+        { upsert: true },
+      );
     }
   }
 
@@ -100,6 +115,16 @@ export class SeedService implements OnModuleInit {
           role: UserRole.DOCTOR, city: d.city, district: d.district,
         });
       }
+      // Resolve facility id by name_ar
+      let facility_id: string | undefined;
+      const fs = (d as any).facility_slug;
+      if (fs) {
+        const facilityNameAr = SEED_FACILITIES.find((f) => f.slug === fs)?.name_ar;
+        if (facilityNameAr) {
+          const facility = await this.facilityModel.findOne({ name_ar: facilityNameAr });
+          if (facility) facility_id = facility.id;
+        }
+      }
       const update = {
         user_id: user.id, type: ProviderType.DOCTOR, status: ProviderStatus.ACTIVE,
         name_ar: d.name_ar, name_en: d.name_en,
@@ -109,8 +134,13 @@ export class SeedService implements OnModuleInit {
         price_clinic: d.price_clinic, price_online: d.price_online, price_home: (d as any).price_home,
         rating: d.rating, license_verified: true, approved_at: new Date(),
         hospital: (d as any).hospital,
+        facility_id,
+        academic_degree: (d as any).academic_degree,
         bio: (d as any).bio,
         languages: (d as any).languages || [],
+        location: (d as any).location,
+        accepts_insurance: !!(d as any).accepts_insurance,
+        accepted_insurance: (d as any).accepted_insurance || [],
         working_hours: (d as any).working_hours || [],
       };
       await this.providerModel.updateOne(
