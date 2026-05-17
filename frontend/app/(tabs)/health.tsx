@@ -1,93 +1,87 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Activity, FlaskConical, Scan, Heart, FileText } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
-import { LoadingState, EmptyState, ErrorState } from '@/src/components/States';
+import { LoadingState, EmptyState } from '@/src/components/States';
+import { HealthFAB } from '@/src/components/HealthFAB';
 import { Theme, STATE_COLOR } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 
+/** HEALTH tab — timeline + lab/radiology/vitals/chronic/reports sections (placeholders + active timeline) */
+const SECTIONS = [
+  { key: 'lab_results', icon: FlaskConical, color: '#F59E0B' },
+  { key: 'radiology', icon: Scan, color: '#EC4899' },
+  { key: 'vitals', icon: Heart, color: '#EF4444' },
+  { key: 'reports', icon: FileText, color: '#8B5CF6' },
+];
+
 export default function Health() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [orders, setOrders] = useState<any[] | null>(null);
-  const [rx, setRx] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
 
   const load = async () => {
-    setRefreshing(true); setErr(null);
-    try {
-      const [o, r] = await Promise.all([
-        api.orders.mine().catch(() => []),
-        api.prescriptions.mine().catch(() => []),
-      ]);
-      setOrders(o); setRx(r);
-    } catch (e: any) {
-      setErr(e?.message);
-    } finally { setRefreshing(false); }
+    setRefreshing(true);
+    try { setOrders(await api.orders.mine().catch(() => [])); }
+    finally { setRefreshing(false); }
   };
   useEffect(() => { load(); }, []);
 
-  if (orders === null) return <ScreenGradient><View style={{ paddingTop: insets.top + 80 }}><LoadingState /></View></ScreenGradient>;
-  if (err) return <ScreenGradient><View style={{ paddingTop: insets.top + 80 }}><ErrorState message={err} onRetry={load} /></View></ScreenGradient>;
-
-  if (orders.length === 0 && rx.length === 0) {
-    return (
-      <ScreenGradient>
-        <View style={{ paddingTop: insets.top + 80, paddingHorizontal: 18 }}>
-          <Text style={styles.title}>{t('health.title')}</Text>
-        </View>
-        <EmptyState icon="🏥" title={t('health.empty_title')} subtitle={t('health.empty_subtitle')} action={{ label: t('cart.start_shopping'), onPress: () => router.push('/(tabs)/search') }} />
-      </ScreenGradient>
-    );
-  }
-
-  // Merge orders + rx as a timeline
-  type Item = { kind: 'order' | 'rx'; id: string; title: string; subtitle?: string; state?: string; at: string; total?: number };
-  const timeline: Item[] = [
-    ...orders.map((o) => ({ kind: 'order' as const, id: o.id, title: `طلب #${o.id.substring(0, 6)}`, subtitle: `${o.items?.length || 0} عناصر`, state: o.state, at: o.createdAt, total: o.total })),
-    ...rx.map((p) => ({ kind: 'rx' as const, id: p.id, title: 'وصفة طبية', subtitle: `${p.items?.length || 0} دواء`, state: p.state, at: p.createdAt })),
-  ].sort((a, b) => +new Date(b.at) - +new Date(a.at));
-
   return (
     <ScreenGradient>
-      <FlatList
-        data={timeline}
-        keyExtractor={(it) => `${it.kind}-${it.id}`}
-        ListHeaderComponent={
-          <View style={{ paddingHorizontal: 18, paddingTop: insets.top + 18, paddingBottom: 10 }}>
-            <Text style={styles.title}>{t('health.title')}</Text>
-            <Text style={styles.sub}>{t('health.timeline')}</Text>
-          </View>
-        }
-        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 100, gap: 10 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={Theme.primary} />}
-        renderItem={({ item }) => (
-          <TouchableOpacity onPress={() => item.kind === 'order' ? router.push(`/order/${item.id}` as any) : null}>
-            <GlassCard style={{ padding: 14, flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center' }}>
-              <View style={{ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: item.kind === 'order' ? 'rgba(34,211,238,0.12)' : 'rgba(167,139,250,0.12)' }}>
-                <Text style={{ fontSize: 24 }}>{item.kind === 'order' ? '📦' : '📜'}</Text>
-              </View>
-              <View style={{ flex: 1, marginHorizontal: 12 }}>
-                <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 14 }}>{item.title}</Text>
-                {!!item.subtitle && <Text style={{ color: Theme.textMuted, fontSize: 12, marginTop: 2 }}>{item.subtitle}</Text>}
-                <Text style={{ color: Theme.textSubtle, fontSize: 10, marginTop: 4 }}>{new Date(item.at).toLocaleString(isRTL() ? 'ar-SA' : 'en-US')}</Text>
-              </View>
-              <View style={{ alignItems: isRTL() ? 'flex-start' : 'flex-end' }}>
-                {!!item.state && (
-                  <View style={[styles.statePill, { backgroundColor: (STATE_COLOR[item.state] || Theme.primary) + '25' }]}>
-                    <Text style={{ color: STATE_COLOR[item.state] || Theme.primary, fontSize: 10, fontWeight: '800' }}>{t(`order.state.${item.state}`)}</Text>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 110, paddingHorizontal: 18 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={Theme.primary} />}>
+        <Text style={styles.title}>{t('health.title')}</Text>
+        <Text style={styles.sub}>{t('app.tagline')}</Text>
+
+        {/* Quick sections */}
+        <View style={styles.sectionsGrid}>
+          {SECTIONS.map((s) => {
+            const Icon = s.icon;
+            return (
+              <TouchableOpacity key={s.key} style={{ width: '48%' }} onPress={() => router.push(`/coming-soon?svc=${s.key === 'lab_results' ? 'lab' : s.key === 'radiology' ? 'radiology' : 'hospital'}` as any)} activeOpacity={0.85}>
+                <GlassCard style={{ padding: 14 }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: s.color + '15', alignItems: 'center', justifyContent: 'center' }}><Icon color={s.color} size={20} /></View>
+                  <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13, marginTop: 10 }}>{t(`health.section.${s.key}`)}</Text>
+                  <Text style={{ color: '#D97706', fontSize: 9, fontWeight: '800', marginTop: 4 }}>{t('svc.coming_soon')}</Text>
+                </GlassCard>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Timeline */}
+        <Text style={styles.sectionTitle}>{t('health.section.timeline')}</Text>
+        {orders === null ? <LoadingState /> :
+         orders.length === 0 ? (
+          <GlassCard style={{ padding: 24 }}>
+            <EmptyState icon="🏥" title={t('health.empty_title')} subtitle={t('health.empty_subtitle')} action={{ label: t('cart.start_shopping'), onPress: () => router.push('/(tabs)/pharmacy') }} />
+          </GlassCard>
+         ) : (
+          <View style={{ gap: 10 }}>
+            {orders.map((o) => (
+              <TouchableOpacity key={o.id} onPress={() => router.push(`/order/${o.id}` as any)} activeOpacity={0.85}>
+                <GlassCard style={{ padding: 14, flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22 }}>📦</Text></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>{t('orders.order_number', { n: String(o.id).substring(0, 6) })}</Text>
+                    <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 3 }}>{o.items.length} دواء • {o.total} {t('common.currency')}</Text>
+                    <Text style={{ color: Theme.textSubtle, fontSize: 10, marginTop: 3 }}>{new Date(o.createdAt).toLocaleDateString(isRTL() ? 'ar-SA' : 'en-US')}</Text>
                   </View>
-                )}
-                {!!item.total && <Text style={{ color: Theme.accent, fontWeight: '900', fontSize: 14, marginTop: 6 }}>{item.total} {t('common.currency')}</Text>}
-              </View>
-            </GlassCard>
-          </TouchableOpacity>
-        )}
-      />
+                  <View style={[styles.statePill, { backgroundColor: (STATE_COLOR[o.state] || Theme.primary) + '20' }]}>
+                    <Text style={{ color: STATE_COLOR[o.state] || Theme.primary, fontSize: 10, fontWeight: '800' }}>{t(`order.state.${o.state}`)}</Text>
+                  </View>
+                </GlassCard>
+              </TouchableOpacity>
+            ))}
+          </View>
+         )}
+      </ScrollView>
+      <HealthFAB />
     </ScreenGradient>
   );
 }
@@ -95,5 +89,7 @@ export default function Health() {
 const styles = StyleSheet.create({
   title: { color: Theme.text, fontWeight: '900', fontSize: 24 },
   sub: { color: Theme.textMuted, fontSize: 13, marginTop: 4 },
+  sectionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
+  sectionTitle: { color: Theme.text, fontWeight: '800', fontSize: 15, marginTop: 22, marginBottom: 12 },
   statePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
 });

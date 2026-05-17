@@ -202,10 +202,35 @@ export const DICTIONARY: Record<string, Record<Lang, string>> = {
 
   // ============ Tabs ============
   'tab.home': { ar: 'الرئيسية', en: 'Home', ur: 'ہوم' },
-  'tab.search': { ar: 'البحث', en: 'Search', ur: 'تلاش' },
-  'tab.cart': { ar: 'السلة', en: 'Cart', ur: 'کارٹ' },
+  'tab.care': { ar: 'الرعاية', en: 'Care', ur: 'دیکھ بھال' },
+  'tab.pharmacy': { ar: 'صيدلية', en: 'Pharmacy', ur: 'فارمیسی' },
   'tab.health': { ar: 'صحتي', en: 'Health', ur: 'صحت' },
   'tab.profile': { ar: 'حسابي', en: 'Profile', ur: 'پروفائل' },
+  // Care module
+  'care.title': { ar: 'الرعاية الصحية', en: 'Healthcare', ur: 'صحت کی دیکھ بھال' },
+  'care.subtitle': { ar: 'احجز موعدك، استشر طبيباً، أو اطلب رعاية منزلية', en: 'Book appointments, consult doctors, get home care', ur: 'اپوائنٹمنٹ' },
+  'care.upcoming_appointments': { ar: 'مواعيدي القادمة', en: 'Upcoming Appointments', ur: 'آنے والے' },
+  'care.no_appointments': { ar: 'لا توجد مواعيد قادمة', en: 'No upcoming appointments', ur: 'کوئی نہیں' },
+  'care.book_appointment': { ar: 'احجز موعداً', en: 'Book Appointment', ur: 'بک کریں' },
+  // Pharmacy module
+  'pharmacy.tab.title': { ar: 'صيدلية', en: 'Pharmacy', ur: 'فارمیسی' },
+  'pharmacy.tab.subtitle': { ar: 'اطلب دوائك خلال ساعة', en: 'Get meds delivered in 1 hour', ur: 'ادویات' },
+  'pharmacy.section.search': { ar: 'البحث عن دواء', en: 'Search Medicine', ur: 'دوا تلاش' },
+  'pharmacy.section.active_orders': { ar: 'طلباتي الحالية', en: 'My Active Orders', ur: 'فعال آرڈرز' },
+  'pharmacy.section.cart': { ar: 'السلة', en: 'My Cart', ur: 'کارٹ' },
+  'pharmacy.section.prescriptions': { ar: 'وصفاتي', en: 'My Prescriptions', ur: 'نسخے' },
+  'pharmacy.section.reminders': { ar: 'تذكير الجرعات', en: 'Medication Reminders', ur: 'دوا یاد' },
+  'pharmacy.view_cart': { ar: 'عرض السلة', en: 'View Cart', ur: 'کارٹ دیکھیں' },
+  // Health module
+  'health.section.timeline': { ar: 'السجل الصحي', en: 'Health Timeline', ur: 'صحت ٹائم لائن' },
+  'health.section.lab_results': { ar: 'نتائج التحاليل', en: 'Lab Results', ur: 'لیب نتائج' },
+  'health.section.radiology': { ar: 'تقارير الأشعة', en: 'Radiology Reports', ur: 'ریڈیولوجی' },
+  'health.section.vitals': { ar: 'العلامات الحيوية', en: 'Vitals', ur: 'علامات' },
+  'health.section.chronic': { ar: 'الأمراض المزمنة', en: 'Chronic Conditions', ur: 'دائمی' },
+  'health.section.reports': { ar: 'التقارير الطبية', en: 'Medical Reports', ur: 'رپورٹ' },
+  // FAB
+  'fab.emergency': { ar: 'طوارئ', en: 'SOS', ur: 'ایمرجنسی' },
+  'fab.ai': { ar: 'مساعد ذكي', en: 'AI Help', ur: 'AI مدد' },
 
   // ============ Pharmacy / Medicine ============
   'med.prescription_required': { ar: 'يستلزم وصفة', en: 'Prescription required', ur: 'نسخہ ضروری' },
