@@ -9,8 +9,26 @@ type User = {
   preferred_lang?: string; is_guest?: boolean;
 } | null;
 
-type CartItem = { medicine_id: string; name_ar: string; name_en?: string; price: number; qty: number; image?: string; is_manual_entry?: boolean };
+type CartItem = {
+  medicine_id: string; // for custom items this will be `custom-<uuid>`
+  name_ar: string; name_en?: string;
+  price: number; qty: number;
+  image?: string;
+  is_manual_entry?: boolean;
+  // Custom item support (medicine not in catalog)
+  custom_item?: boolean;
+  custom_notes?: string; // dose / frequency / etc
+  custom_image?: string; // base64 (e.g., medicine box / Rx page)
+  active_ingredient?: string;
+};
 type Cart = { items: CartItem[]; pharmacy_id?: string };
+
+type DeliveryProfile = {
+  name?: string; phone?: string;
+  address?: string; district?: string; city?: string;
+  lat?: number; lng?: number;
+  notes?: string;
+};
 
 type Ctx = {
   user: User; token: string | null; booting: boolean;
@@ -26,10 +44,14 @@ type Ctx = {
   changeLang: (l: Lang) => Promise<void>;
   // cart
   addToCart: (item: CartItem) => void;
+  addCustomItem: (data: { name_ar: string; name_en?: string; price?: number; notes?: string; image?: string; active_ingredient?: string; qty?: number }) => void;
   updateQty: (medicine_id: string, qty: number) => void;
   removeFromCart: (medicine_id: string) => void;
   setPharmacy: (pharmacy_id: string | undefined) => void;
   clearCart: () => void;
+  // delivery profile (persisted)
+  deliveryProfile: DeliveryProfile;
+  saveDeliveryProfile: (p: DeliveryProfile) => Promise<void>;
 };
 
 const AppCtx = createContext<Ctx>({} as any);
@@ -37,6 +59,7 @@ export const useApp = () => useContext(AppCtx);
 
 const CART_KEY = 'nabd_cart_v2';
 const LANG_KEY = 'nabd_lang_v2';
+const PROFILE_KEY = 'nabd_delivery_profile_v1';
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
@@ -44,6 +67,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [booting, setBooting] = useState(true);
   const [lang, setLangState] = useState<Lang>('ar');
   const [cart, setCart] = useState<Cart>({ items: [], pharmacy_id: undefined });
+  const [deliveryProfile, setDeliveryProfile] = useState<DeliveryProfile>({});
 
   // ====== Boot ======
   useEffect(() => {
@@ -66,6 +90,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const savedCart = await AsyncStorage.getItem(CART_KEY);
         if (savedCart) {
           try { setCart(JSON.parse(savedCart)); } catch {}
+        }
+        // 4b. restore delivery profile
+        const savedProfile = await AsyncStorage.getItem(PROFILE_KEY);
+        if (savedProfile) {
+          try { setDeliveryProfile(JSON.parse(savedProfile)); } catch {}
         }
         // 5. restore token + user
         const t = await getToken();
@@ -142,12 +171,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setPharmacy = (pharmacy_id: string | undefined) => setCart((c) => ({ ...c, pharmacy_id }));
   const clearCart = () => setCart({ items: [], pharmacy_id: undefined });
 
+  // Add a non-catalog medicine to the cart (Rx item we couldn't match, image-search miss, manual entry)
+  const addCustomItem = (data: { name_ar: string; name_en?: string; price?: number; notes?: string; image?: string; active_ingredient?: string; qty?: number }) => {
+    const id = `custom-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
+    addToCart({
+      medicine_id: id,
+      name_ar: data.name_ar,
+      name_en: data.name_en,
+      active_ingredient: data.active_ingredient,
+      price: typeof data.price === 'number' ? data.price : 0,
+      qty: data.qty || 1,
+      custom_item: true,
+      custom_notes: data.notes,
+      custom_image: data.image,
+      is_manual_entry: true,
+    });
+  };
+
+  const saveDeliveryProfile = async (p: DeliveryProfile) => {
+    setDeliveryProfile(p);
+    try { await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch {}
+  };
+
   const value = useMemo(() => ({
     user, token, booting, lang, cart,
     login, register, guestLogin, logout, refresh,
     changeLang,
-    addToCart, updateQty, removeFromCart, setPharmacy, clearCart,
-  }), [user, token, booting, lang, cart]);
+    addToCart, addCustomItem, updateQty, removeFromCart, setPharmacy, clearCart,
+    deliveryProfile, saveDeliveryProfile,
+  }), [user, token, booting, lang, cart, deliveryProfile]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

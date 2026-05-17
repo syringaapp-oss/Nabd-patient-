@@ -5,14 +5,15 @@ import { v4 as uuid } from 'uuid';
 
 @Schema({ _id: false })
 export class PrescriptionItem {
-  @Prop({ required: true }) medicine_id: string; // can reference manual entry
-  @Prop({ required: true }) medicine_name_ar: string;
+  @Prop() medicine_id?: string; // optional — empty when patient-uploaded item not yet matched
+  @Prop() medicine_name_ar?: string;
   @Prop() medicine_name_en?: string;
   @Prop() active_ingredient?: string;
-  @Prop() dose: string; // "1 tablet"
+  @Prop() dose?: string; // "1 tablet"
   @Prop() frequency_hours?: number; // every X hours
   @Prop() times_per_day?: number;
   @Prop() duration_days?: number;
+  @Prop() quantity?: number;
   @Prop() instructions?: string; // "after meals"
   @Prop({ default: false }) is_manual_entry: boolean;
   @Prop({ default: false }) substituted: boolean;

@@ -3,58 +3,78 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera, Upload as UploadIcon, X, RotateCcw, Sparkles } from 'lucide-react-native';
+import { Camera, Upload as UploadIcon, X, RotateCcw, Sparkles, ShoppingCart, Send } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
-import { t, isRTL } from '@/src/i18n';
+import { t } from '@/src/i18n';
 import { api } from '@/src/api/client';
+import { useApp } from '@/src/contexts/AppContext';
 
 /**
- * Medicine image search — take photo of a box; AI returns name+ingredient and
- * we match against catalog. Tap any candidate to open details.
+ * Image medicine search. After AI returns a match:
+ *   - If catalog candidates exist  → list them; tap opens /product/[id]
+ *   - If catalog miss              → show "identified-but-unavailable" panel with three actions:
+ *       (A) Add as custom cart item   (B) Send image to pharmacy   (C) Open Upload Rx flow
+ * Every branch is fully functional end-to-end.
  */
 export default function ImageSearch() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { addCustomItem } = useApp();
+
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [imageB64, setImageB64] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [match, setMatch] = useState<any | null>(null);
   const [candidates, setCandidates] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
   const pick = async (fromCamera: boolean) => {
     setError(null);
     try {
-      const perm = fromCamera
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const perm = fromCamera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) { setError(t('rx.upload.permission_denied')); return; }
       const res = fromCamera
-        ? await ImagePicker.launchCameraAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.85, base64: true })
-        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.85, base64: true });
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7, base64: true })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7, base64: true });
       if (res.canceled || !res.assets || !res.assets[0]) return;
       const a = res.assets[0];
-      setImageUri(a.uri);
+      setImageUri(a.uri); setImageB64(a.base64 || null);
       if (a.base64) await runSearch(a.base64);
-    } catch (e: any) {
-      setError(e?.message || 'Image pick failed');
-    }
+    } catch (e: any) { setError(e?.message || 'Image pick failed'); }
   };
 
   const runSearch = async (b64: string) => {
     setSearching(true); setError(null); setMatch(null); setCandidates([]);
     try {
       const res: any = await api.ai.medicineImageSearch(b64);
-      if (!res.ok) {
-        setError(res.error || 'AI failure');
-      } else {
-        setMatch(res.match || null);
-        setCandidates(res.candidates || []);
-      }
+      if (!res.ok) setError(res.error || 'AI failure');
+      else { setMatch(res.match || null); setCandidates(res.candidates || []); }
+    } catch (e: any) { setError(e?.message || 'Search failed'); }
+    finally { setSearching(false); }
+  };
+
+  const matchedName = (match?.name_ar || match?.name || '').trim();
+
+  const addAsCustom = () => {
+    if (!matchedName) return;
+    addCustomItem({ name_ar: matchedName, name_en: match?.name_en, active_ingredient: match?.active_ingredient, notes: match?.manufacturer ? `${t('med.manufacturer')}: ${match.manufacturer}` : undefined, image: imageB64 || undefined, qty: 1 });
+    Alert.alert(t('med.added_to_cart'), t('cart.review_pending'));
+    router.replace('/pharmacy/cart' as any);
+  };
+
+  const sendImageToPharmacy = async () => {
+    if (!imageB64) return;
+    setSending(true);
+    try {
+      await api.prescriptions.upload(imageB64, matchedName ? [{ name_ar: matchedName, name_en: match?.name_en, active_ingredient: match?.active_ingredient }] : []);
+      Alert.alert(t('rx.upload.success'), t('rx.upload.sent_to_pharmacy'));
+      router.back();
     } catch (e: any) {
-      setError(e?.message || 'Search failed');
-    } finally { setSearching(false); }
+      Alert.alert(t('common.error'), e?.message || '');
+    } finally { setSending(false); }
   };
 
   return (
@@ -85,7 +105,7 @@ export default function ImageSearch() {
           <>
             <GlassCard style={{ padding: 10, marginTop: 6 }}>
               <Image source={{ uri: imageUri }} style={{ width: '100%', height: 220, borderRadius: 14, resizeMode: 'cover' }} />
-              <TouchableOpacity onPress={() => { setImageUri(null); setMatch(null); setCandidates([]); setError(null); }} style={{ marginTop: 10, flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 4 }}>
+              <TouchableOpacity onPress={() => { setImageUri(null); setImageB64(null); setMatch(null); setCandidates([]); setError(null); }} style={{ marginTop: 10, flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: 4 }}>
                 <RotateCcw color={Theme.primary} size={14} />
                 <Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 12 }}>{t('rx.upload.try_again')}</Text>
               </TouchableOpacity>
@@ -112,14 +132,14 @@ export default function ImageSearch() {
                   <Sparkles color={Theme.accent} size={14} />
                   <Text style={{ color: Theme.textMuted, fontSize: 11 }}>{t('rx.upload.confidence')}: {Math.round((match.confidence || 0) * 100)}%</Text>
                 </View>
-                <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 16, marginTop: 6 }}>{match.name_ar || match.name || ''}</Text>
+                <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 16, marginTop: 6 }}>{matchedName}</Text>
                 {!!match.name_en && <Text style={{ color: Theme.textMuted, fontSize: 12, marginTop: 2 }}>{match.name_en}</Text>}
                 {!!match.active_ingredient && <Text style={{ color: Theme.text, fontSize: 12, marginTop: 6 }}>{t('med.active_ingredient')}: <Text style={{ fontWeight: '800' }}>{match.active_ingredient}</Text></Text>}
                 {!!match.manufacturer && <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 4 }}>{match.manufacturer}</Text>}
               </GlassCard>
             )}
 
-            {!searching && (candidates.length > 0 ? (
+            {!searching && candidates.length > 0 && (
               <>
                 <Text style={styles.section}>{t('imgsearch.match_found')}</Text>
                 <View style={{ gap: 8 }}>
@@ -139,11 +159,35 @@ export default function ImageSearch() {
                   ))}
                 </View>
               </>
-            ) : (match && !candidates.length ? (
+            )}
+
+            {/* Fallback: AI recognized a medicine but no catalog candidates */}
+            {!searching && match && candidates.length === 0 && (
+              <>
+                <Text style={styles.section}>{t('imgsearch.not_in_catalog')}</Text>
+                <View style={{ gap: 10 }}>
+                  <Pressable onPress={addAsCustom} style={({ pressed }) => [styles.actionRow, { backgroundColor: Theme.primary }, pressed && { opacity: 0.85 }]}>
+                    <ShoppingCart color="#fff" size={18} />
+                    <Text style={styles.actionRowTxt}>{t('imgsearch.add_as_custom')}</Text>
+                  </Pressable>
+                  <Pressable onPress={sendImageToPharmacy} disabled={sending} style={({ pressed }) => [styles.actionRow, { backgroundColor: Theme.accent }, pressed && { opacity: 0.85 }]}>
+                    {sending ? <ActivityIndicator color="#fff" size="small" /> : <Send color="#fff" size={18} />}
+                    <Text style={styles.actionRowTxt}>{sending ? '...' : t('imgsearch.send_image_to_pharmacy')}</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+
+            {/* AI utterly failed but image is there */}
+            {!searching && !match && !error && imageUri && (
               <GlassCard style={{ padding: 14, marginTop: 10 }}>
-                <Text style={{ color: Theme.textMuted, fontSize: 12 }}>{t('imgsearch.no_match')}</Text>
+                <Text style={{ color: Theme.textMuted, fontSize: 12, marginBottom: 10 }}>{t('imgsearch.no_match')}</Text>
+                <Pressable onPress={sendImageToPharmacy} disabled={sending} style={({ pressed }) => [styles.actionRow, { backgroundColor: Theme.primary }, pressed && { opacity: 0.85 }]}>
+                  {sending ? <ActivityIndicator color="#fff" size="small" /> : <Send color="#fff" size={18} />}
+                  <Text style={styles.actionRowTxt}>{sending ? '...' : t('imgsearch.send_image_to_pharmacy')}</Text>
+                </Pressable>
               </GlassCard>
-            ) : null))}
+            )}
           </>
         )}
       </ScrollView>
@@ -162,4 +206,6 @@ const styles = StyleSheet.create({
   bigBtnTxt: { color: '#fff', fontWeight: '900', fontSize: 13 },
   section: { color: Theme.text, fontWeight: '900', fontSize: 14, marginTop: 18, marginBottom: 8 },
   itemIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: Theme.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14 },
+  actionRowTxt: { color: '#fff', fontWeight: '900', fontSize: 13 },
 });

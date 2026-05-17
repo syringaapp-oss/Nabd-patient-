@@ -309,4 +309,68 @@ export const SEED_MEDICINES = [
   { name_ar: 'كرستور 5مغ', name_en: 'Crestor 5mg', active_ingredient: 'Rosuvastatin', price: 95, category: 'medications', verified: true, manufacturer: 'AstraZeneca', requires_prescription: true },
   { name_ar: 'كونكور 5مغ', name_en: 'Concor 5mg', active_ingredient: 'Bisoprolol', price: 38, category: 'medications', verified: true, manufacturer: 'Merck', requires_prescription: true },
   { name_ar: 'لاوبرول 30', name_en: 'Lansoprazole 30mg', active_ingredient: 'Lansoprazole', price: 42, category: 'medications', verified: true, manufacturer: 'Takeda' },
+  // Analgesics & antipyretics
+  { name_ar: 'كتافلام 50مغ', name_en: 'Cataflam 50mg', active_ingredient: 'Diclofenac', price: 24, category: 'medications', verified: true, manufacturer: 'Novartis', requires_prescription: false },
+  { name_ar: 'أدول 500مغ', name_en: 'Adol 500mg', active_ingredient: 'Paracetamol', price: 9, category: 'medications', verified: true, manufacturer: 'JPI', requires_prescription: false },
+  { name_ar: 'أسبرين 81مغ', name_en: 'Aspirin 81mg', active_ingredient: 'Acetylsalicylic acid', price: 14, category: 'medications', verified: true, manufacturer: 'Bayer', requires_prescription: false },
+  { name_ar: 'ميجراليف', name_en: 'Migralief', active_ingredient: 'Paracetamol+Caffeine', price: 16, category: 'medications', verified: true, manufacturer: 'GSK', requires_prescription: false },
+  { name_ar: 'سيتامول 500مغ', name_en: 'Setamol 500mg', active_ingredient: 'Paracetamol', price: 8, category: 'medications', verified: true, manufacturer: 'JPI', requires_prescription: false },
+  // Antibiotics
+  { name_ar: 'كلاسيد 500مغ', name_en: 'Klacid 500mg', active_ingredient: 'Clarithromycin', price: 78, category: 'medications', verified: true, manufacturer: 'Abbott', requires_prescription: true },
+  { name_ar: 'سيبتاي 500مغ', name_en: 'Septaze 500mg', active_ingredient: 'Sulfamethoxazole+Trimethoprim', price: 38, category: 'medications', verified: true, manufacturer: 'Roche', requires_prescription: true },
+  { name_ar: 'أزيثرومايسين 500مغ', name_en: 'Zithromax 500mg', active_ingredient: 'Azithromycin', price: 52, category: 'medications', verified: true, manufacturer: 'Pfizer', requires_prescription: true },
+  { name_ar: 'سيفلكسين 500مغ', name_en: 'Keflex 500mg', active_ingredient: 'Cephalexin', price: 45, category: 'medications', verified: true, manufacturer: 'Lilly', requires_prescription: true },
+  { name_ar: 'سيبروفلوكساسين 500مغ', name_en: 'Ciprofloxacin 500mg', active_ingredient: 'Ciprofloxacin', price: 36, category: 'medications', verified: true, manufacturer: 'Bayer', requires_prescription: true },
+  // Antihistamines / cold & flu
+  { name_ar: 'كلاريتين', name_en: 'Claritin', active_ingredient: 'Loratadine', price: 28, category: 'medications', verified: true, manufacturer: 'Bayer', requires_prescription: false },
+  { name_ar: 'زيرتك', name_en: 'Zyrtec', active_ingredient: 'Cetirizine', price: 32, category: 'medications', verified: true, manufacturer: 'UCB', requires_prescription: false },
+  { name_ar: 'كومتركس', name_en: 'Comtrex Cold', active_ingredient: 'Paracetamol+Pseudoephedrine', price: 26, category: 'medications', verified: true, manufacturer: 'Novartis', requires_prescription: false },
+  { name_ar: 'ريفوكسي', name_en: 'Rivoxy', active_ingredient: 'Oxymetazoline', price: 20, category: 'medications', verified: true, manufacturer: 'Bayer', requires_prescription: false },
+  { name_ar: 'فينترن 4مغ', name_en: 'Polaramine 4mg', active_ingredient: 'Dexchlorpheniramine', price: 18, category: 'medications', verified: true, manufacturer: 'MSD' },
+  // GI / Acid
+  { name_ar: 'أوميبرازول 20مغ', name_en: 'Omeprazole 20mg', active_ingredient: 'Omeprazole', price: 24, category: 'medications', verified: true, manufacturer: 'Sandoz' },
+  { name_ar: 'نيكسيوم 40مغ', name_en: 'Nexium 40mg', active_ingredient: 'Esomeprazole', price: 88, category: 'medications', verified: true, manufacturer: 'AstraZeneca' },
+  { name_ar: 'موتيليوم', name_en: 'Motilium', active_ingredient: 'Domperidone', price: 30, category: 'medications', verified: true, manufacturer: 'Janssen' },
+  { name_ar: 'بوسكوبان', name_en: 'Buscopan', active_ingredient: 'Hyoscine butylbromide', price: 22, category: 'medications', verified: true, manufacturer: 'Boehringer' },
+  { name_ar: 'إيموديوم', name_en: 'Imodium', active_ingredient: 'Loperamide', price: 26, category: 'medications', verified: true, manufacturer: 'Janssen' },
+  // Diabetes & Endocrine
+  { name_ar: 'جانوفيا 100مغ', name_en: 'Januvia 100mg', active_ingredient: 'Sitagliptin', price: 290, category: 'medications', verified: true, manufacturer: 'MSD', requires_prescription: true },
+  { name_ar: 'لانتوس قلم', name_en: 'Lantus SoloStar', active_ingredient: 'Insulin Glargine', price: 180, category: 'medications', verified: true, manufacturer: 'Sanofi', requires_prescription: true, cold_chain: true },
+  { name_ar: 'يوثيروكس 100', name_en: 'Euthyrox 100', active_ingredient: 'Levothyroxine', price: 18, category: 'medications', verified: true, manufacturer: 'Merck', requires_prescription: true },
+  // Cardio / Hypertension
+  { name_ar: 'كوزار 50مغ', name_en: 'Cozaar 50mg', active_ingredient: 'Losartan', price: 70, category: 'medications', verified: true, manufacturer: 'MSD', requires_prescription: true },
+  { name_ar: 'أملور 5مغ', name_en: 'Amlor 5mg', active_ingredient: 'Amlodipine', price: 35, category: 'medications', verified: true, manufacturer: 'Pfizer', requires_prescription: true },
+  { name_ar: 'بلافيكس 75مغ', name_en: 'Plavix 75mg', active_ingredient: 'Clopidogrel', price: 110, category: 'medications', verified: true, manufacturer: 'Sanofi', requires_prescription: true },
+  { name_ar: 'كاردورا 4مغ', name_en: 'Cardura 4mg', active_ingredient: 'Doxazosin', price: 65, category: 'medications', verified: true, manufacturer: 'Pfizer', requires_prescription: true },
+  // Vitamins & Supplements
+  { name_ar: 'سنتروم نساء', name_en: 'Centrum Women', active_ingredient: 'Multivitamin', price: 78, category: 'vitamins', verified: true, manufacturer: 'Pfizer' },
+  { name_ar: 'فيتامين C 1000مغ', name_en: 'Vitamin C 1000mg', active_ingredient: 'Ascorbic acid', price: 38, category: 'vitamins', verified: true, manufacturer: 'Nature Made' },
+  { name_ar: 'مغنيسيوم 400مغ', name_en: 'Magnesium 400mg', active_ingredient: 'Magnesium oxide', price: 42, category: 'vitamins', verified: true, manufacturer: 'Now' },
+  { name_ar: 'كالسيوم + D3', name_en: 'Calcium + D3', active_ingredient: 'Calcium carbonate+D3', price: 48, category: 'vitamins', verified: true, manufacturer: 'Nature Made' },
+  { name_ar: 'بيوتين 10000', name_en: 'Biotin 10000', active_ingredient: 'Biotin', price: 65, category: 'vitamins', verified: true, manufacturer: 'Sports Research' },
+  { name_ar: 'زنك 50مغ', name_en: 'Zinc 50mg', active_ingredient: 'Zinc gluconate', price: 28, category: 'vitamins', verified: true, manufacturer: 'Now' },
+  { name_ar: 'فيتامين B12 ميثيل', name_en: 'Vitamin B12 Methyl', active_ingredient: 'Methylcobalamin', price: 55, category: 'vitamins', verified: true, manufacturer: 'Solgar' },
+  // Skincare
+  { name_ar: 'سيتافيل غسول', name_en: 'Cetaphil Cleanser', active_ingredient: 'Gentle surfactants', price: 68, category: 'skincare', verified: true, manufacturer: 'Galderma' },
+  { name_ar: 'بيوديرما سيبيوم', name_en: 'Bioderma Sebium', active_ingredient: 'Niacinamide+Zinc', price: 95, category: 'skincare', verified: true, manufacturer: 'Bioderma' },
+  { name_ar: 'إيوسرين كريم', name_en: 'Eucerin Cream', active_ingredient: 'Urea 5%', price: 78, category: 'skincare', verified: true, manufacturer: 'Beiersdorf' },
+  { name_ar: 'أفينو لوشن', name_en: 'Aveeno Lotion', active_ingredient: 'Colloidal oatmeal', price: 88, category: 'skincare', verified: true, manufacturer: 'J&J' },
+  { name_ar: 'ريتين-أ كريم', name_en: 'Retin-A Cream', active_ingredient: 'Tretinoin', price: 65, category: 'skincare', verified: true, manufacturer: 'Janssen', requires_prescription: true },
+  // Baby
+  { name_ar: 'كاندريل أطفال', name_en: 'Calpol Kids', active_ingredient: 'Paracetamol', price: 18, category: 'baby', verified: true, manufacturer: 'GSK' },
+  { name_ar: 'ديساتين كريم', name_en: 'Desitin Cream', active_ingredient: 'Zinc oxide', price: 35, category: 'baby', verified: true, manufacturer: 'J&J' },
+  { name_ar: 'ميرسي حفاضات M', name_en: 'Mercy Diapers M', active_ingredient: '—', price: 58, category: 'baby', verified: true, manufacturer: 'Mercy' },
+  { name_ar: 'حليب نيدو 1+', name_en: 'Nido 1+', active_ingredient: '—', price: 72, category: 'baby', verified: true, manufacturer: 'Nestle' },
+  { name_ar: 'مضغة تسنين', name_en: 'Teething Gel', active_ingredient: 'Lidocaine', price: 28, category: 'baby', verified: true, manufacturer: 'Nelson' },
+  // Personal care
+  { name_ar: 'هيد آند شولدرز', name_en: 'Head & Shoulders', active_ingredient: 'Pyrithione zinc', price: 32, category: 'personal_care', verified: true, manufacturer: 'P&G' },
+  { name_ar: 'لايف بوي', name_en: 'Lifebuoy Soap', active_ingredient: 'Triclosan', price: 6, category: 'personal_care', verified: true, manufacturer: 'Unilever' },
+  { name_ar: 'ديتول مطهر', name_en: 'Dettol Antiseptic', active_ingredient: 'Chloroxylenol', price: 28, category: 'personal_care', verified: true, manufacturer: 'Reckitt' },
+  { name_ar: 'كولجيت توتال', name_en: 'Colgate Total', active_ingredient: 'Fluoride+Zinc', price: 19, category: 'personal_care', verified: true, manufacturer: 'Colgate' },
+  // Medical devices
+  { name_ar: 'ترمومتر رقمي', name_en: 'Digital Thermometer', active_ingredient: '—', price: 35, category: 'medical_devices', verified: true, manufacturer: 'Omron' },
+  { name_ar: 'بخاخ ربو ميكروفينت', name_en: 'Microvent Inhaler', active_ingredient: '—', price: 55, category: 'medical_devices', verified: true, manufacturer: 'OneMed' },
+  { name_ar: 'ضمادة جروح Tegaderm', name_en: 'Tegaderm Dressing', active_ingredient: '—', price: 24, category: 'medical_devices', verified: true, manufacturer: '3M' },
+  { name_ar: 'كمامات طبية 50 قطعة', name_en: 'Medical Masks x50', active_ingredient: '—', price: 45, category: 'medical_devices', verified: true, manufacturer: 'Medico' },
+  { name_ar: 'محلول رغوي يدين', name_en: 'Hand Sanitizer 500ml', active_ingredient: 'Ethanol 70%', price: 22, category: 'medical_devices', verified: true, manufacturer: 'Septol' },
 ];

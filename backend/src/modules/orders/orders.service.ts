@@ -93,11 +93,15 @@ export class OrdersService {
 
     // 4. If no dispatch possible -> escalate
     if (!result.ok) {
-      order.state = OrderState.ESCALATED_TO_ADMIN;
-      order.escalated = true;
-      order.state_history.push({ from: OrderState.CREATED, to: OrderState.ESCALATED_TO_ADMIN, by_user_id: 'system', by_role: 'system', reason: 'no-pharmacy-available', at: new Date() } as any);
-      await order.save();
-      this.events.emit(EVENTS.ORDER_ESCALATED, { order_id: order.id });
+      // Re-read to avoid stale __v after transitions emit save() in event handlers
+      const fresh = await this.orderModel.findOne({ id: order.id });
+      if (fresh) {
+        fresh.state = OrderState.ESCALATED_TO_ADMIN;
+        fresh.escalated = true;
+        fresh.state_history.push({ from: OrderState.CREATED, to: OrderState.ESCALATED_TO_ADMIN, by_user_id: 'system', by_role: 'system', reason: 'no-pharmacy-available', at: new Date() } as any);
+        await fresh.save();
+        this.events.emit(EVENTS.ORDER_ESCALATED, { order_id: fresh.id });
+      }
       return this.getById(order.id);
     }
 
@@ -133,9 +137,11 @@ export class OrdersService {
         },
         is_split: true, parent_order_id: order.id,
       });
-      order.sub_order_ids = [sub.id];
-      order.is_split = true;
-      await order.save();
+      // Re-fetch parent before final save to dodge stale __v
+      await this.orderModel.updateOne(
+        { id: order.id },
+        { $set: { sub_order_ids: [sub.id], is_split: true } },
+      );
       this.events.emit(EVENTS.ORDER_CREATED, { order_id: sub.id, patient_id: patient.id, split_from: order.id });
     }
 

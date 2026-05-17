@@ -13,6 +13,8 @@ export const FALLBACK_DICT: Record<string, Record<Lang, string>> = {
   'app.tagline': { ar: 'صحتك بنبضة واحدة', en: 'Healthcare in one pulse', ur: 'ایک دھڑکن میں صحت' },
   'common.ok': { ar: 'حسناً', en: 'OK', ur: 'ٹھیک ہے' },
   'common.cancel': { ar: 'إلغاء', en: 'Cancel', ur: 'منسوخ' },
+  'common.add': { ar: 'إضافة', en: 'Add', ur: 'شامل' },
+  'cart.delivery_notes': { ar: 'ملاحظات للسائق (اختياري)', en: 'Notes for driver (optional)', ur: 'نوٹس' },
   'common.save': { ar: 'حفظ', en: 'Save', ur: 'محفوظ' },
   'common.search': { ar: 'بحث', en: 'Search', ur: 'تلاش' },
   'common.retry': { ar: 'إعادة المحاولة', en: 'Retry', ur: 'دوبارہ' },
@@ -202,6 +204,35 @@ export const FALLBACK_DICT: Record<string, Record<Lang, string>> = {
   'common.remove': { ar: 'حذف', en: 'Remove', ur: 'حذف' },
   'common.continue': { ar: 'متابعة', en: 'Continue', ur: 'جاری' },
   'orders.order_number': { ar: 'طلب #{n}', en: 'Order #{n}', ur: 'آرڈر #{n}' },
+  // OCR-extended
+  'rx.upload.add_to_cart': { ar: 'أضف للسلة', en: 'Add to Cart', ur: 'کارٹ شامل' },
+  'rx.upload.sent_to_pharmacy': { ar: 'سيتم إرسال الوصفة للصيدلية الأقرب', en: 'Sending to nearest pharmacy', ur: 'فارمیسی بھیج رہا' },
+  'rx.upload.added_n_items': { ar: 'أُضيف {n} عنصراً للسلة', en: 'Added {n} items to cart', ur: '{n} اشیاء شامل' },
+  // Image search fallback
+  'imgsearch.not_in_catalog': { ar: 'تم التعرف على الدواء لكنه غير متوفر بقاعدة بياناتنا حالياً', en: 'Identified but not in catalog yet', ur: 'پہچان ہوئی مگر ڈیٹابیس میں نہیں' },
+  'imgsearch.send_image_to_pharmacy': { ar: 'إرسال الصورة للصيدلية', en: 'Send image to pharmacy', ur: 'فارمیسی بھیجیں' },
+  'imgsearch.add_as_custom': { ar: 'أضف للسلة كطلب خاص', en: 'Add as special request', ur: 'خاص درخواست' },
+  // Reorder
+  'reorder.title': { ar: 'إعادة طلب', en: 'Reorder', ur: 'دوبارہ آرڈر' },
+  'reorder.subtitle': { ar: 'كرر آخر طلباتك بنقرة واحدة', en: 'Repeat past orders in one tap', ur: 'پچھلے آرڈر دوبارہ' },
+  'reorder.add_all_to_cart': { ar: 'أضف الكل للسلة', en: 'Add all to cart', ur: 'سب کارٹ شامل' },
+  'reorder.no_past': { ar: 'لا توجد طلبات سابقة', en: 'No past orders', ur: 'کوئی پچھلا آرڈر' },
+  // Cart additional
+  'cart.guest.title': { ar: 'بيانات التواصل', en: 'Contact Information', ur: 'رابطہ تفصیل' },
+  'cart.guest.name': { ar: 'الاسم بالكامل', en: 'Full name', ur: 'پورا نام' },
+  'cart.guest.phone': { ar: 'رقم الجوال', en: 'Phone', ur: 'فون' },
+  'cart.custom.label': { ar: 'طلب خاص', en: 'Custom item', ur: 'خاص آئٹم' },
+  'cart.gps.title': { ar: 'الموقع GPS', en: 'GPS Location', ur: 'GPS' },
+  'cart.gps.use': { ar: 'استخدم موقعي الحالي', en: 'Use my current location', ur: 'موجودہ مقام' },
+  'cart.gps.set': { ar: 'تم تحديد الموقع', en: 'Location set', ur: 'مقام مقرر' },
+  'cart.missing_med': { ar: 'لم تجد دواء؟', en: "Can't find a medicine?", ur: 'دوا نہیں ملی؟' },
+  'cart.missing_med.add': { ar: '+ أضف يدوياً', en: '+ Add manually', ur: '+ دستی شامل' },
+  'cart.custom.name': { ar: 'اسم الدواء', en: 'Medicine name', ur: 'دوا کا نام' },
+  'cart.custom.notes': { ar: 'ملاحظات (الجرعة/التركيز)', en: 'Notes (dose/strength)', ur: 'نوٹس' },
+  'cart.review_pending': { ar: 'سيتم مراجعته من قِبل الصيدلية', en: 'Pharmacy will review', ur: 'فارمیسی دیکھے گی' },
+  // Pharmacy tab grid section
+  'pharmacy.section.all_meds': { ar: 'كل الأدوية والمستحضرات', en: 'All Medicines & Supplies', ur: 'تمام ادویات' },
+  'pharmacy.section.scan_barcode': { ar: 'مسح باركود', en: 'Scan barcode', ur: 'بارکوڈ' },
 };
 
 let currentLang: Lang = DEFAULT_LANG;

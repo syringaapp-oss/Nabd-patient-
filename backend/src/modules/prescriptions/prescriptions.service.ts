@@ -62,31 +62,40 @@ export class PrescriptionsService {
   }
 
   // Patient uploads scan (image OCR pending in AI module)
-  async uploadByPatient(patient: any, data: { upload_image: string; items?: any[] }) {
+  async uploadByPatient(patient: any, data: { upload_image: string; items?: any[]; notes?: string }) {
     const items: any[] = [];
     let hasManual = false;
     for (const it of data.items || []) {
+      // Normalize the name field — OCR may return any of these keys.
+      const medName = (it.name_ar || it.medicine_name_ar || it.name || it.name_en || '').toString().trim();
+      const medNameEn = (it.name_en || it.medicine_name_en || '').toString().trim() || undefined;
+      if (!medName) continue; // skip blank items rather than crashing
       let medId = it.medicine_id;
-      let medName = it.name_ar || it.name || it.medicine_name_ar;
-      if (!medId && medName) {
-        const m = await this.medicines.createManualEntry(
-          { name_ar: medName, name_en: it.name_en, active_ingredient: it.active_ingredient, category: 'medications' },
-          patient.id,
-          patient.role,
-        );
-        medId = m.id;
-        hasManual = true;
+      if (!medId) {
+        try {
+          const m = await this.medicines.createManualEntry(
+            { name_ar: medName, name_en: medNameEn, active_ingredient: it.active_ingredient, category: 'medications' },
+            patient.id,
+            patient.role,
+          );
+          medId = m.id;
+          hasManual = true;
+        } catch (e) {
+          // graceful — still record the line with no id so admin/pharmacy can review
+          medId = undefined;
+          hasManual = true;
+        }
       }
-      if (!medId) continue;
       items.push({
         medicine_id: medId,
         medicine_name_ar: medName,
-        medicine_name_en: it.name_en,
+        medicine_name_en: medNameEn,
         active_ingredient: it.active_ingredient,
         dose: it.dose,
         frequency_hours: it.frequency_hours,
         times_per_day: it.times_per_day,
         duration_days: it.duration_days,
+        quantity: it.quantity,
         instructions: it.frequency || it.instructions,
         is_manual_entry: !it.medicine_id,
       });
@@ -94,7 +103,8 @@ export class PrescriptionsService {
     const rx = await this.model.create({
       patient_id: patient.id,
       upload_image: data.upload_image,
-      state: PrescriptionState.CREATED_BY_DOCTOR, // patient-uploaded but still starts here
+      notes: data.notes,
+      state: PrescriptionState.CREATED_BY_DOCTOR, // patient-uploaded but starts here for pharmacy review
       items,
       has_manual_entries: hasManual,
     });
