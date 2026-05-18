@@ -179,7 +179,7 @@ export default function MyHealthTab() {
                         <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 2 }} numberOfLines={1}>{new Date(tl.at).toLocaleDateString('ar-SA')} • {tl.subtitle || tl.status_raw}</Text>
                       </View>
                       <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: color + '15' }}>
-                        <Text style={{ color, fontSize: 9, fontWeight: '900' }}>{tl.unified_status?.toUpperCase()}</Text>
+                        <Text style={{ color, fontSize: 9, fontWeight: '900' }}>{t(`timeline.status.${tl.unified_status}`) || tl.unified_status?.toUpperCase()}</Text>
                       </View>
                     </View>
                   </GlassCard>

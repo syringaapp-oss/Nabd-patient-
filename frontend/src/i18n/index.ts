@@ -384,6 +384,22 @@ export const FALLBACK_DICT: Record<string, Record<Lang, string>> = {
   'health.identity.sub': { ar: 'اضغط لعرض QR بحجم أكبر للمسح في المركز الطبي', en: 'Tap for a larger QR to scan at clinics', ur: 'بڑا QR کے لیے دبائیں' },
   'health.timeline_unified': { ar: 'الخط الزمني الموحد', en: 'Unified Timeline', ur: 'متحد ٹائم لائن' },
   'health.start_journey': { ar: 'ابدأ رحلتك الصحية من الصيدلية أو التحاليل', en: 'Begin from Pharmacy or Labs', ur: 'شروع کریں' },
+  // ====== Timeline status labels ======
+  'timeline.status.pending': { ar: 'قيد الانتظار', en: 'Pending', ur: 'زیر التواء' },
+  'timeline.status.active': { ar: 'نشط', en: 'Active', ur: 'فعال' },
+  'timeline.status.in_progress': { ar: 'قيد التنفيذ', en: 'In Progress', ur: 'جاری' },
+  'timeline.status.completed': { ar: 'مكتمل', en: 'Completed', ur: 'مکمل' },
+  'timeline.status.cancelled': { ar: 'ملغي', en: 'Cancelled', ur: 'منسوخ' },
+  'timeline.status.critical': { ar: 'حرج', en: 'Critical', ur: 'تشویش' },
+  'timeline.kind.order': { ar: 'طلب صيدلية', en: 'Pharmacy order', ur: 'فارمیسی آرڈر' },
+  'timeline.kind.rx': { ar: 'وصفة طبية', en: 'Prescription', ur: 'نسخہ' },
+  'timeline.kind.lab': { ar: 'تحليل/أشعة', en: 'Lab/Imaging', ur: 'لیب' },
+  'timeline.kind.lab_result': { ar: 'نتيجة فحص', en: 'Lab result', ur: 'لیب نتیجہ' },
+  'timeline.kind.home_care': { ar: 'رعاية منزلية', en: 'Home care', ur: 'گھریلو دیکھ بھال' },
+  'timeline.kind.consultation': { ar: 'استشارة', en: 'Consultation', ur: 'مشاورت' },
+  'timeline.kind.vital': { ar: 'قراءة حيوية', en: 'Vital reading', ur: 'وائٹل' },
+  'timeline.kind.reminder': { ar: 'تذكير دواء', en: 'Reminder', ur: 'یاد دہانی' },
+  'timeline.kind.custom': { ar: 'طلب مخصص', en: 'Custom request', ur: 'کسٹم' },
 };
 
 let currentLang: Lang = DEFAULT_LANG;

@@ -37,7 +37,12 @@ export default function QrViewer() {
       <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}><X color={Theme.text} size={20} /></TouchableOpacity>
         <Text style={styles.topTitle}>الهوية الرقمية</Text>
-        <TouchableOpacity onPress={shareIt} style={styles.iconBtn} hitSlop={8}><Share2 color={Theme.primary} size={18} /></TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TouchableOpacity onPress={() => router.push('/health/qr-scan' as any)} style={styles.iconBtn} hitSlop={8}>
+            <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 14 }}>مسح</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={shareIt} style={styles.iconBtn} hitSlop={8}><Share2 color={Theme.primary} size={18} /></TouchableOpacity>
+        </View>
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
         <GlassCard style={{ padding: 32, alignItems: 'center' }}>
