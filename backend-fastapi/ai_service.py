@@ -225,6 +225,82 @@ class AIService:
             "latency_ms": res.get("latency_ms", 0),
         }
 
+    async def barcode_lookup(self, code: str) -> Dict[str, Any]:
+        """Lookup a medicine/product by its barcode (EAN13/UPC/GTIN/SKU).
+
+        Uses AI knowledge to identify the product when not found in our catalog.
+        Returns structured product info even if the catalog miss.
+        """
+        if not EMERGENT_LLM_KEY:
+            return {"ok": False, "reason": "missing_key", "match": None}
+        try:
+            from emergentintegrations.llm.chat import LlmChat, UserMessage  # type: ignore
+
+            system = (
+                "You are a pharmaceutical and FMCG product database assistant. "
+                "You have knowledge of medicine barcodes from the global GS1 database, "
+                "with particular expertise in Saudi Arabia, Gulf, Egypt, and broader MENA pharmaceutical markets. "
+                "Reply strictly with JSON only — no prose, no markdown."
+            )
+            prompt = (
+                f"Identify the medicine or healthcare product associated with the following barcode: {code}\n\n"
+                "Return JSON ONLY in this exact shape:\n"
+                "{\"found\": boolean, \"name\":string, \"name_ar\":string, \"name_en\":string, "
+                "\"active_ingredient\":string, \"manufacturer\":string, \"category\":string, "
+                "\"dose\":string, \"form\":string, \"requires_prescription\":boolean, "
+                "\"confidence\":number, \"reasoning\":string}\n\n"
+                "Rules:\n"
+                "- found=true only if you have reasonable certainty (confidence >= 0.4)\n"
+                "- confidence is 0..1\n"
+                "- name_ar in Arabic (Saudi/Egyptian common name preferred), name_en in English\n"
+                "- requires_prescription=true for antibiotics, controlled substances, hormones, etc.\n"
+                "- If unknown, return found=false with empty strings, confidence=0"
+            )
+            chat = LlmChat(
+                api_key=EMERGENT_LLM_KEY,
+                session_id=f"nabd-barcode-{uuid.uuid4().hex[:12]}",
+                system_message=system,
+            ).with_model(DEFAULT_VISION_PROVIDER, DEFAULT_VISION_MODEL)
+
+            t0 = time.time()
+            resp = await chat.send_message(UserMessage(text=prompt))
+            latency_ms = int((time.time() - t0) * 1000)
+
+            parsed = self._extract_json(resp) or {}
+            if not isinstance(parsed, dict):
+                parsed = {}
+            parsed.setdefault("found", False)
+            parsed.setdefault("name", "")
+            parsed.setdefault("name_ar", "")
+            parsed.setdefault("name_en", "")
+            parsed.setdefault("active_ingredient", "")
+            parsed.setdefault("manufacturer", "")
+            parsed.setdefault("category", "")
+            parsed.setdefault("dose", "")
+            parsed.setdefault("form", "")
+            parsed.setdefault("requires_prescription", False)
+            parsed.setdefault("confidence", 0)
+
+            # Safety threshold — discard low-confidence results
+            try:
+                conf = float(parsed.get("confidence") or 0)
+            except Exception:
+                conf = 0
+            if conf < 0.4:
+                parsed["found"] = False
+
+            return {
+                "ok": True,
+                "code": code,
+                "match": parsed if parsed.get("found") else None,
+                "raw_text": resp,
+                "ai_source": self._provider.name,
+                "latency_ms": latency_ms,
+            }
+        except Exception as e:
+            log.exception("Barcode AI lookup failed")
+            return {"ok": False, "reason": "ai_error", "error": str(e), "match": None}
+
 
 # Singleton instance used across the app
 ai_service = AIService()

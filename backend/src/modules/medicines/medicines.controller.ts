@@ -21,6 +21,12 @@ export class MedicinesController {
   }
 
   @Public()
+  @Post('lookup-barcode')
+  lookupBarcode(@Body() body: { code: string }) {
+    return this.svc.byBarcode(body?.code || '');
+  }
+
+  @Public()
   @Get('by-barcode/:code')
   byBarcode(@Param('code') code: string) {
     return this.svc.byBarcode(code);

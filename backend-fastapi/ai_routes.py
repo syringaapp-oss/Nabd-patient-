@@ -152,3 +152,33 @@ async def triage(req: TriageReq) -> Dict[str, Any]:
         "ai_source": "rule_engine_v1",
         "disclaimer": "اقتراح إرشادي فقط",
     }
+
+
+
+# ===================================================================
+# Barcode AI lookup — for medicine products not found in catalog
+# ===================================================================
+class BarcodeLookupReq(BaseModel):
+    code: str
+
+
+@ai_router.post("/barcode-lookup")
+async def barcode_lookup(req: BarcodeLookupReq, authorization: Optional[str] = Header(default=None)):
+    """Identify a medicine/product by its barcode using AI when the catalog misses.
+
+    Accepts:
+      - Plain GTINs / EAN13 / UPC
+      - GS1 DataMatrix payloads (with control chars stripped on client side)
+    Returns structured product info or {found: false} when AI is uncertain.
+    """
+    code = (req.code or "").strip()
+    if not code:
+        raise HTTPException(status_code=400, detail="code is required")
+    # Strip GS1 control chars before sending to AI
+    safe_code = "".join(ch if 32 <= ord(ch) < 127 else "|" for ch in code)
+    try:
+        result = await ai_service.barcode_lookup(safe_code)
+        return result
+    except Exception as e:
+        log.exception("barcode_lookup failed")
+        raise HTTPException(status_code=500, detail=str(e))

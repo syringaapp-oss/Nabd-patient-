@@ -76,7 +76,8 @@ export const api = {
   medicines: {
     list: (search?: string, category?: string) => request('GET', `/medicines?${new URLSearchParams({ search: search || '', category: category || '' })}`),
     autocomplete: (q: string) => request('GET', `/medicines/autocomplete?q=${encodeURIComponent(q)}`),
-    byBarcode: (code: string) => request('GET', `/medicines/by-barcode/${encodeURIComponent(code)}`),
+    byBarcode: (code: string) => request('POST', '/medicines/lookup-barcode', { code }),
+    barcodeAiLookup: (code: string) => request('POST', '/ai/barcode-lookup', { code }),
     categories: () => request('GET', '/medicines/categories'),
     one: (id: string) => request('GET', `/medicines/${id}`),
     details: (id: string) => request('GET', `/medicines/${id}/details`),

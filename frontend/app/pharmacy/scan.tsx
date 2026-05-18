@@ -3,21 +3,25 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Platform, 
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { X, Camera as CameraIcon, ScanLine, Search, Pill, Zap, ZapOff } from 'lucide-react-native';
+import { X, Camera as CameraIcon, ScanLine, Search, Pill, Zap, ZapOff, Sparkles, ShoppingBag } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
 import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
+import { useApp } from '@/src/contexts/AppContext';
 
 export default function PharmacyBarcodeScanner() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { addCustomItem } = useApp() as any;
   const [permission, requestPermission] = useCameraPermissions();
   const [scanning, setScanning] = useState(true);
   const [lookingUp, setLookingUp] = useState(false);
+  const [aiSearching, setAiSearching] = useState(false);
   const [lastCode, setLastCode] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [aiMatch, setAiMatch] = useState<any>(null);
   const [torch, setTorch] = useState(false);
 
   // Animated scan line
@@ -43,11 +47,25 @@ export default function PharmacyBarcodeScanner() {
     setLookingUp(true);
     setLastCode(code);
     setNotFound(false);
+    setAiMatch(null);
     try {
+      // Step 1: catalog match (POST handles binary GS1 separators safely)
       const result: any = await api.medicines.byBarcode(code);
       if (result?.found && result?.medicine?.id) {
         router.replace(`/product/${result.medicine.id}` as any);
         return;
+      }
+      // Step 2: AI fallback (uses GPT-4o via Emergent LLM Key)
+      setAiSearching(true);
+      try {
+        const ai: any = await api.medicines.barcodeAiLookup(code);
+        setAiSearching(false);
+        if (ai?.ok && ai?.match) {
+          setAiMatch(ai.match);
+          return;
+        }
+      } catch {
+        setAiSearching(false);
       }
       setNotFound(true);
     } catch (e: any) {
@@ -68,6 +86,21 @@ export default function PharmacyBarcodeScanner() {
     setScanning(true);
     setNotFound(false);
     setLastCode(null);
+    setAiMatch(null);
+  };
+
+  const addAiMatchToCart = () => {
+    if (!aiMatch) return;
+    addCustomItem?.({
+      name_ar: aiMatch.name_ar || aiMatch.name || aiMatch.name_en || 'منتج من المسح',
+      name_en: aiMatch.name_en,
+      notes: [aiMatch.active_ingredient && `المادة الفعالة: ${aiMatch.active_ingredient}`, aiMatch.dose && `الجرعة: ${aiMatch.dose}`, aiMatch.manufacturer && `الشركة: ${aiMatch.manufacturer}`, `Barcode: ${lastCode}`].filter(Boolean).join(' • '),
+      qty: 1,
+    });
+    Alert.alert('تمت الإضافة للسلة', `${aiMatch.name_ar || aiMatch.name_en || 'المنتج'} كطلب يدوي. سيتم مراجعته من الصيدلية قبل التأكيد.`, [
+      { text: 'متابعة', onPress: () => router.push('/pharmacy/cart' as any) },
+      { text: 'مسح آخر', style: 'cancel', onPress: rescan },
+    ]);
   };
 
   const goSearchByName = () => {
@@ -168,8 +201,8 @@ export default function PharmacyBarcodeScanner() {
         </View>
       )}
 
-      {/* Looking up overlay */}
-      {lookingUp && (
+      {/* Looking up overlay (catalog search) */}
+      {lookingUp && !aiSearching && (
         <View style={styles.busyOverlay}>
           <GlassCard style={{ padding: 22, alignItems: 'center', minWidth: 240 }}>
             <ActivityIndicator color={Theme.primary} size="large" />
@@ -179,8 +212,55 @@ export default function PharmacyBarcodeScanner() {
         </View>
       )}
 
-      {/* Not found overlay */}
-      {notFound && !lookingUp && (
+      {/* AI fallback in progress */}
+      {aiSearching && (
+        <View style={styles.busyOverlay}>
+          <GlassCard style={{ padding: 22, alignItems: 'center', minWidth: 280 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Sparkles color={Theme.accent} size={22} />
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 14 }}>الذكاء الاصطناعي يبحث...</Text>
+            </View>
+            <ActivityIndicator color={Theme.accent} style={{ marginTop: 12 }} />
+            <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 8, textAlign: 'center' }}>المنتج غير موجود في قاعدتنا. نتحقق من قواعد البيانات العالمية...</Text>
+          </GlassCard>
+        </View>
+      )}
+
+      {/* AI match found overlay */}
+      {aiMatch && !aiSearching && !lookingUp && (
+        <View style={styles.busyOverlay}>
+          <GlassCard style={{ padding: 18, minWidth: 320, maxWidth: 360 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={[styles.icMid, { backgroundColor: Theme.accentSoft }]}><Sparkles color={Theme.accent} size={22} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: Theme.accent, fontWeight: '900', fontSize: 11 }}>تم التعرّف بالذكاء الاصطناعي</Text>
+                <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 15, marginTop: 2 }} numberOfLines={1}>{aiMatch.name_ar || aiMatch.name || aiMatch.name_en || '—'}</Text>
+              </View>
+            </View>
+            <View style={{ marginTop: 12, gap: 4 }}>
+              {!!aiMatch.active_ingredient && <Text style={{ color: Theme.textMuted, fontSize: 12 }}><Text style={{ fontWeight: '900' }}>المادة الفعالة:</Text> {aiMatch.active_ingredient}</Text>}
+              {!!aiMatch.manufacturer && <Text style={{ color: Theme.textMuted, fontSize: 12 }}><Text style={{ fontWeight: '900' }}>الشركة:</Text> {aiMatch.manufacturer}</Text>}
+              {!!aiMatch.dose && <Text style={{ color: Theme.textMuted, fontSize: 12 }}><Text style={{ fontWeight: '900' }}>الجرعة:</Text> {aiMatch.dose}</Text>}
+              {!!aiMatch.category && <Text style={{ color: Theme.textMuted, fontSize: 12 }}><Text style={{ fontWeight: '900' }}>الفئة:</Text> {aiMatch.category}</Text>}
+              {!!aiMatch.requires_prescription && <Text style={{ color: Theme.warning, fontSize: 11, fontWeight: '900', marginTop: 4 }}>⚠️ يتطلب وصفة طبية</Text>}
+              <Text style={{ color: Theme.textSubtle, fontSize: 10, marginTop: 8 }}>الثقة: {Math.round((aiMatch.confidence || 0) * 100)}% • Barcode: {lastCode}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+              <TouchableOpacity onPress={rescan} style={[styles.actBtn, { backgroundColor: Theme.bgSoft }]}>
+                <ScanLine color={Theme.textMuted} size={14} />
+                <Text style={{ color: Theme.textMuted, fontWeight: '900', fontSize: 12 }}>مسح آخر</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={addAiMatchToCart} style={[styles.actBtn, { backgroundColor: Theme.primary }]}>
+                <ShoppingBag color="#fff" size={14} />
+                <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>إضافة للسلة</Text>
+              </TouchableOpacity>
+            </View>
+          </GlassCard>
+        </View>
+      )}
+
+      {/* Not found overlay (after both catalog AND AI failed) */}
+      {notFound && !lookingUp && !aiSearching && !aiMatch && (
         <View style={styles.busyOverlay}>
           <GlassCard style={{ padding: 20, minWidth: 300 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

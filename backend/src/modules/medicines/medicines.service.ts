@@ -35,20 +35,68 @@ export class MedicinesService {
     ).sort({ usage_count: -1 }).limit(10);
   }
 
-  /** Lookup medicine by exact barcode (EAN13/UPC/etc). Returns first match or null. */
+  /**
+   * Parse a raw barcode string. Handles plain GTINs as well as GS1 DataMatrix
+   * payloads that interleave Application Identifiers (AIs) like:
+   *   01<GTIN14>17<YYMMDD>10<BATCH><GS>21<SERIAL>
+   * where <GS> is the ASCII Group Separator (\x1d).
+   * Returns the best candidate code(s) to query against the catalog.
+   */
+  private extractCodes(raw: string): string[] {
+    if (!raw) return [];
+    const cleaned = raw.replace(/[\x00-\x1f\x7f]/g, '|'); // normalize control chars
+    const out = new Set<string>();
+    out.add(raw);
+    out.add(cleaned);
+
+    // GS1 DataMatrix: "01" + 14 digit GTIN is the most common AI prefix
+    const gtinMatch = cleaned.match(/^01(\d{14})/);
+    if (gtinMatch) {
+      const gtin14 = gtinMatch[1];
+      out.add(gtin14);
+      // Drop the leading "0" to get a GTIN-13 / EAN-13
+      if (gtin14.startsWith('0')) out.add(gtin14.substring(1));
+    }
+
+    // Sometimes scanners emit the GTIN with leading zeros stripped — also try padded
+    if (/^\d{12,14}$/.test(raw)) {
+      out.add(raw.padStart(14, '0'));
+    }
+
+    return Array.from(out);
+  }
+
+  /** Lookup medicine by exact barcode (EAN13/UPC/etc). Returns first match or null.
+   *  Supports plain GTINs and GS1 DataMatrix payloads (with non-printable separators).
+   */
   async byBarcode(code: string) {
     const c = (code || '').trim();
-    if (!c) return null;
-    const doc = await this.model.findOne({ barcode: c }, { _id: 0, __v: 0 }).lean();
-    if (doc) return { found: true, source: 'catalog', medicine: doc };
-    // Fallback: try to match the code as a fuzzy partial search on name/ingredient
-    // (some pharmacies use internal codes/SKUs that aren't real GTINs)
+    if (!c) return { found: false, source: 'none', medicine: null };
+
+    const candidates = this.extractCodes(c);
+
+    // 1) Exact match in catalog (try all candidate codes)
+    const doc = await this.model.findOne(
+      { barcode: { $in: candidates } },
+      { _id: 0, __v: 0 },
+    ).lean();
+    if (doc) return { found: true, source: 'catalog', medicine: doc, codes_tried: candidates };
+
+    // 2) Fuzzy match on name / active_ingredient (in case scanner read a textual code)
     const fuzzy = await this.model.findOne(
       { $or: [{ name_en: { $regex: c, $options: 'i' } }, { active_ingredient: { $regex: c, $options: 'i' } }] },
       { _id: 0, __v: 0 },
     ).lean();
-    if (fuzzy) return { found: true, source: 'fuzzy', medicine: fuzzy };
-    return { found: false, source: 'none', medicine: null };
+    if (fuzzy) return { found: true, source: 'fuzzy', medicine: fuzzy, codes_tried: candidates };
+
+    return {
+      found: false,
+      source: 'none',
+      medicine: null,
+      codes_tried: candidates,
+      // hint for the frontend: ask AI fallback
+      ai_lookup_recommended: true,
+    };
   }
 
   /** Category counts for category strip in Pharmacy tab */
