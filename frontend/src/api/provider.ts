@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 
-const BASE_URL = (process.env.EXPO_BACKEND_URL || (Constants?.expoConfig as any)?.extra?.EXPO_BACKEND_URL || '') + '/api/v2';
+const BASE_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || process.env.EXPO_BACKEND_URL || (Constants?.expoConfig as any)?.extra?.EXPO_BACKEND_URL || '').replace(/\/$/, '') + '/api/v2';
 const TOKEN_KEY = 'nabd_provider_token';
 const PROVIDER_KEY = 'nabd_provider_account';
 
@@ -62,6 +62,84 @@ export const providerApi = {
   onboarding: {
     submit: () => request('POST', '/provider/onboarding/submit'),
   },
+  // ============ PHASE 1B — OPERATIONAL LAYER ============
+  me: () => request('GET', '/provider/me'),
+  dashboard: {
+    stats: () => request('GET', '/provider/dashboard/stats'),
+    recent: (limit: number = 3) => request('GET', `/provider/dashboard/recent?limit=${limit}`),
+  },
+  availability: {
+    get: () => request('GET', '/provider/availability'),
+    set: (body: { status: 'online' | 'offline' | 'busy' | 'accepting_orders'; note?: string }) =>
+      request('POST', '/provider/availability', body),
+  },
+  requests: {
+    list: (q: { status?: string; type?: string; limit?: number; offset?: number } = {}) => {
+      const params = new URLSearchParams();
+      if (q.status) params.append('status', q.status);
+      if (q.type) params.append('type', q.type);
+      if (q.limit != null) params.append('limit', String(q.limit));
+      if (q.offset != null) params.append('offset', String(q.offset));
+      const qs = params.toString();
+      return request('GET', `/provider/requests${qs ? '?' + qs : ''}`);
+    },
+    detail: (id: string) => request('GET', `/provider/requests/${id}`),
+    accept: (id: string, body: { note?: string; scheduled_at?: string } = {}) => request('POST', `/provider/requests/${id}/accept`, body),
+    reject: (id: string, body: { reason?: string; note?: string } = {}) => request('POST', `/provider/requests/${id}/reject`, body),
+    start: (id: string, body: { note?: string } = {}) => request('POST', `/provider/requests/${id}/start`, body),
+    complete: (id: string, body: { note?: string } = {}) => request('POST', `/provider/requests/${id}/complete`, body),
+    cancel: (id: string, body: { reason?: string; note?: string } = {}) => request('POST', `/provider/requests/${id}/cancel`, body),
+  },
+  notifications: {
+    list: (q: { unread_only?: boolean; limit?: number; offset?: number } = {}) => {
+      const params = new URLSearchParams();
+      if (q.unread_only) params.append('unread_only', 'true');
+      if (q.limit != null) params.append('limit', String(q.limit));
+      if (q.offset != null) params.append('offset', String(q.offset));
+      const qs = params.toString();
+      return request('GET', `/provider/notifications${qs ? '?' + qs : ''}`);
+    },
+    markRead: (id: string) => request('POST', `/provider/notifications/${id}/read`),
+    markAllRead: () => request('POST', '/provider/notifications/read-all'),
+  },
+  schedule: {
+    view: (q: { mode?: 'daily' | 'weekly'; from?: string } = {}) => {
+      const params = new URLSearchParams();
+      if (q.mode) params.append('mode', q.mode);
+      if (q.from) params.append('from', q.from);
+      const qs = params.toString();
+      return request('GET', `/provider/schedule${qs ? '?' + qs : ''}`);
+    },
+  },
+  seed: {
+    create: () => request('POST', '/provider/seed'),
+    reset: () => request('POST', '/provider/seed/reset'),
+  },
+};
+
+// ============ PHASE 1B — UI LABELS ============
+export const REQUEST_TYPE_LABEL_AR: Record<string, string> = {
+  pharmacy: 'صيدلية',
+  lab: 'مختبر',
+  radiology: 'أشعة',
+  doctor: 'استشارة طبية',
+  home_care: 'رعاية منزلية',
+};
+
+export const REQUEST_STATUS_LABEL_AR: Record<string, string> = {
+  pending: 'بانتظار القبول',
+  accepted: 'مقبول',
+  in_progress: 'قيد التنفيذ',
+  completed: 'مكتمل',
+  rejected: 'مرفوض',
+  cancelled: 'ملغي',
+};
+
+export const AVAILABILITY_LABEL_AR: Record<string, string> = {
+  online: 'متاح',
+  offline: 'غير متاح',
+  busy: 'مشغول',
+  accepting_orders: 'يقبل الطلبات',
 };
 
 // ---------- Provider Type Catalog (frontend-only metadata) ----------

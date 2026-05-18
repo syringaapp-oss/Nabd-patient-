@@ -17,6 +17,7 @@ export default function ProviderEntry() {
     const s = account.status;
     if (s === 'email_unverified') router.replace('/(provider)/auth/verify-otp' as any);
     else if (s === 'email_verified' || s === 'onboarding' || s === 'needs_changes') router.replace('/(provider)/onboarding/kyc' as any);
+    else if (s === 'approved') router.replace('/(provider)/(tabs)/dashboard' as any);
     else router.replace('/(provider)/pending' as any);
   }, [booting, account]);
   return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={Theme.primary} /></View></ScreenGradient>;

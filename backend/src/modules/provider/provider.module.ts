@@ -8,6 +8,11 @@ import {
 import {
   ProviderRequestSchema, ProviderNotificationSchema, ProviderAvailabilitySchema,
 } from './schemas/requests.schema';
+import {
+  PharmacyInventoryItemSchema, LabTestCatalogItemSchema, RadiologyServiceCatalogItemSchema,
+  DoctorSessionTypeSchema, HomeCareServiceCatalogItemSchema, ProviderDeliveryZoneSchema,
+  ProviderScheduleSlotSchema, ProviderAssignmentAttemptSchema, ProviderScoreSnapshotSchema,
+} from './schemas/capabilities.schema';
 import { StorageModule } from '../storage/storage.module';
 import { ProviderAuthService } from './services/provider-auth.service';
 import { ProviderProfileService } from './services/provider-profile.service';
@@ -20,9 +25,17 @@ import { ProviderNotificationsService } from './services/provider-notifications.
 import { ProviderScheduleService } from './services/provider-schedule.service';
 import { ProviderDashboardService } from './services/provider-dashboard.service';
 import { ProviderSeedService } from './services/provider-seed.service';
+import { ServiceCapabilityService } from './services/service-capability.service';
+import { GeoEngineService } from './services/geo-engine.service';
+import { SchedulingEngineService } from './services/scheduling-engine.service';
+import { ProviderScoringService } from './services/provider-scoring.service';
+import { ProviderMatchingService } from './services/provider-matching.service';
+import { AssignmentStrategyService } from './services/assignment-strategy.service';
 import {
   ProviderAuthController, ProviderProfileController, ProviderOperatorsController, ProviderAdminController,
   ProviderRequestsController, ProviderNotificationsController, ProviderScheduleController, ProviderDashboardController,
+  ProviderCapabilitiesController, ProviderZonesController, ProviderScheduleSlotsController, ProviderScoreController,
+  AdminMatchingController,
 } from './provider.controllers';
 
 @Module({
@@ -38,6 +51,16 @@ import {
       { name: 'ProviderRequest', schema: ProviderRequestSchema },
       { name: 'ProviderNotification', schema: ProviderNotificationSchema },
       { name: 'ProviderAvailability', schema: ProviderAvailabilitySchema },
+      // Phase 1C
+      { name: 'PharmacyInventoryItem', schema: PharmacyInventoryItemSchema },
+      { name: 'LabTestCatalogItem', schema: LabTestCatalogItemSchema },
+      { name: 'RadiologyServiceCatalogItem', schema: RadiologyServiceCatalogItemSchema },
+      { name: 'DoctorSessionType', schema: DoctorSessionTypeSchema },
+      { name: 'HomeCareServiceCatalogItem', schema: HomeCareServiceCatalogItemSchema },
+      { name: 'ProviderDeliveryZone', schema: ProviderDeliveryZoneSchema },
+      { name: 'ProviderScheduleSlot', schema: ProviderScheduleSlotSchema },
+      { name: 'ProviderAssignmentAttempt', schema: ProviderAssignmentAttemptSchema },
+      { name: 'ProviderScoreSnapshot', schema: ProviderScoreSnapshotSchema },
     ]),
     JwtModule.registerAsync({ useFactory: () => ({ secret: process.env.JWT_SECRET || 'change-me', signOptions: { expiresIn: '14d' } }) }),
     StorageModule,
@@ -51,6 +74,12 @@ import {
     ProviderNotificationsController,
     ProviderScheduleController,
     ProviderDashboardController,
+    // Phase 1C
+    ProviderCapabilitiesController,
+    ProviderZonesController,
+    ProviderScheduleSlotsController,
+    ProviderScoreController,
+    AdminMatchingController,
   ],
   providers: [
     ProviderAuthService,
@@ -64,7 +93,17 @@ import {
     ProviderScheduleService,
     ProviderDashboardService,
     ProviderSeedService,
+    // Phase 1C
+    ServiceCapabilityService,
+    GeoEngineService,
+    SchedulingEngineService,
+    ProviderScoringService,
+    ProviderMatchingService,
+    AssignmentStrategyService,
   ],
-  exports: [ProviderAuthService, ProviderOtpService, ProviderRequestEngineService, ProviderNotificationsService],
+  exports: [
+    ProviderAuthService, ProviderOtpService, ProviderRequestEngineService, ProviderNotificationsService,
+    ProviderMatchingService, AssignmentStrategyService, ServiceCapabilityService, ProviderScoringService,
+  ],
 })
 export class ProviderModule {}

@@ -35,10 +35,18 @@ export enum ProviderRequestPriority { URGENT = 'urgent', NORMAL = 'normal', LOW 
 @Schema({ timestamps: true, collection: 'provider_requests' })
 export class ProviderRequest extends Document {
   @Prop({ required: true, unique: true, default: () => uuidv4() }) id: string;
-  @Prop({ required: true, index: true }) provider_account_id: string;
+  @Prop({ required: false, index: true, default: null }) provider_account_id: string | null;
   @Prop({ required: true, enum: Object.values(ProviderRequestType), index: true }) type: ProviderRequestType;
   @Prop({ required: true, default: ProviderRequestStatus.PENDING, enum: Object.values(ProviderRequestStatus), index: true }) status: ProviderRequestStatus;
   @Prop({ default: ProviderRequestPriority.NORMAL, enum: Object.values(ProviderRequestPriority) }) priority: ProviderRequestPriority;
+
+  // ---- Assignment / Matching (Phase 1C) ----
+  @Prop({ default: 'assigned', enum: ['unassigned', 'matching', 'broadcasted', 'assigned', 'failed'], index: true }) assignment_state: 'unassigned' | 'matching' | 'broadcasted' | 'assigned' | 'failed';
+  @Prop({ default: 'manual', enum: ['auto_best', 'broadcast', 'manual'] }) assignment_strategy: 'auto_best' | 'broadcast' | 'manual';
+  @Prop() assignment_timeout_at?: Date;
+  @Prop({ type: [String], default: [] }) attempted_provider_ids: string[];
+  @Prop({ type: Object }) patient_location?: { lat: number; lng: number; address?: string };
+  @Prop({ type: Object }) match_breakdown?: any; // last ranking snapshot
 
   // Patient (denormalized)
   @Prop({ type: Object, required: true }) patient: {

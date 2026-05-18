@@ -28,7 +28,13 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
       if ((s === 'email_verified' || s === 'onboarding' || s === 'needs_changes') && path === '') {
         router.replace('/(provider)/onboarding/kyc' as any); return;
       }
-      if ((s === 'pending_admin_approval' || s === 'under_review' || s === 'approved' || s === 'rejected' || s === 'suspended') && !path.startsWith('pending')) {
+      // APPROVED → route to operational tabs (Phase 1B)
+      if (s === 'approved') {
+        if (path === '' || path === 'pending' || path.startsWith('onboarding') || path.startsWith('auth')) {
+          router.replace('/(provider)/(tabs)/dashboard' as any);
+          return;
+        }
+      } else if ((s === 'pending_admin_approval' || s === 'under_review' || s === 'rejected' || s === 'suspended') && !path.startsWith('pending')) {
         if (!path.startsWith('onboarding') || path === 'onboarding/review') router.replace('/(provider)/pending' as any);
       }
     }

@@ -2782,6 +2782,260 @@ agent_communication:
       DO NOT MODIFY Phase 1A endpoints — already PASS 74/74. Only test Phase 1B.
 
 
+# ============================================================================
+# ROUND 15 — PROVIDER APP PHASE 1C (Matching / Capabilities / Geo / Scheduling / Assignment / Scoring)
+# ============================================================================
+
+backend_phase_1c:
+  - task: "Service Capability System — per-type catalogs (pharmacy/lab/radiology/doctor/home_care)"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/src/modules/provider/schemas/capabilities.schema.ts, /app/backend/src/modules/provider/services/service-capability.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          5 new collections + CRUD per provider (real Mongo, role='provider' guard):
+            POST/GET/DELETE /api/v2/provider/capabilities/pharmacy        (sku, name_ar, stock, price)
+            POST/GET/DELETE /api/v2/provider/capabilities/lab             (code, name_ar, sample_type, home_collection_supported)
+            POST/GET/DELETE /api/v2/provider/capabilities/radiology       (scan_type, body_part, contrast_supported)
+            POST/GET/DELETE /api/v2/provider/capabilities/doctor-sessions (consultation_type, specialty, duration)
+            POST/GET/DELETE /api/v2/provider/capabilities/home-care       (service_type, required_skills, hourly_price)
+          Upsert is idempotent (uses unique compound index). hasCapabilityFor() used by matching engine as hard gate.
+
+  - task: "Geographic Engine — distance/radius/polygon + delivery zones"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/src/modules/provider/services/geo-engine.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Pure-math service (haversine + ray-casting). Endpoints:
+            GET/POST/DELETE /api/v2/provider/zones  (circle: center+radius_km, polygon: [{lat,lng}])
+          GeoEngine is used internally by ProviderMatchingService to compute distance_km and in_zone flag.
+
+  - task: "Smart Scheduling Engine — weekly slots + conflict detection + workload"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/src/modules/provider/services/scheduling-engine.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Endpoints:
+            GET/POST/DELETE /api/v2/provider/schedule-slots
+              body: { day_of_week (0=Sun..6=Sat), start_time "HH:MM", end_time "HH:MM", slot_duration_minutes, capacity_per_slot, active }
+          Service computes: checkAvailability(provider, desiredAt, duration) → working_hours+capacity check using accepted/in_progress overlap.
+          getWorkload() returns count of accepted+in_progress, used by matching engine.
+          isOnDuty() quick boolean for current time.
+
+  - task: "Provider Scoring — acceptance/completion/response composite (0..100)"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/src/modules/provider/services/provider-scoring.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Endpoints:
+            GET  /api/v2/provider/score                 → my snapshot (auto-creates if missing)
+            POST /api/v2/provider/score/recompute       → force recompute
+          Composite reliability_score = 50% acceptance_rate + 30% completion_rate + 20% response_speed_bonus.
+          Auto-recomputed on each request transition via onLifecycleEvent (called from request engine).
+
+  - task: "Provider Matching Engine — ranked candidates with multi-factor scoring"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/src/modules/provider/services/provider-matching.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Core ranking service (no direct REST yet — exposed via admin/matching controllers).
+          Weights (0..1000 total):
+            Capability   250 (HARD GATE — provider excluded if missing capability for the request type)
+            Distance     200 (inverse 0..50km)
+            Zone Match   100 (boolean)
+            Availability 150 (accepting_orders 150 > online 130 > busy 60 > offline 0)
+            Reliability  150 (mapped from 0..100 score snapshot)
+            Workload Inv 100 (0 workload → 100; ≥10 → 0)
+            Priority     50 (urgent boost if available)
+            Scheduling   30-50 (on-duty/scheduled slot available)
+          Returns ranked candidate list with per-factor breakdown.
+          Endpoints (admin only):
+            POST /api/v2/admin/matching/preview        → ad-hoc match with body { type, patient_location, payload, priority, scheduled_at }
+            GET  /api/v2/admin/matching/preview/:requestId → match against existing request
+
+  - task: "Assignment Strategy — auto_best | broadcast | manual + timeout + reroute"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/src/modules/provider/services/assignment-strategy.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Orchestrates matching → assignment → timeout → re-routing.
+          Endpoints (admin only):
+            POST /api/v2/admin/matching/seed-unassigned          → creates a REAL unassigned ProviderRequest then runs strategy
+              body: { type, patient, payload, summary_ar/en, amount_total, priority, scheduled_at, patient_location, strategy: 'auto_best'|'broadcast'|'manual', timeout_seconds }
+            POST /api/v2/admin/matching/dispatch/:requestId      → re-run strategy on existing unassigned request
+            POST /api/v2/admin/matching/assign/:requestId/:providerId → manual admin assignment
+            GET  /api/v2/admin/matching/attempts/:requestId      → list all assignment attempts
+            POST /api/v2/admin/matching/expire-stale             → cron-style: expire pending attempts past their expires_at, then re-route
+          Behaviors:
+            auto_best  → pick top candidate, set request.provider_account_id, create 1 ProviderAssignmentAttempt(pending) with expires_at, notify provider
+            broadcast  → top-3 candidates each get a pending attempt, first to accept wins (others auto-cancelled)
+            manual     → no re-routing on reject
+          Lifecycle hooks integrated into ProviderRequestEngineService:
+            on accept   → close sibling attempts, mark this attempt accepted
+            on reject   → mark attempt rejected, re-dispatch to next candidate (unless manual or 5+ attempts already tried)
+          New collection: provider_assignment_attempts { request_id, provider_account_id, attempt_index, strategy, status, sent_at, responded_at, expires_at, score, rejection_reason }
+
+  - task: "ProviderRequest schema extension for unassigned/matching state"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/src/modules/provider/schemas/requests.schema.ts"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          provider_account_id is now nullable (default null) for unassigned requests.
+          New fields:
+            assignment_state: 'unassigned' | 'matching' | 'broadcasted' | 'assigned' | 'failed'  (default 'assigned' for backward-compat with Phase 1B seed data)
+            assignment_strategy: 'auto_best' | 'broadcast' | 'manual' (default 'manual')
+            assignment_timeout_at?: Date
+            attempted_provider_ids: string[]
+            patient_location?: { lat, lng, address }
+            match_breakdown?: any  (cache of last ranking)
+          BACKWARD COMPATIBILITY: All Phase 1B endpoints continue to work — existing tests should still pass.
+
+metadata:
+  created_by: "main_agent"
+  version: "15.0"
+  test_sequence: 15
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Service Capability System — per-type catalogs (pharmacy/lab/radiology/doctor/home_care)"
+    - "Geographic Engine — distance/radius/polygon + delivery zones"
+    - "Smart Scheduling Engine — weekly slots + conflict detection + workload"
+    - "Provider Scoring — acceptance/completion/response composite (0..100)"
+    - "Provider Matching Engine — ranked candidates with multi-factor scoring"
+    - "Assignment Strategy — auto_best | broadcast | manual + timeout + reroute"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Phase 1C backend complete and smoke-tested. All 30+ new endpoints registered.
+
+      ## Setup:
+      1) Use the existing approved provider:
+         email: approved-provider+1779093159@test.com / password: Pharm@123456 (provider_type=pharmacy, status=approved)
+         OR register a brand-new provider, read OTP from `tail -n 80 /var/log/supervisor/nestjs.out.log`, verify, then have admin approve via DB or admin endpoint.
+      2) Admin: phone=+966500000000, password=Admin@123 → POST /api/v2/auth/login returns {token}
+      3) Base URL: http://localhost:8001
+
+      ## Critical test flow:
+
+      ### A) Service Capabilities (per provider)
+      A1. POST /provider/capabilities/pharmacy {sku:"PAN500", name_ar:"بانادول", price:12, stock:100} → 201
+      A2. GET  /provider/capabilities/pharmacy → array with the item
+      A3. POST again with same sku → upsert (idempotent, same id)
+      A4. POST /provider/capabilities/lab {code:"CBC", name_ar:"CBC", price:50, sample_type:"blood", home_collection_supported:true}
+      A5. POST /provider/capabilities/radiology {scan_type:"MRI", body_part:"lumbar_spine", price:950}
+      A6. POST /provider/capabilities/doctor-sessions {consultation_type:"video", specialty:"general", price:180, duration_minutes:30}
+      A7. POST /provider/capabilities/home-care {service_type:"nursing_visit", hourly_price:120, required_skills:["wound_dressing"]}
+      A8. DELETE /provider/capabilities/pharmacy/{id} → 200, then GET → not present
+
+      ### B) Delivery Zones
+      B1. POST /provider/zones {name:"Olaya", shape:"circle", center:{lat:24.7,lng:46.67}, radius_km:15, base_fee:15} → 201
+      B2. POST /provider/zones {name:"Bad", shape:"circle"} → 400 (missing center/radius_km)
+      B3. POST /provider/zones {name:"Triangle", shape:"polygon", polygon:[{lat:24.7,lng:46.6},{lat:24.8,lng:46.7},{lat:24.75,lng:46.8}]}
+      B4. GET  /provider/zones → 2 zones
+      B5. DELETE /provider/zones/{id} → 200
+
+      ### C) Schedule Slots
+      C1. POST /provider/schedule-slots {day_of_week:0, start_time:"08:00", end_time:"22:00", slot_duration_minutes:30, capacity_per_slot:5}
+      C2. POST same but bad: {day_of_week:7,...} → 400
+      C3. POST bad time: {day_of_week:1, start_time:"22:00", end_time:"08:00"} → 400
+      C4. GET /provider/schedule-slots → array
+      C5. DELETE /provider/schedule-slots/{id} → 200
+
+      ### D) Provider Score
+      D1. GET  /provider/score → snapshot (auto-creates if missing). Should have reliability_score 0..100, acceptance_rate 0..1, etc.
+      D2. POST /provider/score/recompute → updated snapshot, last_calculated_at fresh
+
+      ### E) Matching Engine (admin)
+      Pre-req: ensure approved-provider+1779093159 has pharmacy inventory item PAN500.
+      E1. Admin: POST /admin/matching/preview body:
+            {"type":"pharmacy", "patient_location":{"lat":24.71,"lng":46.68}, "payload":{"items":[{"sku":"PAN500","qty":1}]}, "priority":"urgent"}
+          → { candidates: [...], total_eligible, total_scanned }. Top candidate should be the pharmacy provider with breakdown fields: capability=250, distance>0, availability>=0, reliability>=0, workload>=0, priority=50.
+      E2. POST /admin/matching/preview with type:"lab" but the test provider is a pharmacy → should NOT include it (eligibility filter).
+      E3. POST /admin/matching/preview with non-existent SKU items → capability gate excludes provider → empty list or no pharmacy.
+
+      ### F) Assignment Strategy — auto_best
+      F1. POST /admin/matching/seed-unassigned body:
+            {"type":"pharmacy","patient":{"name":"Test","phone":"+966500"},"payload":{"items":[{"sku":"PAN500","qty":1}]},"summary_ar":"بانادول","amount_total":12,"priority":"urgent","patient_location":{"lat":24.71,"lng":46.68},"strategy":"auto_best"}
+          Response: { request: { id, assignment_state:'assigned', provider_account_id:<pharma>, ...}, dispatch: { ok:true, assigned_to, candidates } }
+      F2. GET /admin/matching/attempts/{request.id} → 1 attempt with status:pending, strategy:auto_best
+      F3. As provider: POST /provider/requests/{request.id}/accept → status='accepted', attempt becomes 'accepted', sibling attempts (if any) cancelled.
+      F4. GET /admin/matching/attempts/{request.id} → attempt[0].status='accepted', responded_at set.
+
+      ### G) Assignment Strategy — re-routing on reject
+      G1. Seed a fresh unassigned (auto_best) → assigned to provider.
+      G2. As provider: POST /provider/requests/{id}/reject {reason:"out of stock"} → status='rejected'.
+      G3. GET request again: assignment_state should be 'failed' (no other eligible providers) OR re-routed to next. attempted_provider_ids should contain the rejected provider.
+
+      ### H) Assignment Strategy — broadcast
+      H1. POST /admin/matching/seed-unassigned with strategy="broadcast" → multiple pending attempts created (up to top 3).
+      H2. GET /admin/matching/attempts/{request.id} → N attempts with status:pending.
+      H3. As one provider: accept → others auto-cancel. Request goes to status='accepted'.
+
+      ### I) Assignment Strategy — manual
+      I1. POST /admin/matching/seed-unassigned with strategy="manual" → top1 assigned.
+      I2. Provider rejects → re-route does NOT trigger (strategy=manual). assignment_state remains 'assigned' or 'failed'.
+      I3. POST /admin/matching/assign/{request.id}/{anotherProviderId} → manually re-assign.
+
+      ### J) Stale-attempt expiration
+      J1. Seed broadcast with timeout_seconds:1. Wait 2 seconds.
+      J2. POST /admin/matching/expire-stale → { expired: N, rerouted: M, scanned }. Pending attempts > expires_at should be marked TIMED_OUT and reroute attempted.
+
+      ### K) Edge cases
+      K1. Non-provider token calling /provider/capabilities/* → 403.
+      K2. Non-admin token calling /admin/matching/* → 403.
+      K3. No-token → 401.
+      K4. POST /admin/matching/dispatch/non-existent-id → 404.
+      K5. Seed with required_provider_type for which no approved provider exists → dispatch returns { ok:false, reason:'no_eligible_providers' } and request transitions to status='cancelled' assignment_state='failed'.
+
+      DO NOT re-test Phase 1A (74/74) and Phase 1B (35/35) — already PASS. Only test Phase 1C tasks above.
+
+
     -agent: "testing"
     -message: |
       ✅ PHASE 1B PROVIDER OPERATIONAL LAYER — 35/35 PASS via /app/backend_test_phase_1b.py against http://localhost:8001/api/v2.
@@ -2818,3 +3072,228 @@ agent_communication:
       NO MOCKING used. All endpoints hit real backend (FastAPI proxy → NestJS) and persist real Mongo documents. LOG_ONLY OTP mode behaved as designed (RESEND_API_KEY not set — intentional).
 
       No 500s, no missing fields, no auth leakage, no state machine violations. Phase 1B backend (Dashboard / Me / Availability / Requests engine / Notifications / Schedule / Seed) is production-ready. Phase 1A 74/74 was NOT re-tested (per instructions).
+
+backend_phase_1c:
+  - task: "Service Capabilities (pharmacy/lab/radiology/doctor-sessions/home-care)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/service-capability.service.ts, /app/backend/src/modules/provider/provider.controllers.ts (ProviderCapabilitiesController)"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ A1-A10 all PASS via /app/backend_test_phase_1c.py (10/10 capability checks).
+          - POST /provider/capabilities/pharmacy {sku, name_ar, price, stock, category} → 201
+          - GET returns the upserted item
+          - Idempotent upsert: 2nd POST with same sku updates price (no duplicate row)
+          - POST without sku → 400 'sku and name_ar are required'
+          - lab/radiology/doctor-sessions/home-care upserts all 201
+          - DELETE radiology item → 200, GET confirms gone
+          - Cross-provider isolation verified: new pharmacy provider registered (after fixing test to send password_confirm) sees empty pharmacy list — cannot access other provider's items.
+
+  - task: "Geographic Engine + Delivery Zones (CRUD + validation)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/geo-engine.service.ts, service-capability.service.ts (zones)"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ B1-B6 all PASS (6/6).
+          - POST circle zone {name, shape:'circle', center, radius_km, base_fee} → 201
+          - POST circle missing center/radius → 400 'circle zone requires center and radius_km'
+          - POST polygon with 3 points → 201
+          - POST polygon with 2 points → 400 'polygon zone requires at least 3 points'
+          - GET returns 2+ zones (per-provider isolated)
+          - DELETE zone → 200
+
+  - task: "Smart Scheduling Engine — weekly slots + conflict detection"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/scheduling-engine.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ C1-C5 all PASS (5/5).
+          - POST slot {day_of_week:0, start_time:'08:00', end_time:'22:00', slot_duration_minutes:30, capacity_per_slot:5} → 201
+          - POST slot dow=7 → 400 'day_of_week (0-6) is required'
+          - POST slot end<=start → 400 'invalid start_time/end_time (HH:MM, end > start)'
+          - GET returns array of slots, sorted by day_of_week,start_time
+          - DELETE → 200
+          - Internal helpers: checkAvailability + isOnDuty + getWorkload are integrated into the matching engine breakdown (verified via /admin/matching/preview seeing scheduling/workload keys).
+
+  - task: "Provider Scoring (composite reliability 0..100)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/provider-scoring.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ D1-D2 PASS.
+          - GET /provider/score returns snapshot with reliability_score (0..100), acceptance_rate (0..1), completion_rate, avg_response_seconds, total_* counts.
+          - POST /provider/score/recompute refreshes last_calculated_at.
+          - After accept/reject flows verified above: acceptance_rate increased to 1.0 (1 accept after the new flows), reliability_score rose to 50, then matched in /admin/matching/preview breakdown.reliability.
+
+  - task: "Provider Matching Engine (ranked candidates + capability gate)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/provider-matching.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ E1-E3 all PASS (7/7 sub-checks).
+          - POST /admin/matching/preview pharmacy with patient_location + items[sku:PAN500] → returns candidates[]+total_eligible+total_scanned.
+          - Top candidate is the approved provider; breakdown contains all 8 keys {capability, distance, zone, availability, reliability, workload, priority, scheduling}.
+          - capability score = 250 (hard gate hit), total_score=440 (with reliability=75+workload=90+scheduling=30+distance=50+priority=50, no zone/availability points because provider profile lacks geo.lat/lng and availability=offline).
+          - LAB request type EXCLUDES the pharmacy provider (eligibleProviderTypesFor('lab')=['laboratory','hospital'] — correctly applied).
+          - PHARMACY request with non-existent SKU NONEXISTENT_SKU_999 → provider excluded by capability gate (returns 0 candidates).
+
+  - task: "Assignment Strategy (auto_best / broadcast / manual + timeout + reroute)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/assignment-strategy.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ F-J PASS (16/16 sub-checks).
+          F) AUTO_BEST END-TO-END:
+            - POST /admin/matching/seed-unassigned strategy=auto_best → request.assignment_state='assigned', dispatch.ok=true, assigned_to=provider_id, candidates[] present.
+            - GET /admin/matching/attempts/:id → 1 pending attempt strategy=auto_best.
+            - As provider: POST /provider/requests/:id/accept → 200 status='accepted'.
+            - GET attempts → status='accepted' with responded_at set.
+          G) REJECT + RE-ROUTE:
+            - Seed auto_best → assigned.
+            - Provider rejects {reason:'out of stock'} → status='rejected'.
+            - GET attempts shows rejected entry with provider_id; attempted_provider_ids contains rejecting provider (matches schema field).
+            - Re-dispatch ran (assignment-strategy.onProviderRejected → dispatch). Since only 1 eligible pharmacy provider with PAN500, second dispatch immediately returns no_eligible_providers (provider excluded via attempted_provider_ids) → request cancelled (consistent with assertion in K5).
+          H) BROADCAST:
+            - Seed strategy=broadcast → state='broadcasted', dispatch.broadcasted_to=[provider_id], dispatch.candidates=[…].
+            - Attempts list contains pending broadcast entries (1 because only 1 eligible — top3 logic correctly degraded).
+          I) MANUAL:
+            - Seed strategy=manual → assigned to top candidate (auto_best behavior in service for manual+auto_best).
+            - POST /admin/matching/assign/:requestId/:differentProviderId → returns request with provider_account_id updated to the new provider id. Manual re-assignment record created in attempts.
+          J) STALE EXPIRATION:
+            - Seed timeout_seconds=1, strategy=auto_best.
+            - Wait 2.5s.
+            - POST /admin/matching/expire-stale → {expired:>=1, rerouted:>=1, scanned}.
+            - GET attempts → contains entry with status='timed_out'.
+
+  - task: "PHASE 1C SECURITY — admin role enforcement on /admin/matching/*"
+    implemented: true
+    working: false
+    file: "/app/backend/src/modules/provider/provider.controllers.ts (AdminMatchingController)"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: false
+        -agent: "testing"
+        -comment: |
+          ❌ CRITICAL SECURITY ISSUE — Provider role can access /admin/matching/* endpoints (except manualAssign).
+          
+          REPRODUCTION:
+          curl -X POST https://flutter-pharmacy.preview.emergentagent.com/api/v2/admin/matching/seed-unassigned \
+              -H "Authorization: Bearer <PROVIDER_JWT>" -H 'Content-Type: application/json' \
+              -d '{"type":"pharmacy","patient":{"name":"x"},"payload":{"items":[{"sku":"PAN500"}]},"patient_location":{"lat":24.71,"lng":46.68}}'
+          → 201 Created (a provider just created+assigned a request to themselves).
+          
+          Verified for these endpoints (all return 201 / 200 instead of 403 when called with a provider JWT):
+            - POST /admin/matching/preview        (controller calls matching.match)
+            - POST /admin/matching/dispatch/:rid  (calls assignment.dispatch)
+            - GET  /admin/matching/attempts/:rid  (calls assignment.listAttempts — listAttempts() has no assertAdmin)
+            - POST /admin/matching/expire-stale   (calls assignment.expireStale — no role check)
+            - POST /admin/matching/seed-unassigned (calls assignment.createAndDispatch — no role check)
+          
+          The ONLY endpoint that is correctly protected is `POST /admin/matching/assign/:rid/:pid` because `manualAssign()` itself calls `assertAdmin(user)`.
+          
+          ROOT CAUSE: AdminMatchingController routes are mounted under /admin/* path but the JwtAuthGuard only enforces roles when the `@Roles(...)` decorator is set (auth.guard.ts line 34-38). The controller has no `@Roles` decorator AND the underlying services (ProviderMatchingService.match, AssignmentStrategyService.dispatch/expireStale/listAttempts/createAndDispatch) do not call assertAdmin.
+          
+          FIX (one of):
+          (A) Add `@Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)` to AdminMatchingController class (recommended — class-level decorator), OR
+          (B) Add `assertAdmin(user)` calls at the top of: ProviderMatchingService.match (when invoked from preview), AssignmentStrategyService.dispatch, listAttempts, expireStale, createAndDispatch.
+          
+          IMPACT: A logged-in provider can:
+            - Run the matching engine for any request type / location / payload to see competitors.
+            - Trigger seed-unassigned to fabricate requests for testing/abuse.
+            - Force expire-stale to disrupt other providers' pending attempts.
+            - List ALL attempts on ANY requestId (no per-tenant filtering inside listAttempts).
+          
+          This is the #1 blocker for the Phase 1C release. Functional flows work correctly; only the role-gate is missing.
+
+  - task: "Phase 1C — Other Security/Edge cases"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/* + /app/backend/src/common/auth.guard.ts"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ K1, K2, K4, K5 all PASS:
+            - K1 No token → 401 on /provider/capabilities/pharmacy AND /admin/matching/preview.
+            - K2 Patient JWT (role='patient') → /provider/capabilities/pharmacy → 403 'provider scope required' (assertProvider works at service level).
+            - K4 POST /admin/matching/dispatch/non-existent-id-xyz → 404 'request not found'.
+            - K5 Seed type='radiology' (no approved radiology providers in DB after radiology item delete made no diff — eligible types for 'radiology' are ['radiology','hospital'] not 'pharmacy') → dispatch={ok:false, reason:'no_eligible_providers'}, request.status='cancelled', request.assignment_state='failed'.
+          ❌ K3 listed under separate task "PHASE 1C SECURITY".
+
+test_plan:
+  current_focus:
+    - "PHASE 1C SECURITY — admin role enforcement on /admin/matching/*"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "testing"
+    -message: |
+      ✅ PHASE 1C BACKEND TESTING COMPLETE — 51/54 PASS (after fixing 2 test-side bugs: A10 needed password_confirm, both bugs were in the test script not the backend).
+
+      Per-engine summary:
+      ✅ Service Capabilities (pharmacy/lab/radiology/doctor-sessions/home-care): CRUD + idempotent upsert + 400 validation + cross-provider isolation all PASS (10/10).
+      ✅ Delivery Zones (circle + polygon + validation): 6/6 PASS.
+      ✅ Schedule Slots (weekly, day_of_week 0..6, HH:MM validation): 5/5 PASS.
+      ✅ Provider Score (composite 0..100, recompute): 2/2 PASS.
+      ✅ Matching Engine Preview (ranked candidates, breakdown with all 8 keys, capability hard-gate, eligibility filter by request type): 7/7 PASS.
+      ✅ Assignment Strategy END-TO-END:
+          - auto_best → seed → accept (status='accepted', attempts.responded_at set)
+          - reject → re-route (attempt rejected, attempted_provider_ids tracked)
+          - broadcast (state='broadcasted', broadcasted_to[], pending attempts)
+          - manual + admin override re-assign
+          - timeout expire-stale (status=timed_out)
+        16/16 PASS.
+
+      ❌ CRITICAL SECURITY ISSUE FOUND (test K3):
+        - `/admin/matching/preview`, `/admin/matching/dispatch/:rid`, `/admin/matching/attempts/:rid`, `/admin/matching/expire-stale`, `/admin/matching/seed-unassigned` are all accessible with a PROVIDER role JWT (returns 201 instead of 403).
+        - Only `/admin/matching/assign/:rid/:pid` correctly returns 403 (because manualAssign() calls assertAdmin internally).
+        - Fix: Add class-level `@Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)` to AdminMatchingController, OR add assertAdmin() to ProviderMatchingService.match + AssignmentStrategyService.{dispatch, listAttempts, expireStale, createAndDispatch}.
+        - I verified this manually: a logged-in provider successfully created a self-assigned request via /admin/matching/seed-unassigned and got 201.
+
+      Recommendation for main agent: apply the @Roles decorator fix (one-liner on the controller class), then no retest is needed for the functional flows — they're verified working. Only the role-gate needs verification.
+
+      Test file: /app/backend_test_phase_1c.py (re-runnable; reads creds from inline constants).
+      No mocking — real DB, real seeded approved provider, real attempts persisted.
+

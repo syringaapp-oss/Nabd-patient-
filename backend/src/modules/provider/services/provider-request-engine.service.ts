@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, Logger, Inject, forwardRef } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -10,6 +10,8 @@ import {
 } from '../schemas/requests.schema';
 import { ProviderAuditLog } from '../schemas';
 import { ProviderNotificationsService } from './provider-notifications.service';
+import { ProviderScoringService } from './provider-scoring.service';
+import { AssignmentStrategyService } from './assignment-strategy.service';
 
 function assertProvider(user: any) {
   if (!user || user.role !== 'provider') throw new ForbiddenException('provider scope required');
@@ -23,6 +25,8 @@ export class ProviderRequestEngineService {
     @InjectModel('ProviderRequest') private requests: Model<ProviderRequest>,
     @InjectModel('ProviderAuditLog') private audit: Model<ProviderAuditLog>,
     private readonly notifs: ProviderNotificationsService,
+    private readonly scoring: ProviderScoringService,
+    @Inject(forwardRef(() => AssignmentStrategyService)) private readonly assignment: AssignmentStrategyService,
   ) {}
 
   // ---------- LIST ----------
@@ -85,6 +89,13 @@ export class ProviderRequestEngineService {
       target: { collection: 'provider_requests', id: r.id },
       after: { status: r.status },
     });
+    // Phase 1C hooks
+    if (to === ProviderRequestStatus.ACCEPTED) {
+      try { await this.assignment.onProviderAccepted(r.id, user.id); } catch (e: any) { this.logger.warn(`assignment.onAccepted failed: ${e?.message}`); }
+    } else if (to === ProviderRequestStatus.REJECTED) {
+      try { await this.assignment.onProviderRejected(r.id, user.id, extra.reason); } catch (e: any) { this.logger.warn(`assignment.onRejected failed: ${e?.message}`); }
+    }
+    try { await this.scoring.onLifecycleEvent(user.id); } catch { /* noop */ }
     // Notification (in-app)
     await this.notifs.createSystem(user.id, {
       type: 'request_status' as any,
