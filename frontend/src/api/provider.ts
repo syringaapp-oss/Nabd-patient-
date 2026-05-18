@@ -115,6 +115,53 @@ export const providerApi = {
     create: () => request('POST', '/provider/seed'),
     reset: () => request('POST', '/provider/seed/reset'),
   },
+  // ============ PHASE 1C — CONTROL CENTER ============
+  capabilities: {
+    pharmacy: {
+      list: () => request('GET', '/provider/capabilities/pharmacy'),
+      upsert: (body: any) => request('POST', '/provider/capabilities/pharmacy', body),
+      delete: (id: string) => request('DELETE', `/provider/capabilities/pharmacy/${id}`),
+    },
+    lab: {
+      list: () => request('GET', '/provider/capabilities/lab'),
+      upsert: (body: any) => request('POST', '/provider/capabilities/lab', body),
+      delete: (id: string) => request('DELETE', `/provider/capabilities/lab/${id}`),
+    },
+    radiology: {
+      list: () => request('GET', '/provider/capabilities/radiology'),
+      upsert: (body: any) => request('POST', '/provider/capabilities/radiology', body),
+      delete: (id: string) => request('DELETE', `/provider/capabilities/radiology/${id}`),
+    },
+    doctor: {
+      list: () => request('GET', '/provider/capabilities/doctor-sessions'),
+      upsert: (body: any) => request('POST', '/provider/capabilities/doctor-sessions', body),
+      delete: (id: string) => request('DELETE', `/provider/capabilities/doctor-sessions/${id}`),
+    },
+    homeCare: {
+      list: () => request('GET', '/provider/capabilities/home-care'),
+      upsert: (body: any) => request('POST', '/provider/capabilities/home-care', body),
+      delete: (id: string) => request('DELETE', `/provider/capabilities/home-care/${id}`),
+    },
+  },
+  zones: {
+    list: () => request('GET', '/provider/zones'),
+    upsert: (body: any) => request('POST', '/provider/zones', body),
+    delete: (id: string) => request('DELETE', `/provider/zones/${id}`),
+  },
+  scheduleSlots: {
+    list: () => request('GET', '/provider/schedule-slots'),
+    upsert: (body: any) => request('POST', '/provider/schedule-slots', body),
+    delete: (id: string) => request('DELETE', `/provider/schedule-slots/${id}`),
+  },
+  score: {
+    get: () => request('GET', '/provider/score'),
+    recompute: () => request('POST', '/provider/score/recompute'),
+  },
+  adminMatching: {
+    preview: (body: any) => request('POST', '/admin/matching/preview', body),
+    previewForRequest: (requestId: string, limit = 10) => request('GET', `/admin/matching/preview/${requestId}?limit=${limit}`),
+    attempts: (requestId: string) => request('GET', `/admin/matching/attempts/${requestId}`),
+  },
 };
 
 // ============ PHASE 1B — UI LABELS ============
