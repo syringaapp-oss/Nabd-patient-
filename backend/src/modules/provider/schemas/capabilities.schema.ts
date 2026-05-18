@@ -14,6 +14,15 @@ export class PharmacyInventoryItem extends Document {
   @Prop() name_en?: string;
   @Prop() barcode?: string;
   @Prop() category?: string;
+  // Phase 2A additive fields (no breaking change):
+  @Prop() generic_name?: string;
+  @Prop() form?: string;     // tablet, capsule, syrup, injection, cream
+  @Prop() dosage?: string;   // 500mg, 200ml
+  @Prop() pack_size?: string;
+  @Prop({ type: [String], default: [] }) substitute_skus: string[];
+  @Prop({ default: 0 }) min_stock_alert: number;
+  @Prop() last_restocked_at?: Date;
+  // /Phase 2A additive
   @Prop({ default: 0 }) stock: number;
   @Prop({ required: true, default: 0 }) price: number;
   @Prop({ default: 'SAR' }) currency: string;
