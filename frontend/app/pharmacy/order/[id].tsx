@@ -82,7 +82,42 @@ export default function PatientPharmacyOrderDetail() {
     ]);
   };
 
-  const canCancel = !['delivered', 'completed', 'cancelled', 'out_for_delivery'].includes(order.status);
+  // ============== AGGREGATION + STATE VALIDATOR (Phase 2 finalize) ==============
+  const totalItems = items.length;
+  let fulfilledItems = 0;       // delivered or accepted-substitute that was delivered
+  let inProgressItems = 0;      // assigned, not yet delivered
+  let unavailableItems = 0;     // no allocation has it OR all marked unavailable
+  let pendingItems = 0;         // no allocation yet
+  for (const it of items) {
+    const matches = itemPharmacy[it.id] || [];
+    if (matches.length === 0) { pendingItems += 1; continue; }
+    const anyDelivered = matches.some(m => m.alloc.status === 'delivered' && (m.item.action === 'available' || m.item.action === 'substitute'));
+    const anyAvail = matches.some(m => m.item.action === 'available' || m.item.action === 'substitute');
+    const allUnavail = matches.every(m => m.item.action === 'unavailable');
+    if (anyDelivered) fulfilledItems += 1;
+    else if (anyAvail) inProgressItems += 1;
+    else if (allUnavail) unavailableItems += 1;
+    else pendingItems += 1;
+  }
+  const progressPct = totalItems > 0 ? Math.round(((fulfilledItems + inProgressItems * 0.5) / totalItems) * 100) : 0;
+
+  // Auto-heal: derive effective status if backend hasn't caught up
+  const allocStatuses = allocs.map((a: any) => a.status);
+  const allDelivered = allocs.length > 0 && allocStatuses.every((s: string) => ['delivered', 'cancelled', 'rejected', 'expired'].includes(s));
+  const anyDeliveredAlloc = allocStatuses.some((s: string) => s === 'delivered');
+  const anyOOD = allocStatuses.some((s: string) => s === 'out_for_delivery');
+  const anyPreparing = allocStatuses.some((s: string) => ['preparing', 'ready_for_pickup'].includes(s));
+  let effectiveStatus = order.status;
+  if (order.status !== 'cancelled' && order.status !== 'completed') {
+    if (allDelivered && anyDeliveredAlloc) effectiveStatus = 'delivered';
+    else if (anyOOD && !['delivered', 'completed'].includes(order.status)) effectiveStatus = 'out_for_delivery';
+    else if (anyPreparing && ['allocating', 'partially_allocated', 'fully_allocated', 'confirmed'].includes(order.status)) effectiveStatus = 'in_fulfillment';
+  }
+  const curStepEff = stepIndex(effectiveStatus);
+  const isTerminal = ['completed', 'cancelled'].includes(effectiveStatus) || (effectiveStatus === 'delivered' && allDelivered);
+  const hasFailures = unavailableItems > 0 || (pendingItems > 0 && ['fully_allocated', 'partially_allocated', 'in_fulfillment', 'confirmed'].includes(effectiveStatus));
+
+  const canCancel = !['delivered', 'completed', 'cancelled', 'out_for_delivery'].includes(effectiveStatus) && !isTerminal;
 
   return (
     <ScreenGradient>
@@ -99,10 +134,13 @@ export default function PatientPharmacyOrderDetail() {
         {/* Status header */}
         <GlassCard style={{ padding: 14 }}>
           <Text style={styles.h2}>طلب #{(order.id || '').slice(0, 8)}</Text>
-          <Text style={styles.statusBig}>{PharmacyOrderStateLabelAr[order.status] || order.status}</Text>
+          <Text style={styles.statusBig}>{PharmacyOrderStateLabelAr[effectiveStatus] || effectiveStatus}</Text>
+          {effectiveStatus !== order.status && (
+            <Text style={styles.healNote}>· يتم تحديث الحالة تلقائياً من الصيدليات</Text>
+          )}
           <View style={styles.timelineRow}>
             {TIMELINE_STEPS.map((step, i) => {
-              const active = i <= curStep;
+              const active = i <= curStepEff;
               const Ico = step.icon;
               return (
                 <View key={step.key} style={{ flex: 1, alignItems: 'center' }}>
@@ -110,12 +148,55 @@ export default function PatientPharmacyOrderDetail() {
                     <Ico color={active ? '#fff' : Theme.textSubtle} size={14} />
                   </View>
                   <Text style={[styles.stepLbl, { color: active ? Theme.text : Theme.textSubtle }]} numberOfLines={1}>{step.label}</Text>
-                  {i < TIMELINE_STEPS.length - 1 && <View style={[styles.stepLine, { backgroundColor: i < curStep ? Theme.primary : Theme.borderSoft }]} />}
+                  {i < TIMELINE_STEPS.length - 1 && <View style={[styles.stepLine, { backgroundColor: i < curStepEff ? Theme.primary : Theme.borderSoft }]} />}
                 </View>
               );
             })}
           </View>
         </GlassCard>
+
+        {/* Aggregate progress (Phase 2 finalize) */}
+        {totalItems > 0 && (
+          <GlassCard style={{ padding: 14, marginTop: 10 } as any}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.aggTitle}>ملخص التنفيذ</Text>
+              <Text style={styles.aggPct}>{progressPct}%</Text>
+            </View>
+            <View style={styles.progressBar}>
+              <View style={[styles.progressFill, { width: `${progressPct}%`, backgroundColor: isTerminal && allDelivered ? Theme.success : Theme.primary }]} />
+            </View>
+            <View style={styles.aggRow}>
+              <Stat label="مكتمل" val={fulfilledItems} color={Theme.success} />
+              <Stat label="قيد التنفيذ" val={inProgressItems} color={Theme.primary} />
+              <Stat label="بانتظار" val={pendingItems} color={Theme.warning} />
+              <Stat label="غير متوفر" val={unavailableItems} color={Theme.danger} />
+            </View>
+          </GlassCard>
+        )}
+
+        {/* Failure recovery banner */}
+        {hasFailures && !isTerminal && (
+          <View style={styles.warnBanner}>
+            <AlertTriangle color={Theme.warning} size={14} />
+            <Text style={styles.warnTxt}>
+              {unavailableItems > 0 && pendingItems > 0
+                ? `${unavailableItems} غير متوفر · ${pendingItems} بانتظار إعادة توزيع تلقائي`
+                : unavailableItems > 0
+                  ? `${unavailableItems} صنف غير متوفر — تم تحديد بدائل أو حذفه تلقائياً`
+                  : `${pendingItems} صنف بانتظار إعادة التوزيع تلقائياً`}
+            </Text>
+          </View>
+        )}
+
+        {/* Completion gate banner */}
+        {isTerminal && (
+          <View style={[styles.warnBanner, { backgroundColor: effectiveStatus === 'cancelled' ? Theme.dangerSoft : Theme.successSoft }]}>
+            <CheckCircle2 color={effectiveStatus === 'cancelled' ? Theme.danger : Theme.success} size={14} />
+            <Text style={[styles.warnTxt, { color: effectiveStatus === 'cancelled' ? Theme.danger : Theme.success }]}>
+              {effectiveStatus === 'cancelled' ? 'الطلب ملغي · للعرض فقط' : 'الطلب مكتمل · للعرض فقط'}
+            </Text>
+          </View>
+        )}
 
         {/* Pharmacy split summary */}
         {allocs.length > 0 && (
@@ -144,6 +225,8 @@ export default function PatientPharmacyOrderDetail() {
                     <Stat label="غير متوفر" val={unavail.length} color={Theme.danger} />
                     {a.estimated_preparation_minutes != null && <Stat label="تجهيز (د)" val={a.estimated_preparation_minutes} color={Theme.warning} />}
                   </View>
+                  {/* Per-allocation mini timeline */}
+                  <AllocMiniTimeline status={a.status} />
                   {a.delivery?.courier_name && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
                       <Truck color={Theme.purple} size={12} />
@@ -215,11 +298,18 @@ export default function PatientPharmacyOrderDetail() {
           </>
         )}
 
-        {/* Chat shortcut */}
-        <TouchableOpacity onPress={() => router.push(`/pharmacy/chat?order_id=${order.id}` as any)} style={[styles.actBtn, { backgroundColor: Theme.primary, marginTop: 16 }]}>
-          <MessageSquare color="#fff" size={16} />
-          <Text style={styles.actTxt}>محادثات البدائل</Text>
-        </TouchableOpacity>
+        {/* Chat shortcut — read-only after completion */}
+        {!isTerminal ? (
+          <TouchableOpacity onPress={() => router.push(`/pharmacy/chat?order_id=${order.id}` as any)} style={[styles.actBtn, { backgroundColor: Theme.primary, marginTop: 16 }]}>
+            <MessageSquare color="#fff" size={16} />
+            <Text style={styles.actTxt}>محادثات البدائل</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={[styles.actBtn, { backgroundColor: Theme.bgSoft, marginTop: 16 }]}>
+            <CheckCircle2 color={Theme.textMuted} size={16} />
+            <Text style={[styles.actTxt, { color: Theme.textMuted }]}>الطلب منتهٍ · لا توجد إجراءات</Text>
+          </View>
+        )}
 
         {canCancel && (
           <TouchableOpacity onPress={cancel} disabled={busy} style={[styles.actBtn, { backgroundColor: Theme.danger, marginTop: 8 }]}>
@@ -228,6 +318,42 @@ export default function PatientPharmacyOrderDetail() {
         )}
       </ScrollView>
     </ScreenGradient>
+  );
+}
+
+const ALLOC_STEPS = [
+  { key: 'confirmed', label: 'مؤكد' },
+  { key: 'preparing', label: 'تجهيز' },
+  { key: 'ready_for_pickup', label: 'جاهز' },
+  { key: 'out_for_delivery', label: 'في الطريق' },
+  { key: 'delivered', label: 'وصل' },
+];
+
+function allocStepIndex(s: string) {
+  const i = ALLOC_STEPS.findIndex(x => x.key === s);
+  if (i >= 0) return i;
+  if (['pending_review', 'partially_confirmed'].includes(s)) return -1;
+  if (['rejected', 'cancelled', 'expired'].includes(s)) return -2;
+  return -1;
+}
+
+function AllocMiniTimeline({ status }: { status: string }) {
+  const idx = allocStepIndex(status);
+  if (idx === -2) return (
+    <View style={{ marginTop: 10, padding: 6, backgroundColor: Theme.dangerSoft, borderRadius: 8 }}>
+      <Text style={{ color: Theme.danger, fontSize: 10, fontWeight: '900', textAlign: 'center' }}>تم الإلغاء — إعادة التوزيع تلقائياً</Text>
+    </View>
+  );
+  return (
+    <View style={styles.miniRow}>
+      {ALLOC_STEPS.map((s, i) => (
+        <View key={s.key} style={{ flex: 1, alignItems: 'center' }}>
+          <View style={[styles.miniDot, { backgroundColor: i <= idx ? Theme.primary : Theme.bgSoft }]} />
+          <Text style={[styles.miniLbl, { color: i <= idx ? Theme.text : Theme.textSubtle }]} numberOfLines={1}>{s.label}</Text>
+          {i < ALLOC_STEPS.length - 1 && <View style={[styles.miniLine, { backgroundColor: i < idx ? Theme.primary : Theme.borderSoft }]} />}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -246,6 +372,18 @@ const styles = StyleSheet.create({
   title: { color: Theme.text, fontWeight: '900', fontSize: 18 },
   h2: { color: Theme.textMuted, fontSize: 11, fontWeight: '700' },
   statusBig: { color: Theme.text, fontSize: 18, fontWeight: '900', marginTop: 4 },
+  healNote: { color: Theme.warning, fontSize: 10, marginTop: 4, fontWeight: '700' },
+  aggTitle: { color: Theme.text, fontSize: 13, fontWeight: '900' },
+  aggPct: { color: Theme.primary, fontSize: 16, fontWeight: '900' },
+  progressBar: { height: 8, backgroundColor: Theme.bgSoft, borderRadius: 4, marginTop: 10, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 4 },
+  aggRow: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' },
+  warnBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, backgroundColor: Theme.warningSoft, borderRadius: 10, marginTop: 10 },
+  warnTxt: { color: Theme.warning, fontSize: 11, flex: 1, fontWeight: '700' },
+  miniRow: { flexDirection: 'row', marginTop: 12, position: 'relative' },
+  miniDot: { width: 16, height: 16, borderRadius: 8, zIndex: 2 },
+  miniLbl: { fontSize: 8, fontWeight: '900', marginTop: 3 },
+  miniLine: { position: 'absolute', top: 7, left: '50%', right: '-50%', height: 1.5, zIndex: 1 },
   timelineRow: { flexDirection: 'row', marginTop: 16, position: 'relative' },
   stepDot: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 2, zIndex: 2 },
   stepLbl: { fontSize: 9, fontWeight: '900', marginTop: 4 },
