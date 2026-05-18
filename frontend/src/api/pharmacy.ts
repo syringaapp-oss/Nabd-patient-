@@ -38,6 +38,15 @@ export const PharmacyAllocationStateLabelAr: Record<string, string> = {
 };
 
 export const pharmacyApi = {
+  patient: {
+    list: (status?: string) => apiFetch(`/api/v2/patient/pharmacy/orders${status ? `?status=${status}` : ''}`),
+    detail: (id: string) => apiFetch(`/api/v2/patient/pharmacy/orders/${id}`),
+    cancel: (id: string, reason?: string) => apiFetch(`/api/v2/patient/pharmacy/orders/${id}/cancel`, { method: 'POST', body: { reason: reason || '' } }),
+    shortageLookup: (params: { sku?: string; generic_name?: string }) => {
+      const qs = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([_, v]) => v))) as any;
+      return apiFetch(`/api/v2/patient/pharmacy/shortage-flags/lookup?${qs.toString()}`);
+    },
+  },
   broadcasts: {
     list: () => apiFetch('/api/v2/provider/pharmacy/broadcasts'),
     detail: (id: string) => apiFetch(`/api/v2/provider/pharmacy/broadcasts/${id}`),

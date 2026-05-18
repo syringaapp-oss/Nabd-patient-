@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search as SearchIcon, ShoppingCart, X, Truck, Upload, Camera, RotateCcw, Plus, Minus, ScanLine } from 'lucide-react-native';
+import { Search as SearchIcon, ShoppingCart, X, Truck, Upload, Camera, RotateCcw, Plus, Minus, ScanLine, Package } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -85,10 +85,15 @@ export default function PharmacyTab() {
               <View style={[styles.liveDot, { backgroundColor: connected ? Theme.success : Theme.warning }]} />
             </View>
           </View>
-          <TouchableOpacity onPress={() => router.push('/pharmacy/cart' as any)} style={styles.cartBtn} accessibilityLabel={t('cart.title')}>
-            <ShoppingCart color={Theme.primary} size={20} />
-            {cartCount > 0 && <View style={styles.cartBadge}><Text style={styles.cartBadgeTxt}>{cartCount}</Text></View>}
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity onPress={() => router.push('/pharmacy/my-orders' as any)} style={styles.cartBtn} accessibilityLabel="طلباتي">
+              <Package color={Theme.primary} size={20} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/pharmacy/cart' as any)} style={styles.cartBtn} accessibilityLabel={t('cart.title')}>
+              <ShoppingCart color={Theme.primary} size={20} />
+              {cartCount > 0 && <View style={styles.cartBadge}><Text style={styles.cartBadgeTxt}>{cartCount}</Text></View>}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* 2) SEARCH */}
