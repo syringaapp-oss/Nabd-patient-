@@ -1834,3 +1834,65 @@ agent_communication:
          → HTTP 201 Created, booking id=cba28a39-..., response address.district="Al Olaya" persisted.
 
       All three targeted endpoints accept the Round 10 payload shapes without issue. No 500s, no validation rejection. Production-ready. Main agent may now finalize.
+
+
+  - task: "Unified Timeline endpoint (NestJS /api/v2/timeline)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/timeline/timeline.controller.ts, /app/backend/src/modules/timeline/timeline.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ROUND-11 NEW TIMELINE — 8/8 PASS via /app/backend_test_round11.py against http://localhost:8001/api (proxying to NestJS port 8002). Patient +966509999999/Test@123.
+
+          ✅ GET /api/v2/timeline → 200 OK. Response shape {events:[...], total:60}. Aggregates events across kinds: order, rx, lab, lab_result, home_care, consultation, vital, reminder, custom — sorted desc by `at`.
+          ✅ Each event includes ALL required fields: kind, id, title, status_raw, unified_status, at, color, icon, links (verified on sample event of kind='lab').
+          ✅ GET /api/v2/timeline?kinds=order,rx,lab&limit=20 → 200 OK with exactly 20 events, ALL with kind ∈ {order, rx, lab}. Filter and limit both respected.
+          ✅ GET /api/v2/timeline/summary → 200 OK returns {orders, rx, labs, lab_results, home_care, consultations, critical_vitals}. All expected count keys present.
+
+          Production-ready.
+
+  - task: "Medical Profile item endpoints (POST allergies/surgeries/chronic-diseases/long-term-medications) — previously 500"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/medical-profile/medical-profile.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ROUND-11 BUG FIX VERIFIED — 11/11 PASS via /app/backend_test_round11.py.
+
+          Previously these endpoints returned 500 "No _id found on document". Now FIXED.
+
+          ✅ POST /api/v2/medical-profile/allergies {name_ar:"بنسلين", severity:"high", reaction:"طفح جلدي"} → 201 Created.
+          ✅ POST /api/v2/medical-profile/surgeries {name_ar:"استئصال الزائدة", year:2020} → 201 Created.
+          ✅ POST /api/v2/medical-profile/chronic-diseases {name_ar:"ضغط الدم", since:"2022"} → 201 Created.
+          ✅ POST /api/v2/medical-profile/long-term-medications {name_ar:"ميتفورمين", dose:"500mg"} → 201 Created.
+          ✅ GET /api/v2/medical-profile → 200; each posted item appears in its corresponding list (allergies, surgeries, chronic_diseases, long_term_medications) with correct name_ar and a generated uuid `id`.
+          ✅ DELETE /api/v2/medical-profile/allergies/:id → 200 OK; subsequent GET confirms allergy actually removed (allergies array now empty).
+
+          Backend logs (/var/log/supervisor/backend.*.log) confirm: previous run showed 500 Internal Server Error on POST allergies/surgeries — current run shows clean 201 responses. No `No _id found on document` errors. Production-ready.
+
+agent_communication:
+    -agent: "testing"
+    -message: |
+      ✅ ROUND 11 VERIFICATION COMPLETE — 19/19 SUB-CHECKS PASSED via /app/backend_test_round11.py against http://localhost:8001/api.
+
+      NEW Unified Timeline endpoint:
+        - GET /api/v2/timeline → 200 with {events:[...], total:60}; each event carries kind/id/title/status_raw/unified_status/at/color/icon/links.
+        - ?kinds=order,rx,lab&limit=20 → kinds filter applied (all results within set) and limit respected (exactly 20 events).
+        - GET /api/v2/timeline/summary → 200 returning counts for orders, rx, labs, lab_results, home_care, consultations, critical_vitals.
+
+      FIXED Medical Profile item POSTs (previously returning 500 "No _id found on document"):
+        - POST allergies, surgeries, chronic-diseases, long-term-medications all → 201 Created. Items persist with uuid `id`.
+        - GET /api/v2/medical-profile reflects all four newly created items.
+        - DELETE /api/v2/medical-profile/allergies/:id → 200; item actually removed (verified via follow-up GET).
+
+      No 500s, no missing fields, no auth leaks. Both features are production-ready. Main agent may finalize.

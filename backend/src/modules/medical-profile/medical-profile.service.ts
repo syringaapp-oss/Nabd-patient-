@@ -12,7 +12,7 @@ export class MedicalProfileService {
 
   /** Get-or-create patient's medical profile */
   async getOrCreate(user: any) {
-    let p = await this.model.findOne({ patient_id: user.id }, { _id: 0, __v: 0 });
+    let p = await this.model.findOne({ patient_id: user.id });
     if (!p) {
       p = await this.model.create({ patient_id: user.id, gender: 'unspecified' });
     }

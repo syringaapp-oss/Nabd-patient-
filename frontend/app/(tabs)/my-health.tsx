@@ -23,32 +23,30 @@ export default function MyHealthTab() {
   const [vitals, setVitals] = useState<Record<string, any>>({});
   const [reminders, setReminders] = useState<any[]>([]);
   const [homeBookings, setHomeBookings] = useState<any[]>([]);
+  const [timelineEvents, setTimelineEvents] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [o, r, l, v, rem, hc] = await Promise.all([
+      const [o, r, l, v, rem, hc, tl] = await Promise.all([
         api.orders.mine().catch(() => []),
         api.prescriptions.mine().catch(() => []),
         api.labs.myBookings().catch(() => []),
         api.health.vitalsLatest().catch(() => ({})),
         api.health.reminders(true).catch(() => []),
         api.homeCare.myBookings().catch(() => []),
+        api.timeline.feed({ limit: 12 }).catch(() => ({ events: [] })),
       ]);
       setOrders(o || []); setRxList(r || []); setLabBookings(l || []);
       setVitals(v || {}); setReminders(rem || []); setHomeBookings(hc || []);
+      setTimelineEvents(tl?.events || []);
     } finally { setRefreshing(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  // Build unified timeline from all sources
-  const timeline = [
-    ...orders.map((o) => ({ kind: 'order', at: o.createdAt || o.updatedAt, title: (o.items || []).slice(0, 2).map((i: any) => i.name_ar).join(' • '), state: o.state, id: o.id })),
-    ...labBookings.map((b) => ({ kind: 'lab', at: b.createdAt || b.scheduled_at, title: b.items?.[0]?.name_ar, state: b.state, id: b.id })),
-    ...rxList.map((r: any) => ({ kind: 'rx', at: r.createdAt, title: `وصفة #${String(r.id).slice(0, 6)}`, state: r.state, id: r.id })),
-    ...homeBookings.map((h) => ({ kind: 'home_care', at: h.createdAt || h.scheduled_at, title: h.service_name_ar, state: h.state, id: h.id })),
-  ].filter((x) => x.at).sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 8);
+  // Use server-built unified timeline (with proper status mapping)
+  const timeline = timelineEvents.length > 0 ? timelineEvents.slice(0, 8) : [];
 
   return (
     <ScreenGradient>
@@ -153,28 +151,35 @@ export default function MyHealthTab() {
           </View>
         )}
 
-        {/* TIMELINE - unified */}
-        <Text style={styles.section}>الخط الزمني الموحد</Text>
+        {/* TIMELINE - unified from backend */}
+        <Text style={styles.section}>{t('health.timeline_unified') || 'الخط الزمني الموحد'}</Text>
         {timeline.length === 0 ? (
-          <GlassCard style={{ padding: 16 }}><Text style={{ color: Theme.textMuted, fontSize: 12, textAlign: 'center' }}>ابدأ رحلتك الصحية من الصيدلية أو التحاليل</Text></GlassCard>
+          <GlassCard style={{ padding: 16 }}><Text style={{ color: Theme.textMuted, fontSize: 12, textAlign: 'center' }}>{t('health.start_journey') || 'ابدأ رحلتك الصحية من الصيدلية أو التحاليل'}</Text></GlassCard>
         ) : (
           <View style={{ gap: 8 }}>
-            {timeline.map((tl: any, idx) => {
-              const isOrder = tl.kind === 'order';
-              const isLab = tl.kind === 'lab';
-              const isRx = tl.kind === 'rx';
-              const isHC = tl.kind === 'home_care';
-              const color = isOrder ? Theme.success : isLab ? Theme.primary : isRx ? Theme.accent : '#F59E0B';
-              const bg = isOrder ? Theme.successSoft : isLab ? Theme.primarySoft : isRx ? Theme.accentSoft : '#FEF3C7';
-              const Icon = isOrder ? Pill : isLab ? FlaskConical : isRx ? FileText : Activity;
+            {timeline.map((tl: any) => {
+              const kind = tl.kind;
+              const Icon = kind === 'order' ? Pill : kind === 'lab' || kind === 'lab_result' ? FlaskConical : kind === 'rx' ? FileText : kind === 'home_care' ? Activity : kind === 'consultation' ? Activity : kind === 'reminder' ? Bell : Activity;
+              const color = tl.color || Theme.primary;
+              const onPress = () => {
+                if (tl.links?.prescription_id) router.push(`/health/prescription/${tl.links.prescription_id}` as any);
+                else if (tl.links?.order_id) router.push(`/order/${tl.links.order_id}` as any);
+                else if (tl.links?.lab_result_id) router.push(`/health/lab-result/${tl.links.lab_result_id}` as any);
+                else if (tl.links?.lab_booking_id) router.push(`/labs/bookings` as any);
+                else if (tl.links?.home_care_booking_id) router.push(`/home-care/bookings` as any);
+                else if (tl.links?.appointment_id) router.push(`/care/booking/${tl.links.appointment_id}` as any);
+              };
               return (
-                <TouchableOpacity key={idx} onPress={() => { if (isOrder) router.push(`/order/${tl.id}` as any); }} activeOpacity={0.85}>
+                <TouchableOpacity key={`${tl.kind}-${tl.id}`} onPress={onPress} activeOpacity={0.85}>
                   <GlassCard style={{ padding: 12 }}>
                     <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={[styles.icBox, { backgroundColor: bg, width: 38, height: 38, borderRadius: 12 }]}><Icon color={color} size={16} /></View>
+                      <View style={[styles.icBox, { backgroundColor: color + '22', width: 38, height: 38, borderRadius: 12 }]}><Icon color={color} size={16} /></View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 12 }} numberOfLines={1}>{tl.title}</Text>
-                        <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 2 }}>{new Date(tl.at).toLocaleDateString('ar-SA')} • {tl.state}</Text>
+                        <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 2 }} numberOfLines={1}>{new Date(tl.at).toLocaleDateString('ar-SA')} • {tl.subtitle || tl.status_raw}</Text>
+                      </View>
+                      <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: color + '15' }}>
+                        <Text style={{ color, fontSize: 9, fontWeight: '900' }}>{tl.unified_status?.toUpperCase()}</Text>
                       </View>
                     </View>
                   </GlassCard>
@@ -190,7 +195,7 @@ export default function MyHealthTab() {
             <Text style={styles.section}>{t('health.section.rx_archive')}</Text>
             <View style={{ gap: 8 }}>
               {rxList.slice(0, 3).map((r) => (
-                <TouchableOpacity key={r.id} activeOpacity={0.85}>
+                <TouchableOpacity key={r.id} onPress={() => router.push(`/health/prescription/${r.id}` as any)} activeOpacity={0.85}>
                   <GlassCard style={{ padding: 14 }}>
                     <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
                       <View style={[styles.icBox, { backgroundColor: Theme.accentSoft }]}><FileText color={Theme.accent} size={18} /></View>

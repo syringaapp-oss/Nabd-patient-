@@ -220,4 +220,16 @@ export const api = {
     addLongTermMed: (item: any) => request('POST', '/medical-profile/long-term-medications', item),
     delLongTermMed: (id: string) => request('DELETE', `/medical-profile/long-term-medications/${id}`),
   },
+  timeline: {
+    feed: (opts?: { kinds?: string[]; limit?: number; since?: string; until?: string }) => {
+      const q = new URLSearchParams();
+      if (opts?.kinds?.length) q.set('kinds', opts.kinds.join(','));
+      if (opts?.limit) q.set('limit', String(opts.limit));
+      if (opts?.since) q.set('since', opts.since);
+      if (opts?.until) q.set('until', opts.until);
+      const qs = q.toString();
+      return request('GET', `/timeline${qs ? '?' + qs : ''}`);
+    },
+    summary: () => request('GET', '/timeline/summary'),
+  },
 };
