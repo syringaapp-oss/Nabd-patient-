@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { PharmacyOrder, PharmacyOrderState, ORDER_TRANSITIONS, OrderItemMatchStatus, PharmacyAllocation } from '../schemas/pharmacy.schema';
 import { SmartSplitService } from './smart-split.service';
 import { PharmacyNotificationService } from './pharmacy-notification.service';
+import { PharmacyBroadcastService } from './pharmacy-broadcast.service';
 
 function assertPatient(u: any) { if (!u || u.role !== 'patient') throw new ForbiddenException('patient_scope_required'); }
 
@@ -15,6 +16,7 @@ export class PharmacyOrderService {
     @InjectModel('PharmacyAllocation') private allocs: Model<PharmacyAllocation>,
     private split: SmartSplitService,
     private notif: PharmacyNotificationService,
+    private broadcast: PharmacyBroadcastService,
   ) {}
 
   async create(user: any, body: any) {
@@ -102,16 +104,10 @@ export class PharmacyOrderService {
     order.timeline.push({ ts: new Date(), event: 'submitted_by_patient' });
     await order.save();
 
-    // Run smart split synchronously (real, real DB, no mock)
-    const final = await this.split.runForOrder(order.id);
-
-    // Granular notifications
-    await this.notif.notifyPatientSplitCompleted(final);
-    const allocs = await this.allocs.find({ order_id: final.id }).lean();
-    for (const a of allocs) {
-      await this.notif.notifyPharmacyNewAllocation(a);
-    }
-    return this.detail(user, final.id);
+    // Phase 2A-rework: NEW workflow — start broadcast (3km→5km→7km) first.
+    // Smart Split is now the FALLBACK after broadcast rounds fail.
+    await this.broadcast.start(order);
+    return this.detail(user, order.id);
   }
 
   async cancel(user: any, id: string, reason: string) {

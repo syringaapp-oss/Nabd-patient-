@@ -6,6 +6,9 @@ import { PharmacyAllocationService } from './services/pharmacy-allocation.servic
 import { PharmacyInventoryExtService } from './services/pharmacy-inventory-ext.service';
 import { PharmacySeedService } from './services/pharmacy-seed.service';
 import { SmartSplitService } from './services/smart-split.service';
+import { PharmacyBroadcastService } from './services/pharmacy-broadcast.service';
+import { PharmacyChatService } from './services/pharmacy-chat.service';
+import { PharmacyShortageService } from './services/pharmacy-shortage.service';
 
 // =========================================================================
 //  PATIENT ENDPOINTS (/api/v2/patient/pharmacy/*)
@@ -82,4 +85,74 @@ export class AdminPharmacyController {
   @Post('seed/sample-order') sampleOrder(@CurrentUser() u: any, @Body() b: any) { return this.seedSvc.seedSampleOrder(b?.patient_account_id || u.id); }
   @Post('split/:orderId') manualSplit(@Param('orderId') id: string) { return this.split.runForOrder(id); }
   @Post('expire-stale-allocations') expireStale() { return this.allocs.expireStale(); }
+}
+
+// =========================================================================
+//  Phase 2A-rework: BROADCAST + CHAT + SHORTAGE controllers
+// =========================================================================
+@Controller('provider/pharmacy/broadcasts')
+@UseGuards(JwtAuthGuard)
+export class ProviderBroadcastController {
+  constructor(private bc: PharmacyBroadcastService) {}
+  @Get() list(@CurrentUser() u: any) { return this.bc.listForPharmacy(u); }
+  @Get(':id') detail(@CurrentUser() u: any, @Param('id') id: string) { return this.bc.detail(u, id); }
+  @Post(':orderId/i-have-all') haveAll(@CurrentUser() u: any, @Param('orderId') oid: string) { return this.bc.claimHaveAll(u, oid); }
+  @Post(':orderId/i-have-partial') havePartial(@CurrentUser() u: any, @Param('orderId') oid: string, @Body() b: any) { return this.bc.respondPartial(u, oid, b); }
+}
+
+@Controller('admin/pharmacy/broadcasts')
+@UseGuards(JwtAuthGuard)
+@Roles(UserRole.ADMIN)
+export class AdminBroadcastController {
+  constructor(private bc: PharmacyBroadcastService) {}
+  @Post(':orderId/advance') advance(@Param('orderId') id: string) { return this.bc.advanceRound(id); }
+  @Post(':orderId/fallback-split') fallback(@Param('orderId') id: string) { return this.bc.fallbackSplit(id); }
+}
+
+@Controller('pharmacy/chat')
+@UseGuards(JwtAuthGuard)
+export class PharmacyChatController {
+  constructor(private chat: PharmacyChatService) {}
+  @Get('threads') list(@CurrentUser() u: any, @Query('order_id') oid?: string) { return this.chat.listThreads(u, oid); }
+  @Get('threads/:id/messages') msgs(@CurrentUser() u: any, @Param('id') id: string) { return this.chat.listMessages(u, id); }
+  @Post('threads/:id/messages') post(@CurrentUser() u: any, @Param('id') id: string, @Body() b: any) { return this.chat.postMessage(u, id, b); }
+  @Post('threads/:id/accept-substitute/:msgId') accept(@CurrentUser() u: any, @Param('id') id: string, @Param('msgId') mid: string) { return this.chat.acceptSubstitute(u, id, mid); }
+  @Post('threads/:id/reject') reject(@CurrentUser() u: any, @Param('id') id: string) { return this.chat.rejectOrRemove(u, id, 'rejected'); }
+  @Post('threads/:id/remove-item') remove(@CurrentUser() u: any, @Param('id') id: string) { return this.chat.rejectOrRemove(u, id, 'removed'); }
+}
+
+@Controller('admin/pharmacy/chat')
+@UseGuards(JwtAuthGuard)
+@Roles(UserRole.ADMIN)
+export class AdminPharmacyChatController {
+  constructor(private chat: PharmacyChatService) {}
+  @Post('sweep-auto-close') sweep() { return this.chat.sweepAutoClose(); }
+}
+
+@Controller('provider/pharmacy/shortage-flags')
+@UseGuards(JwtAuthGuard)
+export class ProviderShortageController {
+  constructor(private svc: PharmacyShortageService) {}
+  @Post() report(@CurrentUser() u: any, @Body() b: any) { return this.svc.reportByPharmacy(u, b); }
+  @Get() list(@CurrentUser() u: any, @Query('status') st?: string) { return this.svc.list(u, st); }
+}
+
+@Controller('admin/pharmacy/shortage-flags')
+@UseGuards(JwtAuthGuard)
+@Roles(UserRole.ADMIN)
+export class AdminShortageController {
+  constructor(private svc: PharmacyShortageService) {}
+  @Post() create(@CurrentUser() u: any, @Body() b: any) { return this.svc.createByAdmin(u, b); }
+  @Get() list(@CurrentUser() u: any, @Query('status') st?: string) { return this.svc.list(u, st); }
+  @Post(':id/approve') approve(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.approve(u, id); }
+  @Post(':id/reject') reject(@CurrentUser() u: any, @Param('id') id: string, @Body() b: any) { return this.svc.reject(u, id, b?.reason); }
+  @Post(':id/resolve') resolve(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.resolve(u, id); }
+}
+
+@Controller('patient/pharmacy/shortage-flags')
+@UseGuards(JwtAuthGuard)
+@Roles(UserRole.PATIENT)
+export class PatientShortageController {
+  constructor(private svc: PharmacyShortageService) {}
+  @Get('lookup') lookup(@Query('sku') sku?: string, @Query('generic_name') gn?: string) { return this.svc.lookupForPatient(sku, gn); }
 }
