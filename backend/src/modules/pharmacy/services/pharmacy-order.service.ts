@@ -6,6 +6,7 @@ import { PharmacyOrder, PharmacyOrderState, ORDER_TRANSITIONS, OrderItemMatchSta
 import { SmartSplitService } from './smart-split.service';
 import { PharmacyNotificationService } from './pharmacy-notification.service';
 import { PharmacyBroadcastService } from './pharmacy-broadcast.service';
+import { EventBusService } from '../../events/event-bus.service';
 
 function assertPatient(u: any) { if (!u || u.role !== 'patient') throw new ForbiddenException('patient_scope_required'); }
 
@@ -17,6 +18,7 @@ export class PharmacyOrderService {
     private split: SmartSplitService,
     private notif: PharmacyNotificationService,
     private broadcast: PharmacyBroadcastService,
+    private bus: EventBusService,
   ) {}
 
   async create(user: any, body: any) {
@@ -44,6 +46,7 @@ export class PharmacyOrderService {
       totals: { subtotal: 0, delivery_fee: 0, total: 0, currency: 'SAR' },
       timeline: [{ ts: new Date(), event: 'created' }],
     });
+    this.bus.emit({ type: 'order.created', entity_type: 'order', entity_id: order.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: 'patient_intake', meta: { items: items.length } }).catch(() => null);
     return order.toObject();
   }
 
@@ -59,7 +62,20 @@ export class PharmacyOrderService {
     if (!order) throw new NotFoundException('order_not_found');
     if (user.role === 'patient' && order.patient_account_id !== user.id) throw new ForbiddenException('not_yours');
     const allocs = await this.allocs.find({ order_id: id }, { _id: 0, __v: 0 }).lean();
-    return { ...order, allocations_detail: allocs };
+    // Phase 2 hardening: compute effective_status as auto-heal aggregation across allocations.
+    const allocStatuses = allocs.map((a: any) => a.status);
+    let effective_status = order.status;
+    const isPersistent = ['cancelled', 'completed'].includes(order.status as any);
+    if (!isPersistent && allocs.length > 0) {
+      const allClosed = allocStatuses.every((s: string) => ['delivered', 'cancelled', 'rejected', 'expired'].includes(s));
+      const anyDelivered = allocStatuses.some((s: string) => s === 'delivered');
+      const anyOOD = allocStatuses.some((s: string) => s === 'out_for_delivery');
+      const anyPreparing = allocStatuses.some((s: string) => ['preparing', 'ready_for_pickup'].includes(s));
+      if (allClosed && anyDelivered) effective_status = 'delivered' as any;
+      else if (anyOOD) effective_status = 'out_for_delivery' as any;
+      else if (anyPreparing) effective_status = 'in_fulfillment' as any;
+    }
+    return { ...order, effective_status, allocations_detail: allocs };
   }
 
   async update(user: any, id: string, body: any): Promise<any> {
@@ -133,6 +149,7 @@ export class PharmacyOrderService {
         await a.save();
       }
     }
+    this.bus.emit({ type: 'order.cancelled', entity_type: 'order', entity_id: id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: reason || 'patient_requested', meta: { released_allocations: openAllocs.length } }).catch(() => null);
     return { ok: true };
   }
 }

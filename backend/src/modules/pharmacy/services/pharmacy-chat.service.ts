@@ -8,6 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 import { PharmacyChatThread, PharmacyChatMessage, PharmacyOrder, PharmacyOrderState, PharmacyAllocation, AllocationItemAction } from '../schemas/pharmacy.schema';
+import { EventBusService } from '../../events/event-bus.service';
 
 const BLOCK_PATTERNS: Array<{ name: string; re: RegExp }> = [
   { name: 'phone_e164', re: /(\+?\d{1,3}[-.\s]?)?(\(?\d{2,4}\)?[-.\s]?){2,4}\d{2,4}/g },
@@ -31,6 +32,7 @@ export class PharmacyChatService {
     @InjectModel('PharmacyChatMessage') private messages: Model<PharmacyChatMessage>,
     @InjectModel('PharmacyOrder') private orders: Model<PharmacyOrder>,
     @InjectModel('PharmacyAllocation') private allocs: Model<PharmacyAllocation>,
+    private bus: EventBusService,
   ) {}
 
   async openOrGetThread(order_id: string, order_item_id: string, pharmacy_account_id: string): Promise<PharmacyChatThread> {
@@ -89,6 +91,9 @@ export class PharmacyChatService {
     });
     t.last_message_at = new Date();
     await t.save();
+    if (body.substitute_offer) {
+      this.bus.emit({ type: 'substitute.proposed', entity_type: 'chat', entity_id: t.id, actor_account_id: user.id, actor_role: isPatient ? 'patient' : 'provider', patient_account_id: t.patient_account_id, pharmacy_account_id: t.pharmacy_account_id, meta: { order_id: t.order_id, order_item_id: t.order_item_id, message_id: m.id, offer: body.substitute_offer } }).catch(() => null);
+    }
     return m.toObject();
   }
 
@@ -120,6 +125,7 @@ export class PharmacyChatService {
     t.resolution = 'accepted';
     await t.save();
     await this.messages.create({ id: uuidv4(), thread_id, sender_account_id: 'system', sender_role: 'system', text: `البديل مقبول من المريض.` });
+    this.bus.emit({ type: 'substitute.accepted', entity_type: 'chat', entity_id: t.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: t.patient_account_id, pharmacy_account_id: t.pharmacy_account_id, meta: { order_id: t.order_id, order_item_id: t.order_item_id, message_id: msg.id } }).catch(() => null);
     return { ok: true };
   }
 
@@ -142,6 +148,7 @@ export class PharmacyChatService {
       }
     }
     await this.messages.create({ id: uuidv4(), thread_id, sender_account_id: 'system', sender_role: 'system', text: action === 'rejected' ? `المريض رفض البديل.` : `تم حذف الصنف من الطلب.` });
+    this.bus.emit({ type: action === 'rejected' ? 'substitute.rejected' : 'substitute.item_removed', entity_type: 'chat', entity_id: t.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: t.patient_account_id, pharmacy_account_id: t.pharmacy_account_id, meta: { order_id: t.order_id, order_item_id: t.order_item_id } }).catch(() => null);
     return { ok: true };
   }
 

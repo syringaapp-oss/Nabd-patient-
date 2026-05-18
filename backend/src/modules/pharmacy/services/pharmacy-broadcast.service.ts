@@ -19,6 +19,7 @@ import { ProviderAvailability, ProviderAvailabilityStatus } from '../../provider
 import { GeoEngineService } from '../../provider/services/geo-engine.service';
 import { SmartSplitService } from './smart-split.service';
 import { PharmacyNotificationService } from './pharmacy-notification.service';
+import { EventBusService } from '../../events/event-bus.service';
 
 const ROUND_RADII = [3, 5, 7];
 const REVIEW_TIMEOUT_MINUTES = 12;
@@ -36,6 +37,7 @@ export class PharmacyBroadcastService {
     private geo: GeoEngineService,
     private split: SmartSplitService,
     private notif: PharmacyNotificationService,
+    private bus: EventBusService,
   ) {}
 
   /** Patient submit → starts the broadcast (round 1 = 3km). */
@@ -57,6 +59,7 @@ export class PharmacyBroadcastService {
     order.status = PharmacyOrderState.BROADCASTING;
     order.timeline.push({ ts: new Date(), event: 'broadcasting_round_1', meta: { radius: ROUND_RADII[0] } });
     await order.save();
+    this.bus.emit({ type: 'broadcast.sent', entity_type: 'broadcast', entity_id: bc.id, patient_account_id: order.patient_account_id, reason_code: 'round_1', meta: { order_id: order.id, radius: ROUND_RADII[0], pharmacies: bc.notified_pharmacies.length } }).catch(() => null);
     return bc;
   }
 
@@ -139,6 +142,8 @@ export class PharmacyBroadcastService {
     order.status = PharmacyOrderState.FULLY_ALLOCATED;
     order.timeline.push({ ts: new Date(), event: 'broadcast_locked_to_pharmacy', meta: { pharmacy_account_id: user.id, round: bc.current_round } });
     await order.save();
+    this.bus.emit({ type: 'broadcast.accepted', entity_type: 'broadcast', entity_id: locked.id, actor_account_id: user.id, actor_role: 'provider', pharmacy_account_id: user.id, patient_account_id: order.patient_account_id, reason_code: 'have_all', meta: { order_id, round: bc.current_round, allocation_id: alloc.id } }).catch(() => null);
+    this.bus.emit({ type: 'allocation.created', entity_type: 'allocation', entity_id: alloc.id, actor_account_id: user.id, actor_role: 'provider', pharmacy_account_id: user.id, patient_account_id: order.patient_account_id, reason_code: 'broadcast_have_all', meta: { order_id, items: items.length, total: subtotal } }).catch(() => null);
     // Notify patient + losing pharmacies
     await this.notif.notifyPatientSplitCompleted(order).catch(() => null);
     for (const pid of bc.notified_pharmacies) {
@@ -187,6 +192,7 @@ export class PharmacyBroadcastService {
     await bc.save();
     const order = await this.orders.findOne({ id: order_id });
     if (order) await this.broadcastRound(bc, order);
+    this.bus.emit({ type: 'broadcast.sent', entity_type: 'broadcast', entity_id: bc.id, reason_code: `round_${bc.current_round}`, patient_account_id: bc.patient_account_id, meta: { order_id, radius_km: bc.current_radius_km, pharmacies: bc.notified_pharmacies.length } }).catch(() => null);
     return bc.toObject();
   }
 
@@ -205,6 +211,7 @@ export class PharmacyBroadcastService {
     await order.save();
     const final = await this.split.runForOrder(order.id);
     await this.notif.notifyPatientSplitCompleted(final).catch(() => null);
+    this.bus.emit({ type: 'broadcast.fallback_split', entity_type: 'broadcast', entity_id: bc?.id || order_id, patient_account_id: order.patient_account_id, reason_code: 'max_rounds_exceeded', meta: { order_id, status_after: final.status } }).catch(() => null);
     return final.toObject();
   }
 
@@ -242,5 +249,33 @@ export class PharmacyBroadcastService {
     if (user?.role === 'patient' && bc.patient_account_id !== user.id) throw new ForbiddenException();
     const order = await this.orders.findOne({ id: bc.order_id }).lean();
     return { broadcast: bc, order };
+  }
+
+  /**
+   * Failure-recovery sweep: advance broadcasts that have been stuck on the same round
+   * past the `stale_minutes` threshold. Caps at MAX_ROUNDS (3); after that, fallback-split.
+   */
+  async expireStaleBroadcasts(stale_minutes = 10): Promise<any> {
+    const cutoff = new Date(Date.now() - stale_minutes * 60_000);
+    const stuck = await this.broadcasts.find({ lock_state: 'open', updatedAt: { $lt: cutoff } }).lean();
+    let advanced = 0;
+    let fallbacked = 0;
+    let no_pharmacy = 0;
+    for (const b of stuck) {
+      try {
+        const nextIdx = b.current_round; // ROUND_RADII index (1-based round)
+        if (nextIdx < ROUND_RADII.length) {
+          await this.advanceRound(b.order_id);
+          advanced++;
+        } else {
+          await this.fallbackSplit(b.order_id);
+          fallbacked++;
+        }
+      } catch (e: any) {
+        if (String(e?.message || '').includes('no_pharmacy')) no_pharmacy++;
+      }
+    }
+    this.bus.emit({ type: 'broadcast.sweep', entity_type: 'broadcast', entity_id: 'sweep', reason_code: 'expire_stale', meta: { scanned: stuck.length, advanced, fallbacked, no_pharmacy, stale_minutes } }).catch(() => null);
+    return { scanned: stuck.length, advanced, fallbacked, no_pharmacy };
   }
 }

@@ -112,6 +112,7 @@ export class AdminBroadcastController {
   constructor(private bc: PharmacyBroadcastService) {}
   @Post(':orderId/advance') advance(@Param('orderId') id: string) { return this.bc.advanceRound(id); }
   @Post(':orderId/fallback-split') fallback(@Param('orderId') id: string) { return this.bc.fallbackSplit(id); }
+  @Post('expire-stale') expireStale(@Query('minutes') minutes?: string) { return this.bc.expireStaleBroadcasts(minutes ? parseInt(minutes, 10) : 10); }
 }
 
 @Controller('pharmacy/chat')

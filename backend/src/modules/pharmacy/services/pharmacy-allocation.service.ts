@@ -6,6 +6,7 @@ import { PharmacyOrder, PharmacyOrderState, PharmacyAllocation, PharmacyAllocati
 import { PharmacyInventoryItem } from '../../provider/schemas/capabilities.schema';
 import { SmartSplitService } from './smart-split.service';
 import { PharmacyNotificationService } from './pharmacy-notification.service';
+import { EventBusService } from '../../events/event-bus.service';
 
 function assertProvider(u: any) { if (!u || u.role !== 'provider') throw new ForbiddenException('provider_scope_required'); }
 
@@ -17,6 +18,7 @@ export class PharmacyAllocationService {
     @InjectModel('PharmacyInventoryItem') private inv: Model<PharmacyInventoryItem>,
     private split: SmartSplitService,
     private notif: PharmacyNotificationService,
+    private bus: EventBusService,
   ) {}
 
   async listForProvider(user: any, status?: string) {
@@ -170,10 +172,12 @@ export class PharmacyAllocationService {
     const a = await this.allocs.findOne({ id });
     if (!a) throw new NotFoundException();
     if (a.pharmacy_account_id !== user.id) throw new ForbiddenException();
+    const fromStatus = a.status;
     this.transition(a, to, user.id);
     await a.save();
     await this.refreshOrderAfterAllocationChange(a.order_id);
     await this.notif.notifyPatientAllocationProgress(a);
+    this.bus.emit({ type: 'allocation.updated', entity_type: 'allocation', entity_id: a.id, actor_account_id: user.id, actor_role: 'provider', pharmacy_account_id: user.id, reason_code: `transition_to_${to}`, before: { status: fromStatus }, after: { status: to }, meta: { order_id: a.order_id } }).catch(() => null);
     return a.toObject();
   }
 
@@ -189,6 +193,7 @@ export class PharmacyAllocationService {
     await a.save();
     await this.refreshOrderAfterAllocationChange(a.order_id);
     await this.notif.notifyPatientAllocationCancelled(a, reason);
+    this.bus.emit({ type: 'allocation.cancelled', entity_type: 'allocation', entity_id: a.id, actor_account_id: user.id, actor_role: 'provider', pharmacy_account_id: user.id, reason_code: reason || 'pharmacy_cancelled', meta: { order_id: a.order_id } }).catch(() => null);
     return a.toObject();
   }
 
@@ -204,6 +209,7 @@ export class PharmacyAllocationService {
       if (order.status !== PharmacyOrderState.DELIVERED && order.status !== PharmacyOrderState.COMPLETED) {
         order.status = PharmacyOrderState.DELIVERED;
         order.timeline.push({ ts: new Date(), event: 'all_allocations_delivered' });
+        this.bus.emit({ type: 'order.completed', entity_type: 'order', entity_id: order.id, patient_account_id: order.patient_account_id, reason_code: 'all_allocations_delivered', actor_role: 'system', meta: { allocations: allocs.length } }).catch(() => null);
       }
     } else if (anyOut) {
       if (order.status !== PharmacyOrderState.OUT_FOR_DELIVERY) {
