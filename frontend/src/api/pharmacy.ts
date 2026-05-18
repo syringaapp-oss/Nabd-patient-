@@ -76,4 +76,16 @@ export const pharmacyApi = {
     list: (status?: string) => apiFetch(`/api/v2/provider/pharmacy/shortage-flags${status ? `?status=${status}` : ''}`),
     report: (body: { sku?: string; generic_name?: string; name_ar?: string; dosage?: string; form?: string; reason?: string }) => apiFetch('/api/v2/provider/pharmacy/shortage-flags', { method: 'POST', body }),
   },
+  admin: {
+    events: (filter: { type?: string; entity_type?: string; entity_id?: string; pharmacy_account_id?: string; patient_account_id?: string; since_minutes?: number; limit?: number } = {}) => {
+      const q = new URLSearchParams();
+      Object.entries(filter).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, String(v)); });
+      return apiFetch(`/api/v2/admin/events${q.toString() ? '?' + q : ''}`);
+    },
+    trace: (entity_type: string, entity_id: string) => apiFetch(`/api/v2/admin/events/trace?entity_type=${entity_type}&entity_id=${entity_id}`),
+    expireStaleBroadcasts: (minutes = 10) => apiFetch(`/api/v2/admin/pharmacy/broadcasts/expire-stale?minutes=${minutes}`, { method: 'POST' }),
+    expireStaleAllocations: () => apiFetch('/api/v2/admin/pharmacy/expire-stale-allocations', { method: 'POST' }),
+    advanceBroadcast: (orderId: string) => apiFetch(`/api/v2/admin/pharmacy/broadcasts/${orderId}/advance`, { method: 'POST' }),
+    fallbackSplit: (orderId: string) => apiFetch(`/api/v2/admin/pharmacy/broadcasts/${orderId}/fallback-split`, { method: 'POST' }),
+  },
 };

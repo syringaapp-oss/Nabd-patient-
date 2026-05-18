@@ -56,6 +56,31 @@ export class ApiError extends Error {
     super(message);
   }
 }
+/**
+ * Generic fetch helper used by feature-specific API clients (e.g. pharmacy.ts).
+ * Accepts absolute paths starting with `/api/v2/...`. Returns parsed JSON.
+ */
+export async function apiFetch<T = any>(absPath: string, opts: { method?: string; body?: any; headers?: Record<string, string> } = {}): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json', ...(opts.headers || {}) };
+  const token = await getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const url = absPath.startsWith('http') ? absPath : `${BASE}${absPath.startsWith('/') ? absPath : '/' + absPath}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  } catch (e: any) {
+    throw new ApiError('network', e?.message || 'Network error', 0);
+  }
+  const text = await res.text();
+  let data: any = null;
+  if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+  if (!res.ok) {
+    const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
+    throw new ApiError('api', Array.isArray(msg) ? msg.join(', ') : String(msg), res.status, data);
+  }
+  return data as T;
+}
+
 
 export const api = {
   base: API_BASE,
@@ -63,7 +88,6 @@ export const api = {
   post: <T = any>(p: string, b?: any) => request<T>('POST', p, b),
   patch: <T = any>(p: string, b?: any) => request<T>('PATCH', p, b),
   del: <T = any>(p: string) => request<T>('DELETE', p),
-  // High-level helpers
   auth: {
     login: (phone: string, password: string) => request('POST', '/auth/login', { phone, password }),
     register: (data: any) => request('POST', '/auth/register', data),
