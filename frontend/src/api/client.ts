@@ -381,6 +381,12 @@ export const api = {
     nursingBroadcast: (body: { service_keys: string[]; city?: string; insurance?: string }) => request('POST', '/unified-bookings/nursing-broadcast', body),
     checkoutCart: (body: { provider_account_id?: string; scheduled_at?: string; location_type?: 'home' | 'facility'; address?: any }) => request('POST', '/unified-bookings/checkout-cart', body),
   },
+  adminGovernance: {
+    summary: () => request('GET', '/admin/governance/summary'),
+    providersPerformance: (type?: string) => request('GET', `/admin/governance/providers-performance${type ? `?type=${type}` : ''}`),
+    patient: (id: string) => request('GET', `/admin/governance/patient/${id}`),
+    trace: (entity_type: string, entity_id: string) => request('GET', `/admin/governance/trace/${entity_type}/${entity_id}`),
+  },
   notifications2: {
     list: () => request('GET', '/notifications'),
     unread: () => request('GET', '/notifications/unread-count').catch(() => ({ count: 0 })),
