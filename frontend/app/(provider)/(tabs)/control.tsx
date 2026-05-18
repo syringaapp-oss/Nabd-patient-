@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Package, MapPin, CalendarClock, Brain, BarChart3, ChevronLeft, Settings2 } from 'lucide-react-native';
+import { Package, MapPin, CalendarClock, Brain, BarChart3, ChevronLeft, Settings2, Pill, AlertTriangle, MessageSquare } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -16,6 +16,15 @@ export default function ControlTab() {
   const insets = useSafeAreaInsets();
 
   const items = [
+    {
+      href: '/(provider)/control/pharmacy',
+      icon: Pill,
+      color: Theme.warning,
+      bg: Theme.warningSoft,
+      title: 'صندوق طلبات الصيدلية',
+      sub: 'بثوث مباشرة · I Have All / Partial · بدائل · نواقص',
+      badge: 'LIVE',
+    },
     {
       href: '/(provider)/control/capabilities',
       icon: Package,
