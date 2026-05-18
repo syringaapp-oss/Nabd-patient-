@@ -29,6 +29,8 @@ import { TimelineModule } from './modules/timeline/timeline.module';
 import { SeoModule } from './modules/seo/seo.module';
 import { RadiologyModule } from './modules/radiology/radiology.module';
 import { MedicalReportsModule } from './modules/medical-reports/medical-reports.module';
+import { ProviderModule } from './modules/provider/provider.module';
+import { StorageModule } from './modules/storage/storage.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -68,6 +70,8 @@ import { JwtAuthGuard } from './common/auth.guard';
     SeoModule,
     RadiologyModule,
     MedicalReportsModule,
+    StorageModule,
+    ProviderModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

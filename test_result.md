@@ -2187,6 +2187,102 @@ frontend:
           /health/reports/:id      → header + summary/diagnosis/body/recommendations/attachments + linked entities (appointment, lab/radiology booking, prescription) with cross-navigation. Download/Share buttons.
           Three quick-access tiles added to My Health screen: التقارير الطبية / حجوزات الأشعة / حجوزات التحاليل for direct entry.
 
+
+
+# ============================================================================
+# ROUND 13 — PROVIDER APP PHASE 1: AUTH + REGISTRATION + KYC + OPERATORS
+# ============================================================================
+
+user_problem_statement: |
+  Phase 1 of the Provider App. Production-grade (no fake, no mock, no placeholder).
+  - 14 provider types
+  - Email OTP (LOG_ONLY mode; Resend adapter ready, activates with RESEND_API_KEY)
+  - KYC documents via base64 + abstracted StorageService (swap to S3/Cloudinary later without business changes)
+  - Saudi banks + IBAN validation
+  - Operators CRUD with 11 roles + 28 permissions
+  - Admin approval queue end-to-end
+  Out of Phase 1 scope: Insurance contracts, services catalogs, smart split, maps polygon, OCR/AI.
+
+backend:
+  - task: "Provider Phase 1 — full E2E (Auth + KYC + Bank + Operators + Admin)"
+    implemented: true
+    working: true
+    file: "backend/src/modules/provider/* (10 files), backend/src/modules/storage/storage.module.ts, backend/src/app.module.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          Production-grade Provider App backend built. Schemas (collections):
+            provider_accounts (login, type, status), provider_profiles (display, phones[], geo, hospital sub-modules),
+            provider_documents (KYC w/ review_status state machine), provider_bank_accounts (IBAN+VAT),
+            provider_operators (role+permissions+invite token), provider_otp_codes (10min/5att/60s cooldown), provider_audit_logs.
+          Storage abstraction with Base64Adapter (8MB hard cap, sha256 checksum, owner-scoped privacy). Future S3/Cloudinary adapters drop in without changing business code.
+          Mailer abstraction with LogOnlyAdapter (prints OTP into NestJS logs) + ResendAdapter (real-mode when RESEND_API_KEY+PROVIDER_MAIL_FROM env set). No fake responses.
+          Endpoints registered (verified in routes-resolver log):
+            /api/storage/{upload,:id}
+            /api/provider/auth/{register,login,send-otp,verify-email,forgot-password,reset-password,me}
+            /api/provider/{profile,profile/phones[/:id],kyc/documents,bank-account,banks,onboarding/submit}
+            /api/provider/operators/{(),invite,accept-invite,:id,:id/disable,:id/enable,:id}
+            /api/admin/providers/{(),:id,:id/approve,:id/reject,:id/request-changes,:id/suspend}
+          Lifecycle transitions enforced via PROVIDER_STATUS_TRANSITIONS map; invalid transitions → 400.
+          11 OperatorRole enum + 28 OperatorPermission enum + DEFAULT_PERMISSIONS_BY_ROLE mapping for safe defaults.
+          Audit log row written for every state-change action (auth.register/login, kyc.upload, bank.create, operator.invite/accept/disable, admin.approve/reject/etc.).
+          14 provider types supported with per-type required documents matrix (REQUIRED_DOCS_BY_PROVIDER_TYPE).
+          IBAN validated as /^SA\\d{22}$/. Phones limited to 5 per provider. Submit-for-approval rejects unless all required docs + profile + bank are present.
+
+          ✅ FULL E2E SMOKE TEST PASSED (single user run, 10 sequential steps, curl-based):
+            1. POST /provider/auth/register → status=email_unverified + required_documents returned
+            2. OTP extracted from LOG_ONLY logs → POST /provider/auth/verify-email → JWT token issued
+            3. PATCH /provider/profile → profile_completeness=71
+            4. POST /profile/phones → primary phone stored
+            5. POST /kyc/documents × 3 (commercial_registration, facility_license, iban_letter) → all PENDING; missing=[]
+            6. POST /bank-account → IBAN SA…22 digits validated, bank=Al Rajhi
+            7. POST /onboarding/submit → status=pending_admin_approval
+            8. POST /operators/invite (role=pharmacist) → 5 default permissions
+            9. POST /operators/accept-invite with the log-returned invite_token → operator status=active
+            10. Admin login (existing patient app admin) → GET /admin/providers?status=pending_admin_approval (count=1) → POST /admin/providers/:id/approve → status=approved + approved_at set
+          OTP rules verified: 60s cooldown, 5-attempt cap, 10min expiry, prior ACTIVE codes invalidated on resend.
+          JWT signing uses JwtModule.registerAsync (matches main AuthModule pattern → secrets line up).
+
+frontend:
+  - task: "Provider App route group (Phase 1 UI)"
+    implemented: false
+    working: "NA"
+    file: "frontend/app/(provider)/* (to be created)"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          NOT YET BUILT. Phase 1 backend is complete and tested. Awaiting user confirmation to proceed with frontend wizard screens:
+            (provider)/_layout, auth/select-type, auth/register, auth/verify-otp, auth/login,
+            onboarding/profile, onboarding/location, onboarding/kyc, onboarding/bank, onboarding/review,
+            pending.tsx, dashboard.tsx, operators/index.tsx, operators/invite.tsx.
+
+metadata:
+  created_by: "main_agent"
+  version: "13.0-backend"
+  test_sequence: 13
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Provider Phase 1 — full E2E (Auth + KYC + Bank + Operators + Admin)"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Round 13 — Provider App Phase 1 backend implementation complete and verified end-to-end via curl smoke test (10/10 steps pass). All flows are real (no mocks, no placeholders, no fake data): Resend mailer adapter present but inactive (LOG_ONLY mode) until RESEND_API_KEY env is set. Storage layer is base64 with abstraction interface ready for S3/Cloudinary swap.
+      Frontend screens for Phase 1 still to be built (15+ screens). Awaiting user confirmation before proceeding.
+
   - task: "Radiology Module — separate catalog, lifecycle, bookings, report publishing"
     implemented: true
     working: true
@@ -2354,3 +2450,110 @@ agent_communication:
          POST /radiology/bookings without items[] → 400. Without scheduled_at → 400. POST /medical-reports without patient_id → 400.
 
       NO 500s, no missing fields, no auth leakage. Round 12 backend is production-ready.
+
+
+  - task: "Round 13 — Provider App Phase 1 (NestJS /api/v2/provider/*, /admin/providers/*, /storage/*)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/*, /app/backend/src/modules/storage/storage.module.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ROUND 13 PROVIDER APP PHASE 1 — 74/74 PASS via /app/backend_test_round13.py against http://localhost:8001/api/v2 (FastAPI proxy → NestJS 8002).
+
+          A) AUTH + OTP (/provider/auth/*):
+          ✅ POST /provider/auth/register — pharmacy returns 201 with account.status=email_unverified, required_documents=[commercial_registration, facility_license, iban_letter], otp.cooldown_seconds=60, otp.log_only=true.
+          ✅ All 14 provider_type values accepted (pharmacy, hospital, clinic, doctor, laboratory, radiology, home_care, nursing, physiotherapy, ambulance, medical_supplier, nutrition, mental_health, telemedicine).
+          ✅ Doctor returns required_documents = {national_id, medical_license, professional_cv, iban_letter}.
+          ✅ Duplicate email → 409; mismatched passwords → 400; weak password (<8 chars) → 400; letters-only password → 400; invalid email → 400; invalid provider_type → 400.
+          ✅ POST /provider/auth/send-otp within 60s → 400 'Please wait 59s before requesting a new code'.
+          ✅ OTP captured via grep on /var/log/supervisor/nestjs.out.log "OTP for <email> purpose=email_verification → 6digits".
+          ✅ POST /provider/auth/verify-email: 5 consecutive wrong codes → 6th call returns 'too many attempts — please request a new code'. Correct code → 201 with account.email_verified=true, status=email_verified, JWT token contains role='provider' (verified via b64 decode).
+          ✅ POST /provider/auth/login: valid creds → 201 + token; 5x invalid → account locks; subsequent valid login → 401 'temporarily locked'.
+          ✅ POST /provider/auth/forgot-password: nonexistent email → 200 {ok:true} (no enumeration); real email → 200 + password_reset OTP visible in logs.
+          ✅ POST /provider/auth/reset-password: wrong code → 400; correct code → 201 + token; old password no longer works; new password works.
+          ✅ GET /provider/auth/me → 200 with {account, profile, required_documents}.
+
+          B) PROFILE (/provider/profile, /provider/profile/phones):
+          ✅ GET /provider/profile returns profile doc.
+          ✅ PATCH profile with display_name_ar + address.{city,district} + geo.{lat,lng} → 200, profile_completeness=43 (numeric 0..100).
+          ✅ POST /profile/phones {type:mobile, number, is_primary:true} → 201; 5 phones allowed; 6th → 400 'max 5 phones per provider'.
+          ✅ DELETE /profile/phones/:phone_id → 200; nonexistent → 404.
+          ✅ PATCH profile with enabled_modules on pharmacy (non-hospital) → 400 'enabled_modules only allowed for hospitals/clinics'.
+
+          C) KYC (/provider/kyc/documents):
+          ✅ POST upload PNG → 201 with id.
+          ✅ Re-upload same doc_type → updates existing record (id unchanged).
+          ✅ GET /kyc/documents → {documents:[3], required:[3], missing:[]}.
+          ✅ Unsupported mime (video/mp4, image/svg+xml) → 400 'unsupported mime'.
+          ✅ >8MB decoded size (11MB base64) → 400 'file exceeds 8MB limit'.
+          ✅ Missing file → 400 'file required'.
+
+          D) BANK (/provider/banks, /provider/bank-account):
+          ✅ GET /provider/banks (no auth) → 200, exactly 13 Saudi banks (rajhi, snb, riyad, sab, alinma, bsf, jazira, anb, albilad, emiratesnbd, gib, nbk, other).
+          ✅ POST bank-account with valid IBAN SA0380000000608010167519 → 201 review_status=pending.
+          ✅ POST again with different bank → upserts, review_status reverts to pending.
+          ✅ Invalid IBAN (AE...) → 400; SA123 (too short) → 400; unknown bank_code → 400.
+
+          E) ONBOARDING SUBMIT (/provider/onboarding/submit):
+          ✅ Submit without display_name_ar → 400 'display_name_ar required'.
+          ✅ Submit with all pieces (profile + phone + city + 3 docs + bank) → 201, account.status=pending_admin_approval.
+
+          F) OPERATORS (/provider/operators/*):
+          ✅ GET /provider/operators → [] empty array initially.
+          ✅ POST /operators/invite {email, role:pharmacist} → 201 with id, invite_token_log_only, exactly 5 default permissions (account.view + 4 pharmacy.*).
+          ✅ POST invite role=owner → 400 'cannot invite as OWNER'.
+          ✅ POST duplicate email for same provider → 409 'operator with this email already exists'.
+          ✅ POST /operators/accept-invite {email, token, password} → 201, status=active.
+          ✅ PATCH /operators/:id {role:lab_technician} → 200, role updated, permissions replaced with lab tech defaults (4 perms including lab.results.publish + lab.bookings.manage).
+          ✅ POST /:id/disable → status=disabled; POST /:id/enable → status=active; DELETE /:id → {ok:true}, status=revoked.
+
+          G) ADMIN APPROVAL (/admin/providers/*) — using admin token from /auth/login (+966500000000/Admin@123):
+          ✅ GET /admin/providers?status=pending_admin_approval → 200 paginated {items, total, page, limit, pages}. Our pharmacy account appears.
+          ✅ GET /admin/providers/:id → 200 with {account, profile, documents, bank} keys.
+          ✅ POST /:id/approve → 201, status=approved, approved_at set, all documents.review_status flipped from pending → approved.
+          ✅ POST /:id/reject (different pending account) → 201, status=rejected, rejection_reason persisted.
+          ✅ POST /:id/request-changes {docs_needing_replacement:['facility_license']} → 201, status=needs_changes; the named doc's review_status flipped to needs_replacement.
+          ✅ POST /:id/suspend (on a previously approved account) → 201, status=suspended (approve→suspended transition valid).
+          ✅ Non-admin (provider token) GET /admin/providers → 403.
+
+          H) AUDIT LOGS (Mongo direct query on nabd_nestjs.provider_audit_logs):
+          ✅ All 8 required actions present: auth.register, auth.login, kyc.document_uploaded, bank.created, onboarding.submitted, operator.invited, operator.accepted, admin.provider_approved.
+
+          I) STORAGE (/storage/*):
+          ✅ POST /storage/upload with image/png base64 → 201 with {id, mime, size_bytes:69}.
+          ✅ GET /storage/:id as owner → 200 with data_base64 matching original.
+          ✅ GET /storage/:id as different provider account → 403 (visibility=private + owner_account_id mismatch enforced).
+
+          LOG_ONLY OTP MODE: INTENTIONAL — OTPs are emitted to /var/log/supervisor/nestjs.out.log as designed (RESEND_API_KEY not set). Treated as PASS per spec.
+
+          OVERALL: 74/74 PASS. No 500s, no missing fields, no auth leakage, no broken state transitions. Provider App Phase 1 backend is production-ready.
+
+agent_communication:
+    -agent: "testing"
+    -message: |
+      ✅ ROUND 13 PROVIDER APP PHASE 1 — 74/74 PASS via /app/backend_test_round13.py against http://localhost:8001/api/v2.
+
+      All 9 areas fully verified (A) Auth+OTP, (B) Profile, (C) KYC, (D) Bank, (E) Onboarding Submit, (F) Operators, (G) Admin Approval, (H) Audit Logs (Mongo), (I) Storage:
+        - 14 provider types accepted with correct required-documents matrix
+        - OTP cooldown + max-attempts + email-enumeration protection all working
+        - JWT carries role='provider' on verify-email success
+        - Account locks after 5 failed logins
+        - Password reset round-trip (forgot → reset → old fails → new works)
+        - Profile completeness, phone-cap 5, hospital-only enabled_modules guard
+        - KYC dedupe (same doc_type updates) + mime whitelist + 8MB cap
+        - 13-bank registry with SA IBAN regex validation
+        - Onboarding submit gates on all required pieces
+        - Operator invite/accept/role-change/disable/enable/revoke
+        - Admin approve/reject/needs_changes/suspend transitions correct, role guard returns 403 for non-admins
+        - provider_audit_logs has all 8 required action entries
+        - Storage owner-scoped privacy enforced
+
+      LOG_ONLY OTP behavior is INTENTIONAL (RESEND_API_KEY unset) — treated as PASS.
+
+      Ready to finalize. No backend issues found.
+
