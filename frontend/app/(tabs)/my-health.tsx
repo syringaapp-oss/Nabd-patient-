@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Activity, Droplet, Heart, Weight, FileText, Pill, FlaskConical, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { Activity, Droplet, Heart, Weight, FileText, Pill, FlaskConical, ChevronLeft, ChevronRight, Bell, Thermometer, Wind, Plus } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -19,20 +19,35 @@ export default function MyHealthTab() {
   const [orders, setOrders] = useState<any[]>([]);
   const [rxList, setRxList] = useState<any[]>([]);
   const [labBookings, setLabBookings] = useState<any[]>([]);
+  const [vitals, setVitals] = useState<Record<string, any>>({});
+  const [reminders, setReminders] = useState<any[]>([]);
+  const [homeBookings, setHomeBookings] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [o, r, l] = await Promise.all([
+      const [o, r, l, v, rem, hc] = await Promise.all([
         api.orders.mine().catch(() => []),
         api.prescriptions.mine().catch(() => []),
         api.labs.myBookings().catch(() => []),
+        api.health.vitalsLatest().catch(() => ({})),
+        api.health.reminders(true).catch(() => []),
+        api.homeCare.myBookings().catch(() => []),
       ]);
       setOrders(o || []); setRxList(r || []); setLabBookings(l || []);
+      setVitals(v || {}); setReminders(rem || []); setHomeBookings(hc || []);
     } finally { setRefreshing(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // Build unified timeline from all sources
+  const timeline = [
+    ...orders.map((o) => ({ kind: 'order', at: o.createdAt || o.updatedAt, title: (o.items || []).slice(0, 2).map((i: any) => i.name_ar).join(' • '), state: o.state, id: o.id })),
+    ...labBookings.map((b) => ({ kind: 'lab', at: b.createdAt || b.scheduled_at, title: b.items?.[0]?.name_ar, state: b.state, id: b.id })),
+    ...rxList.map((r: any) => ({ kind: 'rx', at: r.createdAt, title: `وصفة #${String(r.id).slice(0, 6)}`, state: r.state, id: r.id })),
+    ...homeBookings.map((h) => ({ kind: 'home_care', at: h.createdAt || h.scheduled_at, title: h.service_name_ar, state: h.state, id: h.id })),
+  ].filter((x) => x.at).sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 8);
 
   return (
     <ScreenGradient>
@@ -40,40 +55,54 @@ export default function MyHealthTab() {
         <Text style={styles.title}>صحتي</Text>
         <Text style={styles.sub}>{user?.full_name || ''}</Text>
 
-        {/* VITALS */}
-        <SectionTitle title={t('health.vitals.title')} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}>
+          <Text style={styles.section}>{t('health.vitals.title')}</Text>
+          <TouchableOpacity onPress={() => router.push('/health/add-reading' as any)} style={styles.addBtn}>
+            <Plus color={Theme.primary} size={14} />
+            <Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 11 }}>{t('health.vitals.add')}</Text>
+          </TouchableOpacity>
+        </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <VitalCard color={Theme.danger} icon={<Heart color={Theme.danger} size={20} />} label={t('health.vitals.bp')} value="120/80" unit="mmHg" />
-          <VitalCard color={'#F59E0B'} icon={<Droplet color={'#F59E0B'} size={20} />} label={t('health.vitals.glucose')} value="95" unit="mg/dL" />
+          <VitalCard onPress={() => router.push('/health/history?type=bp' as any)} color={Theme.danger} icon={<Heart color={Theme.danger} size={20} />} label={t('health.vitals.bp')} value={vitals.bp?.value || '—'} unit={vitals.bp?.unit || 'mmHg'} hasData={!!vitals.bp} />
+          <VitalCard onPress={() => router.push('/health/history?type=glucose' as any)} color={'#F59E0B'} icon={<Droplet color={'#F59E0B'} size={20} />} label={t('health.vitals.glucose')} value={vitals.glucose?.value || '—'} unit={vitals.glucose?.unit || 'mg/dL'} hasData={!!vitals.glucose} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-          <VitalCard color={Theme.primary} icon={<Activity color={Theme.primary} size={20} />} label={t('health.vitals.hr')} value="72" unit="bpm" />
-          <VitalCard color={Theme.accent} icon={<Weight color={Theme.accent} size={20} />} label={t('health.vitals.weight')} value="68" unit="kg" />
+          <VitalCard onPress={() => router.push('/health/history?type=heart_rate' as any)} color={Theme.primary} icon={<Activity color={Theme.primary} size={20} />} label={t('health.vitals.hr')} value={vitals.heart_rate?.value || '—'} unit={vitals.heart_rate?.unit || 'bpm'} hasData={!!vitals.heart_rate} />
+          <VitalCard onPress={() => router.push('/health/history?type=weight' as any)} color={Theme.accent} icon={<Weight color={Theme.accent} size={20} />} label={t('health.vitals.weight')} value={vitals.weight?.value || '—'} unit={vitals.weight?.unit || 'kg'} hasData={!!vitals.weight} />
         </View>
-        <TouchableOpacity style={styles.addReading}><Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 12 }}>{t('health.vitals.add')}</Text></TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          <VitalCard onPress={() => router.push('/health/history?type=temperature' as any)} color={'#EF4444'} icon={<Thermometer color={'#EF4444'} size={20} />} label={t('health.vitals.temperature.label')} value={vitals.temperature?.value || '—'} unit={vitals.temperature?.unit || '°C'} hasData={!!vitals.temperature} />
+          <VitalCard onPress={() => router.push('/health/history?type=spo2' as any)} color={'#06B6D4'} icon={<Wind color={'#06B6D4'} size={20} />} label={t('health.vitals.spo2.label')} value={vitals.spo2?.value || '—'} unit={vitals.spo2?.unit || '%'} hasData={!!vitals.spo2} />
+        </View>
 
-        {/* PRESCRIPTIONS ARCHIVE */}
-        <SectionTitle title={t('health.section.rx_archive')} />
-        {rxList.length === 0 ? (
-          <TouchableOpacity onPress={() => router.push('/pharmacy/upload' as any)}>
+        {/* MEDICATION REMINDERS */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22 }}>
+          <Text style={styles.section}>{t('health.rem.section')}</Text>
+          <TouchableOpacity onPress={() => router.push('/health/reminders' as any)} style={styles.addBtn}>
+            <Bell color={Theme.primary} size={14} />
+            <Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 11 }}>{t('health.rem.add')}</Text>
+          </TouchableOpacity>
+        </View>
+        {reminders.length === 0 ? (
+          <TouchableOpacity onPress={() => router.push('/health/reminders' as any)}>
             <GlassCard style={{ padding: 16 }}>
               <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                <View style={[styles.icBox, { backgroundColor: Theme.accentSoft }]}><FileText color={Theme.accent} size={20} /></View>
-                <Text style={{ color: Theme.text, fontSize: 13, flex: 1 }}>لا توجد وصفات بعد - ارفع وصفتك الأولى</Text>
+                <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><Bell color={Theme.success} size={20} /></View>
+                <Text style={{ color: Theme.text, fontSize: 13, flex: 1 }}>{t('health.rem.no_active')}</Text>
                 <Chevron />
               </View>
             </GlassCard>
           </TouchableOpacity>
         ) : (
           <View style={{ gap: 8 }}>
-            {rxList.slice(0, 4).map((r) => (
-              <TouchableOpacity key={r.id} activeOpacity={0.85}>
+            {reminders.slice(0, 3).map((r) => (
+              <TouchableOpacity key={r.id} onPress={() => router.push('/health/reminders' as any)} activeOpacity={0.85}>
                 <GlassCard style={{ padding: 14 }}>
                   <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={styles.icBox}><FileText color={Theme.accent} size={18} /></View>
+                    <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><Pill color={Theme.success} size={18} /></View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>وصفة #{String(r.id).slice(0, 6)} • {r.items?.length || 0} عنصر</Text>
-                      <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{r.state} • {new Date(r.createdAt || Date.now()).toLocaleDateString('ar-SA')}</Text>
+                      <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>{r.medicine_name_ar}</Text>
+                      <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{r.dose} • {(r.times || []).join(' / ')}</Text>
                     </View>
                     <Chevron />
                   </View>
@@ -83,12 +112,66 @@ export default function MyHealthTab() {
           </View>
         )}
 
+        {/* TIMELINE - unified */}
+        <Text style={styles.section}>الخط الزمني الموحد</Text>
+        {timeline.length === 0 ? (
+          <GlassCard style={{ padding: 16 }}><Text style={{ color: Theme.textMuted, fontSize: 12, textAlign: 'center' }}>ابدأ رحلتك الصحية من الصيدلية أو التحاليل</Text></GlassCard>
+        ) : (
+          <View style={{ gap: 8 }}>
+            {timeline.map((tl: any, idx) => {
+              const isOrder = tl.kind === 'order';
+              const isLab = tl.kind === 'lab';
+              const isRx = tl.kind === 'rx';
+              const isHC = tl.kind === 'home_care';
+              const color = isOrder ? Theme.success : isLab ? Theme.primary : isRx ? Theme.accent : '#F59E0B';
+              const bg = isOrder ? Theme.successSoft : isLab ? Theme.primarySoft : isRx ? Theme.accentSoft : '#FEF3C7';
+              const Icon = isOrder ? Pill : isLab ? FlaskConical : isRx ? FileText : Activity;
+              return (
+                <TouchableOpacity key={idx} onPress={() => { if (isOrder) router.push(`/order/${tl.id}` as any); }} activeOpacity={0.85}>
+                  <GlassCard style={{ padding: 12 }}>
+                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={[styles.icBox, { backgroundColor: bg, width: 38, height: 38, borderRadius: 12 }]}><Icon color={color} size={16} /></View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 12 }} numberOfLines={1}>{tl.title}</Text>
+                        <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 2 }}>{new Date(tl.at).toLocaleDateString('ar-SA')} • {tl.state}</Text>
+                      </View>
+                    </View>
+                  </GlassCard>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {/* PRESCRIPTIONS ARCHIVE */}
+        {rxList.length > 0 && (
+          <>
+            <Text style={styles.section}>{t('health.section.rx_archive')}</Text>
+            <View style={{ gap: 8 }}>
+              {rxList.slice(0, 3).map((r) => (
+                <TouchableOpacity key={r.id} activeOpacity={0.85}>
+                  <GlassCard style={{ padding: 14 }}>
+                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={[styles.icBox, { backgroundColor: Theme.accentSoft }]}><FileText color={Theme.accent} size={18} /></View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>وصفة #{String(r.id).slice(0, 6)} • {r.items?.length || 0} عنصر</Text>
+                        <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{r.state}</Text>
+                      </View>
+                      <Chevron />
+                    </View>
+                  </GlassCard>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        )}
+
         {/* LAB REPORTS */}
         {labBookings.length > 0 && (
           <>
-            <SectionTitle title={t('health.section.reports')} />
+            <Text style={styles.section}>{t('health.section.reports')}</Text>
             <View style={{ gap: 8 }}>
-              {labBookings.slice(0, 4).map((b) => (
+              {labBookings.slice(0, 3).map((b) => (
                 <TouchableOpacity key={b.id} activeOpacity={0.85}>
                   <GlassCard style={{ padding: 14 }}>
                     <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
@@ -105,55 +188,31 @@ export default function MyHealthTab() {
             </View>
           </>
         )}
-
-        {/* CURRENT MEDICATIONS (from active orders) */}
-        {orders.filter((o) => !['CANCELLED', 'DELIVERED'].includes(o.state)).length > 0 && (
-          <>
-            <SectionTitle title={t('health.section.meds')} />
-            <View style={{ gap: 8 }}>
-              {orders.filter((o) => !['CANCELLED', 'DELIVERED'].includes(o.state)).slice(0, 3).map((o) => (
-                <TouchableOpacity key={o.id} onPress={() => router.push(`/order/${o.id}` as any)} activeOpacity={0.85}>
-                  <GlassCard style={{ padding: 14 }}>
-                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><Pill color={Theme.success} size={18} /></View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>{(o.items || []).map((i: any) => i.name_ar).slice(0, 2).join(' • ')}{(o.items || []).length > 2 ? ` +${o.items.length - 2}` : ''}</Text>
-                        <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{o.state}</Text>
-                      </View>
-                      <Chevron />
-                    </View>
-                  </GlassCard>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
-        )}
       </ScrollView>
     </ScreenGradient>
   );
 }
 
-function SectionTitle({ title }: { title: string }) {
-  return <Text style={styles.section}>{title}</Text>;
-}
-
-function VitalCard({ color, icon, label, value, unit }: { color: string; icon: React.ReactNode; label: string; value: string; unit: string }) {
+function VitalCard({ color, icon, label, value, unit, onPress, hasData }: { color: string; icon: React.ReactNode; label: string; value: string; unit: string; onPress?: () => void; hasData?: boolean }) {
   return (
-    <View style={[styles.vital, { borderTopColor: color }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{icon}<Text style={styles.vitalLabel}>{label}</Text></View>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 8 }}><Text style={[styles.vitalValue, { color }]}>{value}</Text><Text style={styles.vitalUnit}>{unit}</Text></View>
-    </View>
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={[styles.vital, { borderTopColor: color, opacity: hasData ? 1 : 0.65 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{icon}<Text style={styles.vitalLabel} numberOfLines={1}>{label}</Text></View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 8 }}>
+        <Text style={[styles.vitalValue, { color: hasData ? color : Theme.textMuted }]} numberOfLines={1}>{value}</Text>
+        <Text style={styles.vitalUnit}>{unit}</Text>
+      </View>
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   title: { color: Theme.text, fontWeight: '900', fontSize: 26, paddingHorizontal: 2 },
   sub: { color: Theme.textMuted, fontSize: 13, paddingHorizontal: 2, marginTop: 4 },
-  section: { color: Theme.text, fontWeight: '900', fontSize: 16, marginTop: 22, marginBottom: 10 },
+  section: { color: Theme.text, fontWeight: '900', fontSize: 16, marginBottom: 10 },
   vital: { flex: 1, padding: 14, borderRadius: 16, backgroundColor: '#fff', borderTopWidth: 3, borderColor: Theme.borderSoft },
-  vitalLabel: { color: Theme.textMuted, fontSize: 11, fontWeight: '600' },
-  vitalValue: { fontWeight: '900', fontSize: 22 },
+  vitalLabel: { color: Theme.textMuted, fontSize: 11, fontWeight: '600', flex: 1 },
+  vitalValue: { fontWeight: '900', fontSize: 22, flexShrink: 1 },
   vitalUnit: { color: Theme.textMuted, fontSize: 11 },
-  addReading: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: Theme.primarySoft, borderStyle: 'dashed', borderWidth: 1, borderColor: Theme.primary },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: Theme.primarySoft },
   icBox: { width: 44, height: 44, borderRadius: 14, backgroundColor: Theme.accentSoft, alignItems: 'center', justifyContent: 'center' },
 });

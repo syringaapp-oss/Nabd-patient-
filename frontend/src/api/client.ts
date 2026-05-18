@@ -157,4 +157,36 @@ export const api = {
       reschedule: (id: string, slot_start: string) => request('PATCH', `/care/appointments/${id}/reschedule`, { slot_start }),
     },
   },
+  homeCare: {
+    services: (category?: string, search?: string, duration?: string) => {
+      const q = new URLSearchParams();
+      if (category) q.set('category', category);
+      if (search) q.set('search', search);
+      if (duration) q.set('duration', duration);
+      return request('GET', `/home-care/services${q.toString() ? '?' + q : ''}`);
+    },
+    categories: () => request('GET', '/home-care/categories'),
+    one: (id: string) => request('GET', `/home-care/services/${id}`),
+    book: (data: any) => request('POST', '/home-care/bookings', data),
+    myBookings: () => request('GET', '/home-care/bookings/mine'),
+    booking: (id: string) => request('GET', `/home-care/bookings/${id}`),
+    cancel: (id: string) => request('POST', `/home-care/bookings/${id}/cancel`),
+  },
+  health: {
+    vitalsLatest: () => request('GET', '/health/vitals/latest'),
+    vitals: (type?: string, limit = 100) => {
+      const q = new URLSearchParams();
+      if (type) q.set('type', type);
+      q.set('limit', String(limit));
+      return request('GET', `/health/vitals?${q}`);
+    },
+    addVital: (data: any) => request('POST', '/health/vitals', data),
+    updateVital: (id: string, data: any) => request('PATCH', `/health/vitals/${id}`, data),
+    deleteVital: (id: string) => request('DELETE', `/health/vitals/${id}`),
+    reminders: (active = true) => request('GET', `/health/reminders?active=${active ? 1 : 0}`),
+    createReminder: (data: any) => request('POST', '/health/reminders', data),
+    logReminder: (id: string, status: 'taken' | 'skipped' | 'missed', time_key = '') => request('POST', `/health/reminders/${id}/log`, { status, time_key }),
+    toggleReminder: (id: string, active: boolean) => request('PATCH', `/health/reminders/${id}`, { active }),
+    deleteReminder: (id: string) => request('DELETE', `/health/reminders/${id}`),
+  },
 };

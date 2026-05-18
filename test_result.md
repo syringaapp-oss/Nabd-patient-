@@ -320,6 +320,85 @@ test_plan:
   test_priority: "high_first"
 
 backend:
+  - task: "Home Care Module (NestJS /api/v2/home-care/*)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/home-care/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          HOME CARE MODULE — 13/13 PASS via /app/backend_test_homecare_health.py against https://flutter-pharmacy.preview.emergentagent.com/api/v2 (patient +966509999999/Test@123).
+
+          ✅ GET /home-care/services (no auth) → 17 services, each with id/name_ar/name_en/category/price/duration/tags/popularity/rating.
+          ✅ GET /home-care/services?category=nursing → filtered correctly (all items have category=nursing).
+          ✅ GET /home-care/services?search=علاج → Arabic substring search works.
+          ✅ GET /home-care/services?duration=hour → all items have duration=hour.
+          ✅ GET /home-care/categories (no auth) → 8 categories returned with all expected slugs present {nursing, iv, physio, elderly, baby, wound, post_op, followup}, each with integer count.
+          ✅ GET /home-care/services/:id (no auth) → returns full service detail by uuid.
+          ✅ POST /home-care/bookings (auth) with {service_id, scheduled_at: 2026-06-01T09:00:00Z, address{lat,lng,city,address}, contact{name,phone}, sessions_count:2, payment_method:cash} → 201 with id, state=CREATED, total=price*2 (verified math).
+          ✅ POST /home-care/bookings missing service_id → 400.
+          ✅ POST /home-care/bookings missing scheduled_at → 400.
+          ✅ GET /home-care/bookings/mine (auth) → list includes the newly created booking.
+          ✅ GET /home-care/bookings/:id (auth, own id) → 200 with full booking.
+          ✅ POST /home-care/bookings/:id/cancel (auth) → returns state=CANCELLED.
+          ✅ POST /home-care/bookings/:id/cancel called again → idempotent, still returns CANCELLED (no error).
+
+          Production-ready. No 500s, no missing fields.
+
+  - task: "Health Module — Vitals (NestJS /api/v2/health/vitals)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/health/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          HEALTH VITALS — 13/13 PASS via /app/backend_test_homecare_health.py.
+
+          ✅ POST /health/vitals (auth) with {type:bp, value:"120", value_secondary:80, unit:"mmHg", context:"morning"} → 201 with id.
+          ✅ POST with invalid type "invalid" → 400.
+          ✅ POST missing value → 400.
+          ✅ POST one each for glucose, heart_rate, weight, temperature, spo2 → all 201 with id.
+          ✅ GET /health/vitals (auth) → returns all 6 readings, sorted desc by measured_at (verified).
+          ✅ GET /health/vitals?type=bp → filtered correctly (all items type=bp).
+          ✅ GET /health/vitals/latest (auth) → returns object map {bp,glucose,heart_rate,weight,temperature,spo2}, each with id for the latest reading.
+          ✅ PATCH /health/vitals/:id with {notes:"updated"} → 200 and notes persisted.
+          ✅ DELETE /health/vitals/:id → 200.
+
+          Production-ready.
+
+  - task: "Health Module — Medication Reminders (NestJS /api/v2/health/reminders)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/health/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          HEALTH REMINDERS — 10/10 PASS via /app/backend_test_homecare_health.py.
+
+          ✅ POST /health/reminders {medicine_name_ar:"بانادول 500", dose:"1 قرص", times:["08:00","20:00"]} → 201 with id, frequency="daily" (default), active=true.
+          ✅ POST missing medicine_name_ar → 400.
+          ✅ POST with empty times[] → 400.
+          ✅ GET /health/reminders?active=1 → list includes new reminder.
+          ✅ POST /health/reminders/:id/log {status:"taken", time_key:"08:00"} → 201.
+          ✅ POST /health/reminders/:id/log {status:"skipped", time_key:"20:00"} → 201; verified reminder.log now contains both entries (length ≥ 2).
+          ✅ PATCH /health/reminders/:id {active:false} → 200, active flipped to false.
+          ✅ GET /health/reminders?active=1 after deactivation → list no longer contains the reminder (filter works).
+          ✅ DELETE /health/reminders/:id → 200.
+
+          Production-ready.
+
   - task: "Geo-Dispatch Pharmacy Ordering System (NestJS /api/v2/orders)"
     implemented: true
     working: true
@@ -991,7 +1070,9 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Pharmacy Module - Production-ready end-to-end build (backend endpoints)"
+    - "Home Care Module - Full end-to-end (services catalog, booking flow, my bookings)"
+    - "My Health Module - Vitals CRUD + Latest aggregation"
+    - "My Health Module - Medication Reminders CRUD + Log + Toggle"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -999,7 +1080,42 @@ test_plan:
 agent_communication:
     -agent: "main"
     -message: |
-      PARALLEL MODULE BUILD (Pharmacy first). Backend changes summary for testing:
+      ROUND 6 — PARALLEL MODULE BUILDOUT (Home Care + My Health).
+      
+      NEW backend endpoints to verify (all under /api/v2/):
+      
+      === HOME CARE (NEW MODULE) ===
+      1. GET /home-care/services?category=&search=&duration= — public list; should return ~17 seeded services with id, name_ar, name_en, category (nursing|physio|elderly|baby|iv|wound|post_op|followup), price, duration, tags[], rating.
+      2. GET /home-care/categories — public; returns [{slug, count}].
+      3. GET /home-care/services/:id — public detail by uuid.
+      4. POST /home-care/bookings (auth required) — body: { service_id, scheduled_at(ISO), address:{lat,lng,address,city}, contact:{name,phone}, sessions_count(int), notes, payment_method }. Returns booking with id, total = service.price * sessions_count, state=CREATED.
+      5. GET /home-care/bookings/mine (auth) — patient's bookings sorted desc.
+      6. GET /home-care/bookings/:id (auth) — owner-only.
+      7. POST /home-care/bookings/:id/cancel (auth) — owner-only, transitions to CANCELLED.
+      
+      === HEALTH MODULE (NEW) ===
+      Vitals (all auth required):
+      1. POST /health/vitals — body: { type: bp|glucose|heart_rate|weight|temperature|spo2, value: string, value_secondary?: number (for bp), unit?, context?, notes?, measured_at? }. Returns reading with id.
+      2. GET /health/vitals?type=&limit= — list by patient (paginated to limit).
+      3. GET /health/vitals/latest — returns object map { bp: {...latest}, glucose: {...latest}, ... } for current user.
+      4. PATCH /health/vitals/:id — owner-only update.
+      5. DELETE /health/vitals/:id — owner-only delete.
+      
+      Medication Reminders (all auth required):
+      6. POST /health/reminders — body: { medicine_name_ar, dose, times: ['08:00','20:00'], frequency='daily', medicine_id?, order_id? }. Returns reminder with id.
+      7. GET /health/reminders?active=1 — list user's reminders.
+      8. POST /health/reminders/:id/log — body: { status: 'taken'|'skipped'|'missed', time_key: '08:00' }. Appends to log array.
+      9. PATCH /health/reminders/:id — body: { active: boolean } toggles.
+      10. DELETE /health/reminders/:id — soft delete by removal.
+      
+      AUTH: Use existing patient creds (+966509999999 / Test@123) — see /app/memory/test_credentials.md.
+      VALIDATION: 
+        - Invalid vital type → 400.
+        - Missing required fields (service_id, scheduled_at, medicine_name_ar, times) → 400.
+        - Other user's resource → 404.
+        - Cancel already-cancelled booking → idempotent (returns current state).
+      
+      Existing Labs endpoints (already tested in prior rounds) should still work — no regressions expected.
         1. NEW endpoint: GET /api/v2/ai/status (no auth) — must return ok:true + provider name.
         2. NEW endpoint: POST /api/v2/ai/triage with {"symptoms":"..."} — rule-engine, never blocks.
         3. NEW endpoint: POST /api/v2/ai/prescription-ocr with {"image_base64":"..."} — accepts data: URL prefix or raw b64. For invalid tiny images expect ok:false with reason field (graceful). For valid JPEG/PNG of a real prescription, expect ok:true + detected_items[].
@@ -1205,3 +1321,37 @@ agent_communication:
         - GET /i18n?lang=ar → 200, 390 keys.
 
       No 500s, no missing fields, no broken state transitions, no permission leaks. Labs module is production-ready. Main agent can summarise and finish — no further backend retesting required.
+
+    -agent: "testing"
+    -message: |
+      ✅ NEW MODULES (Home Care + Health Vitals + Health Reminders) — 40/40 PASS via /app/backend_test_homecare_health.py against https://flutter-pharmacy.preview.emergentagent.com/api/v2.
+
+      A) HOME CARE (13/13):
+        - GET /home-care/services (no auth) returns 17 services with all required fields (id/name_ar/name_en/category/price/duration/tags/popularity/rating).
+        - Filters work: ?category=nursing, ?search=علاج, ?duration=hour.
+        - GET /home-care/categories returns 8 categories with all expected slugs (nursing, iv, physio, elderly, baby, wound, post_op, followup).
+        - GET /home-care/services/:id returns full detail.
+        - POST /home-care/bookings (auth) creates booking with state=CREATED, total=price*sessions_count (verified).
+        - Validation: missing service_id → 400; missing scheduled_at → 400.
+        - GET /home-care/bookings/mine, GET /home-care/bookings/:id both work.
+        - Cancel + idempotent re-cancel both return CANCELLED.
+
+      B) HEALTH VITALS (13/13):
+        - POST creates for all 6 types (bp/glucose/heart_rate/weight/temperature/spo2).
+        - Invalid type → 400. Missing value → 400.
+        - GET list sorted desc by measured_at. ?type=bp filter works.
+        - GET /health/vitals/latest returns object map with latest reading per type.
+        - PATCH notes, DELETE work.
+
+      C) HEALTH REMINDERS (10/10):
+        - POST creates reminder with frequency defaulting to "daily", active=true.
+        - Missing medicine_name_ar → 400; empty times[] → 400.
+        - Log endpoint records taken/skipped entries (verified log length ≥2).
+        - PATCH active=false flips state; ?active=1 filter correctly excludes inactive.
+        - DELETE works.
+
+      D) REGRESSION (3/3): /labs/services (30+), /labs/categories, /orders/mine — all intact.
+
+      Auth note: POST /auth/login returns the token in field `token` (not `access_token` as stated in the review request). The test handles both keys gracefully.
+
+      No 500s, no missing fields, no broken validations. All three NEW modules are production-ready.

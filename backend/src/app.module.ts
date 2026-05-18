@@ -20,6 +20,8 @@ import { DriversModule } from './modules/drivers/drivers.module';
 import { PharmacyOpsModule } from './modules/pharmacy_ops/pharmacy_ops.module';
 import { CareModule } from './modules/care/care.module';
 import { LabsModule } from './modules/labs/labs.module';
+import { HomeCareModule } from './modules/home-care/home-care.module';
+import { HealthModule } from './modules/health/health.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -50,6 +52,8 @@ import { JwtAuthGuard } from './common/auth.guard';
     PharmacyOpsModule,
     CareModule,
     LabsModule,
+    HomeCareModule,
+    HealthModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
