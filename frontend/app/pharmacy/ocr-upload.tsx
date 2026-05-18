@@ -7,9 +7,10 @@ import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
-import * as ImagePicker from 'expo-image-picker';
+import { t, tError } from '@/src/i18n';
 import * as DocumentPicker from 'expo-document-picker';
 
+import * as ImagePicker from 'expo-image-picker';
 export default function OcrUploadScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -43,15 +44,16 @@ export default function OcrUploadScreen() {
   };
 
   const runOcr = async () => {
-    if (!imageB64) { Alert.alert('تنبيه', 'يرجى رفع صورة الوصفة أولاً'); return; }
+    if (!imageB64) { Alert.alert(t('common.notice'), t('ocr.warn.upload_first')); return; }
+    if (busy) return;
     setBusy(true);
     try {
       const r: any = await api.ai.prescriptionOcr(imageB64);
-      if (!r.ok) { Alert.alert('فشل', r.error || 'تعذر استخراج البيانات. تأكد من وضوح الصورة.'); setBusy(false); return; }
+      if (!r.ok) { Alert.alert(t('common.error'), tError(r.error || 'parse_failed')); setBusy(false); return; }
       setResult(r);
       const detected = (r.items || []).map((it: any, idx: number) => ({ ...it, _id: idx, selected: (it.confidence || 0) >= 50 }));
       setItems(detected);
-    } catch (e: any) { Alert.alert('خطأ', e?.message || 'failed'); }
+    } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
     finally { setBusy(false); }
   };
 

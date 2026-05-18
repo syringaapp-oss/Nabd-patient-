@@ -7,6 +7,7 @@ import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
+import { t, tError } from '@/src/i18n';
 
 const KIND_ICON: any = { pharmacy: Pill, lab: FlaskConical, radiology: Scan, doctor: Stethoscope, home_care: HomeIcon };
 const KIND_LABEL: any = { pharmacy: 'صيدلية', lab: 'تحاليل', radiology: 'أشعة', doctor: 'استشارات', home_care: 'منزلية' };
@@ -25,15 +26,26 @@ export default function CartScreen() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  const [busy, setBusy] = useState(false);
+
   const updateQty = async (line_id: string, delta: number, curQty: number) => {
+    if (busy) return;
+    setBusy(true);
     const next = Math.max(0, curQty + delta);
-    try { const c = await api.cart.update(line_id, { qty: next }); setCart(c); } catch (e: any) { Alert.alert('خطأ', e?.message || 'failed'); }
+    try { const c = await api.cart.update(line_id, { qty: next }); setCart(c); } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+    finally { setBusy(false); }
   };
   const removeLine = async (line_id: string) => {
-    try { const c = await api.cart.remove(line_id); setCart(c); } catch (e: any) { Alert.alert('خطأ', e?.message || 'failed'); }
+    if (busy) return; setBusy(true);
+    try { const c = await api.cart.remove(line_id); setCart(c); } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+    finally { setBusy(false); }
   };
   const clearAll = async () => {
-    Alert.alert('مسح السلة', 'هل أنت متأكد؟', [{ text: 'إلغاء', style: 'cancel' }, { text: 'مسح', style: 'destructive', onPress: async () => { const c = await api.cart.clear(); setCart(c); } }]);
+    Alert.alert(t('mcart.clear.title'), t('mcart.clear.body'), [{ text: t('common.cancel'), style: 'cancel' }, { text: t('mcart.clear.title'), style: 'destructive', onPress: async () => {
+      if (busy) return; setBusy(true);
+      try { const c = await api.cart.clear(); setCart(c); } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+      finally { setBusy(false); }
+    } }]);
   };
   const checkoutAll = () => {
     if (!cart?.groups?.length) return;

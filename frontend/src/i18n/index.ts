@@ -546,6 +546,48 @@ export const FALLBACK_DICT: Record<string, Record<Lang, string>> = {
   'hp.reports': { ar: 'تقاريري الطبية ({n})', en: 'My medical reports ({n})', ur: 'رپورٹیں ({n})' },
   'hp.view_all': { ar: 'الكل ›', en: 'All ›', ur: 'سب ›' },
 
+  // ====== Error codes translated ======
+  'err.slot_taken': { ar: 'هذا الموعد محجوز للتو، يرجى اختيار وقت آخر', en: 'Slot just got booked, pick another time', ur: 'سلاٹ مصروف' },
+  'err.slot_expired': { ar: 'انتهت صلاحية هذا الموعد', en: 'This slot has expired', ur: 'سلاٹ ختم' },
+  'err.insurance_home_requires_doctor_request_or_preauth': { ar: 'يلزم رفع طلب طبيب أو موافقة تأمين للزيارة المنزلية', en: 'Upload doctor request or insurance preauth for home visit', ur: 'ڈاکٹر یا انشورنس' },
+  'err.some_services_not_home_eligible': { ar: 'بعض الخدمات لا تدعم الزيارة المنزلية', en: 'Some services don\'t support home visits', ur: 'گھر کے لیے نہیں' },
+  'err.invalid_line': { ar: 'بيانات العنصر غير مكتملة', en: 'Invalid item data', ur: 'غلط ڈیٹا' },
+  'err.no_valid_services': { ar: 'الخدمات المختارة غير صالحة', en: 'Selected services are not valid', ur: 'سروسز غلط' },
+  'err.no_emergent_key': { ar: 'خدمة OCR غير مفعّلة', en: 'OCR service not enabled', ur: 'OCR غیر فعال' },
+  'err.timeout': { ar: 'انتهت المهلة. حاول مجدداً', en: 'Request timed out. Try again', ur: 'وقت ختم' },
+  'err.parse_failed': { ar: 'تعذّر قراءة الوصفة. جرّب صورة أوضح', en: 'Could not read prescription. Try a clearer image', ur: 'پڑھا نہیں' },
+  'err.network': { ar: 'تعذّر الاتصال بالخادم', en: 'Cannot reach server', ur: 'سرور سے رابطہ نہیں' },
+  'err.unauthorized': { ar: 'انتهت الجلسة، يرجى تسجيل الدخول مجدداً', en: 'Session expired, login again', ur: 'سیشن ختم' },
+  'err.forbidden': { ar: 'لا تملك صلاحية', en: 'No permission', ur: 'اجازت نہیں' },
+  'err.not_found': { ar: 'العنصر غير موجود', en: 'Not found', ur: 'نہیں ملا' },
+  'act.saving': { ar: 'جارٍ الحفظ...', en: 'Saving...', ur: 'محفوظ...' },
+  'act.processing': { ar: 'جارٍ المعالجة...', en: 'Processing...', ur: 'پروسس...' },
+  'act.deleted': { ar: 'تم الحذف', en: 'Deleted', ur: 'حذف' },
+  'act.updated': { ar: 'تم التحديث', en: 'Updated', ur: 'اپ ڈیٹ' },
+  'act.created': { ar: 'تم الإنشاء', en: 'Created', ur: 'تخلیق' },
+};
+
+/** Translate a backend error code or message into user-friendly localized text. */
+export function tError(err: any): string {
+  if (!err) return t('err.network');
+  const msg = typeof err === 'string' ? err : (err.message || err.error || err.statusText || '');
+  const code = String(msg).toLowerCase().trim();
+  // Try direct key
+  const direct = FALLBACK_DICT[`err.${code}`];
+  if (direct) return t(`err.${code}`);
+  // Patterns
+  if (code.includes('slot_taken') || code.includes('slot taken')) return t('err.slot_taken');
+  if (code.includes('slot_expired') || code.includes('expired')) return t('err.slot_expired');
+  if (code.includes('insurance_home_requires')) return t('err.insurance_home_requires_doctor_request_or_preauth');
+  if (code.includes('not_home_eligible')) return t('err.some_services_not_home_eligible');
+  if (code.includes('unauthorized') || code.includes('401') || code.includes('missing token')) return t('err.unauthorized');
+  if (code.includes('forbidden') || code.includes('403')) return t('err.forbidden');
+  if (code.includes('not found') || code.includes('404')) return t('err.not_found');
+  if (code.includes('network') || code.includes('failed to fetch')) return t('err.network');
+  if (code.includes('timeout')) return t('err.timeout');
+  return msg || t('common.error');
+}
+
 let currentLang: Lang = DEFAULT_LANG;
 let runtimeDict: Record<string, string> = {};
 

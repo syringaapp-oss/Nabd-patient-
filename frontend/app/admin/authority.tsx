@@ -7,6 +7,7 @@ import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
+import { t, tError } from '@/src/i18n';
 
 type Tab = 'orders' | 'labs' | 'radiology' | 'log';
 
@@ -40,9 +41,11 @@ export default function AdminAuthorityScreen() {
   }, [tab]);
   useEffect(() => { load(); }, [load]);
 
+  const [executing, setExecuting] = useState(false);
   const executeAction = async () => {
-    if (!action) return;
-    if (!reason.trim()) { Alert.alert('تنبيه', 'يلزم إدخال سبب'); return; }
+    if (!action || executing) return;
+    if (!reason.trim()) { Alert.alert(t('common.notice'), t('admin.auth.reason.required')); return; }
+    setExecuting(true);
     try {
       if (action.kind === 'cancel_order') await api.adminAuthority.forceCancelOrder(action.id, reason);
       else if (action.kind === 'complete_order') await api.adminAuthority.forceCompleteOrder(action.id, reason);
@@ -52,9 +55,10 @@ export default function AdminAuthorityScreen() {
       else if (action.kind === 'cancel_rad') await api.adminAuthority.forceCancelRad(action.id, reason);
       else if (action.kind === 'complete_rad') await api.adminAuthority.forceCompleteRad(action.id, reason);
       else if (action.kind === 'override_rad_ins') await api.adminAuthority.overrideRadIns(action.id, action.status!, reason);
-      Alert.alert('تم التنفيذ', 'تم تنفيذ الإجراء بنجاح');
+      Alert.alert(t('admin.auth.done'), t('admin.auth.done'));
       setAction(null); setReason(''); load();
-    } catch (e: any) { Alert.alert('خطأ', e?.message || 'failed'); }
+    } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+    finally { setExecuting(false); }
   };
 
   const renderActions = (it: any) => {
@@ -138,8 +142,10 @@ export default function AdminAuthorityScreen() {
             <Text style={{ color: Theme.textMuted, fontSize: 12, marginBottom: 10 }}>سيتم تسجيل هذا الإجراء في سجل الإدارة بشكل دائم.</Text>
             <TextInput value={reason} onChangeText={setReason} placeholder="أدخل السبب والتفصيل" multiline style={{ borderWidth: 1, borderColor: Theme.borderSoft, borderRadius: 10, padding: 10, minHeight: 70, color: Theme.text, fontSize: 13 }} />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-              <TouchableOpacity onPress={() => setAction(null)} style={[styles.confirmBtn, { backgroundColor: Theme.bgSoft }]}><Text style={{ color: Theme.text, fontWeight: '900' }}>إلغاء</Text></TouchableOpacity>
-              <TouchableOpacity onPress={executeAction} style={[styles.confirmBtn, { backgroundColor: Theme.danger }]}><Text style={{ color: '#fff', fontWeight: '900' }}>تأكيد</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setAction(null)} style={[styles.confirmBtn, { backgroundColor: Theme.bgSoft }]}><Text style={{ color: Theme.text, fontWeight: '900' }}>{t('common.cancel')}</Text></TouchableOpacity>
+              <TouchableOpacity onPress={executeAction} disabled={executing} style={[styles.confirmBtn, { backgroundColor: Theme.danger, opacity: executing ? 0.5 : 1 }]}>
+                {executing ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900' }}>{t('act.confirm') || 'تأكيد'}</Text>}
+              </TouchableOpacity>
             </View>
           </View>
         </View>

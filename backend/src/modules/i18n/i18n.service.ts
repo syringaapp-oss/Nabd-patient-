@@ -594,6 +594,31 @@ export const DICTIONARY: Record<string, Record<Lang, string>> = {
   'hp.adh.30d': { ar: 'آخر 30 يوم', en: 'Last 30 days', ur: '30 دن' },
   'hp.vitals_latest': { ar: 'القياسات الأخيرة', en: 'Latest vitals', ur: 'آخری' },
   'hp.reports': { ar: 'تقاريري الطبية ({n})', en: 'My medical reports ({n})', ur: 'رپورٹیں ({n})' },
+
+  // ============ Booking / pharmacy / cart ERROR CODES (translated) ============
+  'err.slot_taken': { ar: 'هذا الموعد محجوز للتو، يرجى اختيار وقت آخر', en: 'Slot just got booked, pick another time', ur: 'سلاٹ ابھی مصروف ہو گیا' },
+  'err.slot_expired': { ar: 'انتهت صلاحية هذا الموعد', en: 'This slot has expired', ur: 'سلاٹ ختم' },
+  'err.insurance_home_requires_doctor_request_or_preauth': { ar: 'يلزم رفع طلب طبيب أو موافقة تأمين للزيارة المنزلية', en: 'Upload doctor request or insurance preauth for home visit', ur: 'گھر کے لیے ڈاکٹر کا حوالہ یا پری آتھ ضروری' },
+  'err.some_services_not_home_eligible': { ar: 'بعض الخدمات لا تدعم الزيارة المنزلية', en: 'Some services don\'t support home visits', ur: 'کچھ سروسز گھر کے لیے نہیں' },
+  'err.invalid_line': { ar: 'بيانات العنصر غير مكتملة', en: 'Invalid item data', ur: 'غلط ڈیٹا' },
+  'err.no_valid_services': { ar: 'الخدمات المختارة غير صالحة', en: 'Selected services are not valid', ur: 'سروسز غلط' },
+  'err.cart_empty': { ar: 'السلة فارغة', en: 'Cart is empty', ur: 'کارٹ خالی' },
+  'err.no_emergent_key': { ar: 'خدمة OCR غير مفعّلة. تواصل مع الدعم.', en: 'OCR service not enabled. Contact support.', ur: 'OCR غیر فعال' },
+  'err.timeout': { ar: 'انتهت المهلة. حاول مجدداً', en: 'Request timed out. Try again', ur: 'وقت ختم' },
+  'err.parse_failed': { ar: 'تعذّر قراءة الوصفة. جرّب صورة أوضح', en: 'Could not read prescription. Try a clearer image', ur: 'پڑھا نہیں' },
+  'err.network': { ar: 'تعذّر الاتصال بالخادم', en: 'Cannot reach server', ur: 'سرور سے رابطہ نہیں' },
+  'err.unauthorized': { ar: 'انتهت الجلسة، يرجى تسجيل الدخول مجدداً', en: 'Session expired, please login again', ur: 'سیشن ختم' },
+  'err.forbidden': { ar: 'لا تملك صلاحية لهذا الإجراء', en: 'You do not have permission', ur: 'اجازت نہیں' },
+  'err.not_found': { ar: 'العنصر غير موجود', en: 'Item not found', ur: 'موجود نہیں' },
+
+  // ============ Common action labels ============
+  'act.confirm': { ar: 'تأكيد', en: 'Confirm', ur: 'تصدیق' },
+  'act.cancel': { ar: 'إلغاء', en: 'Cancel', ur: 'منسوخ' },
+  'act.saving': { ar: 'جارٍ الحفظ...', en: 'Saving...', ur: 'محفوظ ہو رہا...' },
+  'act.processing': { ar: 'جارٍ المعالجة...', en: 'Processing...', ur: 'پروسس...' },
+  'act.deleted': { ar: 'تم الحذف', en: 'Deleted', ur: 'حذف شدہ' },
+  'act.updated': { ar: 'تم التحديث', en: 'Updated', ur: 'اپ ڈیٹ' },
+  'act.created': { ar: 'تم الإنشاء', en: 'Created', ur: 'تخلیق' },
 };
 
 @Injectable()
