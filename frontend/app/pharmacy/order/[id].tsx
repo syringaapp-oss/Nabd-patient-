@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, Package, Radio, Truck, CheckCircle2, XCircle, Clock, Building2, Pill, AlertTriangle, MessageSquare, MapPin } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
+import { DeliveryPanel } from '@/src/components/DeliveryPanel';
 import { Theme } from '@/src/theme';
 import { pharmacyApi, PharmacyOrderStateLabelAr, PharmacyAllocationStateLabelAr } from '@/src/api/pharmacy';
 
@@ -227,6 +228,8 @@ export default function PatientPharmacyOrderDetail() {
                   </View>
                   {/* Per-allocation mini timeline */}
                   <AllocMiniTimeline status={a.status} />
+                  {/* Delivery visibility panel */}
+                  <DeliveryPanel alloc={a} pharmacyName={`صيدلية #${(a.pharmacy_account_id || '').slice(0, 6)}`} />
                   {a.delivery?.courier_name && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
                       <Truck color={Theme.purple} size={12} />

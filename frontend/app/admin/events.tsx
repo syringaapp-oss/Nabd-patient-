@@ -9,7 +9,14 @@ import { Theme } from '@/src/theme';
 import { pharmacyApi } from '@/src/api/pharmacy';
 import { timeAgo, typeColor } from './index';
 
-const TYPES = ['', 'order.created', 'order.completed', 'order.cancelled', 'broadcast.sent', 'broadcast.accepted', 'broadcast.fallback_split', 'allocation.created', 'allocation.updated', 'allocation.cancelled', 'substitute.proposed', 'substitute.accepted', 'substitute.rejected'];
+const TYPES = ['', 'delivery', 'order.created', 'order.completed', 'order.cancelled', 'broadcast.sent', 'broadcast.accepted', 'broadcast.fallback_split', 'allocation.created', 'allocation.updated', 'allocation.cancelled', 'substitute.proposed', 'substitute.accepted', 'substitute.rejected'];
+
+const TYPE_LABELS: Record<string, string> = {
+  '': 'الكل',
+  'delivery': 'التوصيل فقط',
+};
+
+const DELIVERY_TYPES = new Set(['allocation.created', 'allocation.updated', 'allocation.cancelled', 'order.completed']);
 
 export default function AdminEvents() {
   const router = useRouter();
@@ -24,13 +31,16 @@ export default function AdminEvents() {
 
   const load = useCallback(async () => {
     try {
+      const isDelivery = filterType === 'delivery';
       const r = await pharmacyApi.admin.events({
-        type: filterType || undefined,
+        type: isDelivery ? undefined : (filterType || undefined),
         entity_type: filterEntity || undefined,
         entity_id: filterId.trim() || undefined,
         since_minutes: 1440, limit: 500,
       });
-      setEvents(Array.isArray(r) ? r : []);
+      let arr: any[] = Array.isArray(r) ? r : [];
+      if (isDelivery) arr = arr.filter(e => DELIVERY_TYPES.has(e.type));
+      setEvents(arr);
     } catch { setEvents([]); }
     finally { setLoading(false); setRefreshing(false); }
   }, [filterType, filterEntity, filterId]);
@@ -53,7 +63,7 @@ export default function AdminEvents() {
           contentContainerStyle={{ paddingHorizontal: 12, gap: 6 }}
           renderItem={({ item }) => (
             <TouchableOpacity onPress={() => setFilterType(item)} style={[styles.fBtn, filterType === item && styles.fActive]}>
-              <Text style={[styles.fTxt, filterType === item && { color: '#fff' }]}>{item || 'الكل'}</Text>
+              <Text style={[styles.fTxt, filterType === item && { color: '#fff' }]}>{TYPE_LABELS[item] !== undefined ? TYPE_LABELS[item] : item}</Text>
             </TouchableOpacity>
           )}
         />

@@ -8,6 +8,7 @@ import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { pharmacyApi } from '@/src/api/pharmacy';
 import { timeAgo, typeColor } from '../index';
+import { eventToDeliveryLabel } from '@/src/utils/delivery';
 
 export default function AdminTrace() {
   const router = useRouter();
@@ -56,9 +57,14 @@ export default function AdminTrace() {
                 </View>
                 <View style={{ flex: 1, paddingBottom: 12 }}>
                   <GlassCard style={{ padding: 10 } as any}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
                       <Text style={[styles.evType, { color }]}>{e.type}</Text>
                       <Text style={styles.evRole}>· {e.actor_role || 'system'}</Text>
+                      {eventToDeliveryLabel(e.type, e.reason_code) && (
+                        <View style={styles.delBadge}>
+                          <Text style={styles.delBadgeTxt}>🚚 {eventToDeliveryLabel(e.type, e.reason_code)}</Text>
+                        </View>
+                      )}
                     </View>
                     <Text style={styles.evTime}>{new Date(e.createdAt).toLocaleString('ar')} · {timeAgo(e.createdAt)}</Text>
                     {e.reason_code && <Text style={styles.evReason}>سبب: {e.reason_code}</Text>}
@@ -88,6 +94,8 @@ const styles = StyleSheet.create({
   line: { flex: 1, width: 2, backgroundColor: Theme.borderSoft, marginTop: 2 },
   evType: { fontWeight: '900', fontSize: 12 },
   evRole: { color: Theme.textSubtle, fontSize: 10 },
+  delBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, backgroundColor: Theme.purple + '20' },
+  delBadgeTxt: { color: Theme.purple, fontSize: 9, fontWeight: '900' },
   evTime: { color: Theme.textMuted, fontSize: 10, marginTop: 3 },
   evReason: { color: Theme.warning, fontSize: 11, marginTop: 3, fontWeight: '700' },
   evMeta: { color: Theme.textSubtle, fontSize: 10, marginTop: 2 },

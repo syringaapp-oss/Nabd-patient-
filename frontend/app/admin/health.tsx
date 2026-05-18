@@ -35,15 +35,28 @@ export default function AdminHealth() {
       (byOrder[oid] = byOrder[oid] || []).push(e);
     }
     const cutoff = Date.now() - 15 * 60_000;
+    const delayedCutoff = Date.now() - 30 * 60_000;
+    const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
     let stuckBroadcasts = 0, uncompletedAllocs = 0, failedOrders = 0, retryable = 0;
+    let activeDeliveries = 0, delayedDeliveries = 0, deliveredToday = 0;
     for (const [, arr] of Object.entries(byOrder)) {
       arr.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       const latest = arr[0];
       if (latest.type === 'broadcast.sent' && new Date(latest.createdAt).getTime() < cutoff) { stuckBroadcasts++; retryable++; }
       if (latest.type === 'allocation.updated' && !['order.completed', 'order.cancelled'].includes(latest.type)) uncompletedAllocs++;
       if (latest.reason_code === 'no_pharmacy_available' || latest.type === 'broadcast.fallback_split') failedOrders++;
+      // Delivery tracking
+      const allocEvents = arr.filter(e => e.entity_type === 'allocation' || e.type === 'order.completed');
+      const latestAlloc = allocEvents[0];
+      if (latestAlloc) {
+        if (latestAlloc.type === 'order.completed' && new Date(latestAlloc.createdAt) >= startOfDay) deliveredToday++;
+        else if (['allocation.created', 'allocation.updated'].includes(latestAlloc.type) && !/cancelled|rejected|expired/.test(latestAlloc.reason_code || '')) {
+          activeDeliveries++;
+          if (new Date(latestAlloc.createdAt).getTime() < delayedCutoff) delayedDeliveries++;
+        }
+      }
     }
-    return { stuckBroadcasts, uncompletedAllocs, failedOrders, retryable, totalEvents: events.length };
+    return { stuckBroadcasts, uncompletedAllocs, failedOrders, retryable, totalEvents: events.length, activeDeliveries, delayedDeliveries, deliveredToday };
   }, [events]);
 
   const runSweep = async () => {
@@ -95,6 +108,14 @@ export default function AdminHealth() {
             <Metric icon={Activity} color={Theme.warning} label="تخصيصات مفتوحة" value={stats.uncompletedAllocs} />
             <Metric icon={Wrench} color={Theme.primary} label="قابل للإعادة" value={stats.retryable} />
             <Metric icon={Activity} color={Theme.text} label="أحداث 24س" value={stats.totalEvents} />
+          </View>
+
+          <Text style={styles.section}>طبقة التوصيل</Text>
+          <View style={styles.statGrid}>
+            <Metric icon={Activity} color={Theme.purple} label="توصيلات نشطة" value={stats.activeDeliveries} />
+            <Metric icon={AlertTriangle} color={Theme.warning} label="متأخرة (>30د)" value={stats.delayedDeliveries} />
+            <Metric icon={Activity} color={Theme.success} label="وصلت اليوم" value={stats.deliveredToday} />
+            <Metric icon={Wrench} color={Theme.text} label="معدّل الإنجاز" value={stats.activeDeliveries + stats.deliveredToday > 0 ? `${Math.round((stats.deliveredToday / (stats.activeDeliveries + stats.deliveredToday)) * 100)}%` : '—'} />
           </View>
 
           <Text style={styles.section}>أدوات الإصلاح</Text>

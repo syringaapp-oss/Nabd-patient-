@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, CheckCircle2, Package, Truck, Clock, MessageSquare, Pill, XCircle } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
+import { DeliveryPanel } from '@/src/components/DeliveryPanel';
 import { Theme } from '@/src/theme';
 import { pharmacyApi, PharmacyAllocationStateLabelAr } from '@/src/api/pharmacy';
 
@@ -70,6 +71,8 @@ export default function AllocationDetailScreen() {
             )}
           </View>
         </GlassCard>
+
+        <DeliveryPanel alloc={data} />
 
         <Text style={styles.section}>الأصناف</Text>
         {(data.items || []).map((it: any) => (
