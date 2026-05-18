@@ -13,7 +13,8 @@ import { SchedulingEngineService } from './services/scheduling-engine.service';
 import { ProviderScoringService } from './services/provider-scoring.service';
 import { ProviderMatchingService } from './services/provider-matching.service';
 import { AssignmentStrategyService } from './services/assignment-strategy.service';
-import { Public, CurrentUser } from '../../common/auth.guard';
+import { Public, CurrentUser, Roles } from '../../common/auth.guard';
+import { UserRole } from '../../common/enums';
 import { OtpPurpose } from './schemas';
 
 function meta(req: any) { return { ip: req?.ip || req?.headers?.['x-forwarded-for'], ua: req?.headers?.['user-agent'] }; }
@@ -182,6 +183,7 @@ export class ProviderScoreController {
 }
 
 @Controller('admin/matching')
+@Roles(UserRole.ADMIN)
 export class AdminMatchingController {
   constructor(
     private readonly matching: ProviderMatchingService,
