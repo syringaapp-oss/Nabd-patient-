@@ -16,6 +16,7 @@ export enum ProviderType {
   DOCTOR = 'doctor',
   PHARMACY = 'pharmacy',
   HOSPITAL = 'hospital',
+  CLINIC = 'clinic',
   LAB = 'lab',
   RADIOLOGY = 'radiology',
   HOME_CARE = 'home_care',

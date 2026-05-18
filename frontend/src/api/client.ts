@@ -351,6 +351,24 @@ export const api = {
       return request('GET', `/admin/authority/actions${q.toString() ? '?' + q : ''}`);
     },
   },
+  providerOnboarding: {
+    start: (body: { phone: string; password?: string; full_name?: string; email?: string; type: string }) => request('POST', '/provider-onboarding/start', body),
+    step2: (body: any) => request('POST', '/provider-onboarding/step2', body),
+    step3: (body: any) => request('POST', '/provider-onboarding/step3', body),
+    submit: () => request('POST', '/provider-onboarding/submit', {}),
+    progress: () => request('GET', '/provider-onboarding/progress'),
+  },
+  unifiedSearch: {
+    providers: (q: { service?: string; type?: string; city?: string; home_visit?: boolean; insurance?: string }) => {
+      const params = new URLSearchParams();
+      if (q.service) params.set('service', q.service);
+      if (q.type) params.set('type', q.type);
+      if (q.city) params.set('city', q.city);
+      if (q.home_visit) params.set('home_visit', '1');
+      if (q.insurance) params.set('insurance', q.insurance);
+      return request('GET', `/search/providers${params.toString() ? '?' + params : ''}`);
+    },
+  },
   notifications2: {
     list: () => request('GET', '/notifications'),
     unread: () => request('GET', '/notifications/unread-count').catch(() => ({ count: 0 })),

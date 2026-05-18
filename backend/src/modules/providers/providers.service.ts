@@ -183,6 +183,7 @@ export class ProvidersService {
       [ProviderType.DOCTOR]: UserRole.DOCTOR,
       [ProviderType.PHARMACY]: UserRole.PHARMACY,
       [ProviderType.HOSPITAL]: UserRole.HOSPITAL,
+      [ProviderType.CLINIC]: UserRole.HOSPITAL,
       [ProviderType.LAB]: UserRole.LAB,
       [ProviderType.RADIOLOGY]: UserRole.RADIOLOGY,
       [ProviderType.HOME_CARE]: UserRole.HOME_CARE,
