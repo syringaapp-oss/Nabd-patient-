@@ -1817,6 +1817,127 @@ agent_communication:
     -message: |
       ROUND 10 BACKEND VERIFICATION — 10/10 PASS via /app/backend_test_round10.py against https://flutter-pharmacy.preview.emergentagent.com/api/v2 (patient +966509999999/Test@123).
 
+
+# ============================================================================
+# ROUND 11 — FUNCTIONAL CONSOLIDATION (Timeline + Rx Detail + Medical Profile Fix)
+# ============================================================================
+
+backend:
+  - task: "Unified Timeline aggregation endpoint /api/v2/timeline + /api/v2/timeline/summary"
+    implemented: true
+    working: true
+    file: "backend/src/modules/timeline/* (3 new files), backend/src/app.module.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+            ✅ TESTED 19/19 PASS.
+            New TimelineModule aggregates events from 9 sources:
+              orders, prescriptions, lab bookings, lab results, home-care bookings,
+              consultations, abnormal vitals, reminder logs, custom service requests.
+            Unified output shape per event:
+              { kind, id, tracking_id?, title, subtitle, status_raw, unified_status,
+                at, color, icon, links: { order_id?, prescription_id?, ... } }
+            unified_status maps all domain-specific states to:
+              pending | active | in_progress | completed | cancelled | critical
+            Query params:
+              - kinds=order,rx,lab,... (CSV filter)
+              - limit (default 80)
+              - since / until (ISO date range)
+            /timeline/summary returns count totals per domain.
+
+  - task: "FIX: Medical Profile item POST endpoints (allergies/surgeries/etc) — 500 → 201"
+    implemented: true
+    working: true
+    file: "backend/src/modules/medical-profile/medical-profile.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+            ✅ FIXED + TESTED.
+            Bug: getOrCreate() was using projection `{ _id: 0, __v: 0 }` which stripped
+            _id from the loaded doc; subsequent .save() failed with "No _id found on document!".
+            Fix: removed projection from findOne(). Now POST /api/v2/medical-profile/{allergies,
+            surgeries, chronic-diseases, long-term-medications} all return 201 OK.
+            Tested all 4 list types + DELETE for cleanup.
+
+frontend:
+  - task: "Prescription Detail Page with Refill flow"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/health/prescription/[id].tsx (new)"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+            New screen with full Rx details:
+              • Header card: tracking, state pill (with semantic color), diagnosis, doctor notes
+              • Rx image preview (handles both base64 and data: URLs)
+              • Medication list with chips: dose, frequency, duration, qty, instructions
+              • Linked entities: original appointment, fulfilled order, pharmacy
+              • Share button (native Share API / clipboard fallback for web)
+              • REFILL button: pushes all Rx items into cart (with prescription_image attached
+                automatically so user doesn't have to re-upload), navigates to /pharmacy/cart
+
+  - task: "My Health timeline switched from client-side merge to backend /api/v2/timeline"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/(tabs)/my-health.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+            Removed client-side timeline merging (was incomplete — only 4 of 9 sources).
+            Now calls api.timeline.feed({ limit: 12 }) and renders events from the unified
+            backend feed, which includes status pills, semantic colors, and click routing
+            to the correct detail screen based on `links` (Rx → /health/prescription/:id,
+            Order → /order/:id, LabResult → /health/lab-result/:id, etc.)
+
+  - task: "API client gained `timeline` namespace"
+    implemented: true
+    working: true
+    file: "frontend/src/api/client.ts"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+            Added api.timeline.feed(opts) and api.timeline.summary().
+
+metadata:
+  created_by: "main_agent"
+  version: "11.0"
+  test_sequence: 11
+  run_ui: false
+
+test_plan:
+  current_focus: []
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Round 11 complete (Timeline + Rx Detail + Medical Profile Fix).
+      Backend tests passed 19/19. Frontend changes are wired but UI verification deferred
+      to user / future round. No new bugs found.
+
+
       ✅ TEST 1 — Theme system value acceptance (PATCH /api/v2/support/settings):
          - theme="light"  → HTTP 200; GET confirms persisted theme=light
          - theme="dark"   → HTTP 200; GET confirms persisted theme=dark
