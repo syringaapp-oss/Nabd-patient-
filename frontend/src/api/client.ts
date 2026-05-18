@@ -208,4 +208,16 @@ export const api = {
     mine: (kind?: string) => request('GET', `/custom-services/mine${kind ? '?kind=' + kind : ''}`),
     one: (id: string) => request('GET', `/custom-services/${id}`),
   },
+  medicalProfile: {
+    get: () => request('GET', '/medical-profile'),
+    update: (data: any) => request('PATCH', '/medical-profile', data),
+    addChronicDisease: (item: any) => request('POST', '/medical-profile/chronic-diseases', item),
+    delChronicDisease: (id: string) => request('DELETE', `/medical-profile/chronic-diseases/${id}`),
+    addAllergy: (item: any) => request('POST', '/medical-profile/allergies', item),
+    delAllergy: (id: string) => request('DELETE', `/medical-profile/allergies/${id}`),
+    addSurgery: (item: any) => request('POST', '/medical-profile/surgeries', item),
+    delSurgery: (id: string) => request('DELETE', `/medical-profile/surgeries/${id}`),
+    addLongTermMed: (item: any) => request('POST', '/medical-profile/long-term-medications', item),
+    delLongTermMed: (id: string) => request('DELETE', `/medical-profile/long-term-medications/${id}`),
+  },
 };

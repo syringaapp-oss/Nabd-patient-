@@ -24,6 +24,7 @@ import { HomeCareModule } from './modules/home-care/home-care.module';
 import { HealthModule } from './modules/health/health.module';
 import { SupportModule } from './modules/support/support.module';
 import { CustomServicesModule } from './modules/custom-services/custom-services.module';
+import { MedicalProfileModule } from './modules/medical-profile/medical-profile.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -58,6 +59,7 @@ import { JwtAuthGuard } from './common/auth.guard';
     HealthModule,
     SupportModule,
     CustomServicesModule,
+    MedicalProfileModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

@@ -68,18 +68,29 @@ export default function MyHealthTab() {
               <Settings color={Theme.primary} size={20} />
             </TouchableOpacity>
           </View>
-          {/* QR Code patient ID */}
+          {/* QR Code patient ID — tap to fullscreen */}
           {user?.id && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderColor: Theme.borderSoft }}>
-              <View style={{ padding: 8, backgroundColor: '#fff', borderRadius: 12 }}>
-                <QRCode value={`nabd://patient/${user.id}`} size={68} backgroundColor="#fff" color={Theme.text} />
+            <TouchableOpacity onPress={() => router.push('/health/qr' as any)} activeOpacity={0.85}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderColor: Theme.borderSoft }}>
+                <View style={{ padding: 8, backgroundColor: '#fff', borderRadius: 12 }}>
+                  <QRCode value={`nabd://patient/${user.id}`} size={68} backgroundColor="#fff" color={Theme.text} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}><QrCode color={Theme.primary} size={12} /> هوية المريض الرقمية</Text>
+                  <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 4 }}>اضغط لعرض QR بحجم أكبر للمسح في المركز الطبي</Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}><QrCode color={Theme.primary} size={12} /> هوية المريض الرقمية</Text>
-                <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 4 }}>اعرض هذا الرمز في أي مركز طبي ليتم التعرف عليك سريعاً</Text>
-              </View>
-            </View>
+            </TouchableOpacity>
           )}
+          {/* Quick links: Medical Profile */}
+          <TouchableOpacity onPress={() => router.push('/health/medical-profile' as any)} activeOpacity={0.85} style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: Theme.borderSoft, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={[styles.icBox, { backgroundColor: Theme.dangerSoft || '#FEE2E2' }]}><Heart color={Theme.danger} size={18} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>الملف الطبي</Text>
+              <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>الأمراض المزمنة • الحساسية • الجراحات • الأدوية المزمنة</Text>
+            </View>
+            <Text style={{ color: Theme.primary, fontWeight: '900' }}>{isRTL() ? '‹' : '›'}</Text>
+          </TouchableOpacity>
         </GlassCard>
 
         <Text style={styles.title}>صحتي</Text>
