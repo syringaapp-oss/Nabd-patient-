@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { spawn } from 'child_process';
+import * as path from 'path';
 
 /**
- * AI assistant layer.
- * RULE: AI is assistant only. Never blocks workflows. Never overrides doctor decisions.
- * Currently STUBBED with deterministic fallbacks. Real Emergent LLM key wiring is
- * pending environment variable.
+ * AI assistant layer. Prescription OCR uses GPT-4o Vision via the Emergent
+ * universal key through a small Python worker process (`/app/backend/ocr_worker.py`).
+ * Falls back to deterministic stubs when EMERGENT_LLM_KEY is missing.
  */
 @Injectable()
 export class AiService {
@@ -45,7 +46,6 @@ export class AiService {
   }
 
   async voiceToOrder(transcript: string) {
-    // Stub: split by common keywords "أريد", "أحتاج", and find quantities
     const items: { name: string; qty: number }[] = [];
     const re = /(\d+)\s*([أ-ي a-zA-Z]+)/g;
     let m;
@@ -55,13 +55,34 @@ export class AiService {
     return { ok: true, items, raw: transcript, ai_source: 'regex_stub' };
   }
 
-  async prescriptionOcr(_imageBase64: string) {
-    // Stub: real OCR will be wired with OpenAI Vision later
-    return {
-      ok: true,
-      detected_items: [],
-      raw_text: 'OCR pending real LLM wiring',
-      ai_source: 'stub',
-    };
+  /** Real OCR via gpt-4o vision through python worker. Returns structured medication list. */
+  async prescriptionOcr(image_base64: string): Promise<any> {
+    if (!process.env.EMERGENT_LLM_KEY) {
+      return { ok: false, error: 'no_emergent_key', items: [], raw_text: '', ai_source: 'no_key' };
+    }
+    const worker = path.resolve('/app/backend/ocr_worker.py');
+    return await new Promise((resolve) => {
+      let stdout = '';
+      let stderr = '';
+      let timedOut = false;
+      const proc = spawn('python3', [worker], { env: process.env });
+      const timer = setTimeout(() => { timedOut = true; proc.kill('SIGKILL'); }, 45000);
+      proc.stdout.on('data', (d) => { stdout += d.toString(); });
+      proc.stderr.on('data', (d) => { stderr += d.toString(); });
+      proc.on('close', () => {
+        clearTimeout(timer);
+        if (timedOut) return resolve({ ok: false, error: 'timeout', items: [], raw_text: '' });
+        try {
+          const obj = JSON.parse(stdout.trim());
+          obj.ai_source = 'gpt-4o-vision';
+          return resolve(obj);
+        } catch (e: any) {
+          this.logger.warn(`OCR parse fail: ${e.message} stdout=${stdout.slice(0, 200)} stderr=${stderr.slice(0, 200)}`);
+          return resolve({ ok: false, error: 'parse_failed', stdout: stdout.slice(0, 300), stderr: stderr.slice(0, 300), items: [], raw_text: '' });
+        }
+      });
+      proc.stdin.write(JSON.stringify({ image_base64 }));
+      proc.stdin.end();
+    });
   }
 }

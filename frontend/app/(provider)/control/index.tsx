@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Package, MapPin, CalendarClock, Brain, BarChart3, ArrowRight, ChevronLeft } from 'lucide-react-native';
+import { Package, MapPin, CalendarClock, Brain, BarChart3, ArrowRight, ChevronLeft, ListPlus, Clock } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -12,6 +12,8 @@ export default function ControlCenterHub() {
   const insets = useSafeAreaInsets();
 
   const items = [
+    { href: '/(provider)/control/catalog', icon: ListPlus, color: Theme.primary, bg: Theme.primarySoft, title: 'كتالوج الخدمات (لاب/أشعة)', sub: 'إضافة/تعديل/تفعيل خدماتك' },
+    { href: '/(provider)/control/availability', icon: Clock, color: Theme.success, bg: Theme.successSoft, title: 'الجدولة والتوافر', sub: 'أيام العمل · الفترات · الإجازات · مدة المواعيد' },
     { href: '/(provider)/control/capabilities', icon: Package, color: Theme.accent, bg: Theme.accentSoft, title: 'خدماتي (المخزون/الكتالوج)', sub: 'pharmacy · lab · radiology · doctor · home_care' },
     { href: '/(provider)/control/zones', icon: MapPin, color: Theme.success, bg: Theme.successSoft, title: 'مناطق خدمتي', sub: 'Delivery zones — دائرة / مضلع' },
     { href: '/(provider)/control/schedule-slots', icon: CalendarClock, color: Theme.primary, bg: Theme.primarySoft, title: 'ساعات الدوام الأسبوعية', sub: 'slots · capacity · on/off duty' },

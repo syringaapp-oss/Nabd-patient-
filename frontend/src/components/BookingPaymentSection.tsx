@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, ActivityIndicator, Platform } from 'react-native';
-import { CreditCard, ShieldCheck, FileText, Upload, X, AlertCircle } from 'lucide-react-native';
+import { CreditCard, ShieldCheck, FileText, Upload, X, AlertCircle, Camera as CameraIcon, FileIcon } from 'lucide-react-native';
 import { Theme } from '@/src/theme';
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 
 type DocKind = 'prescription' | 'doctor_request' | 'preauth' | 'previous_report';
 
@@ -40,6 +41,25 @@ export function BookingPaymentSection({ isHome, value, onChange }: Props) {
   const pick = async (kind: DocKind) => {
     setBusy(kind);
     try {
+      // Try document picker first (PDF + images), fallback to image picker
+      const docRes = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], multiple: false, copyToCacheDirectory: true, base64: true } as any).catch(() => null);
+      if (docRes && !docRes.canceled && docRes.assets?.[0]) {
+        const a: any = docRes.assets[0];
+        let b64 = '';
+        if (a.base64) b64 = `data:${a.mimeType || 'application/octet-stream'};base64,${a.base64}`;
+        else if (a.uri?.startsWith('data:')) b64 = a.uri;
+        else if (a.uri && Platform.OS === 'web') {
+          // Fetch the file as blob and convert
+          const r = await fetch(a.uri); const blob = await r.blob();
+          b64 = await new Promise<string>((res) => { const fr = new FileReader(); fr.onloadend = () => res(String(fr.result || '')); fr.readAsDataURL(blob); });
+        }
+        if (!b64) throw new Error('cant_read_file');
+        const filename = a.name || `${kind}-${Date.now()}.${(a.mimeType || '').includes('pdf') ? 'pdf' : 'jpg'}`;
+        const docs = [...value.documents.filter(d => d.kind !== kind), { kind, url_or_b64: b64, filename }];
+        onChange({ ...value, documents: docs });
+        return;
+      }
+      // Fallback: image gallery
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) { Alert.alert('رفض الإذن', 'يلزم منح الإذن للوصول إلى المعرض'); return; }
       const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7, base64: true });

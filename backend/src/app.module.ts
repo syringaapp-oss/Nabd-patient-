@@ -33,6 +33,9 @@ import { MedicalReportsModule } from './modules/medical-reports/medical-reports.
 import { ProviderModule } from './modules/provider/provider.module';
 import { PharmacyModule } from './modules/pharmacy/pharmacy.module';
 import { StorageModule } from './modules/storage/storage.module';
+import { ServiceCatalogModule } from './modules/service-catalog/service-catalog.module';
+import { CartModule } from './modules/cart/cart.module';
+import { AdminAuthorityModule } from './modules/admin-authority/admin-authority.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -76,6 +79,9 @@ import { JwtAuthGuard } from './common/auth.guard';
     StorageModule,
     ProviderModule,
     PharmacyModule,
+    ServiceCatalogModule,
+    CartModule,
+    AdminAuthorityModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

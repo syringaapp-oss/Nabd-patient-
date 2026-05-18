@@ -83,6 +83,7 @@ export default function MyHealthTab() {
     <ScreenGradient>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 100, paddingHorizontal: 16 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={Theme.primary} />}>
         {/* PROFILE HEADER with QR + Patient ID + Settings entry */}
+        <TouchableOpacity onPress={() => router.push('/health/profile' as any)} activeOpacity={0.9}>
         <GlassCard style={{ padding: 16, marginBottom: 10 }}>
           <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 14 }}>
             <View style={styles.avatar}>
@@ -121,6 +122,20 @@ export default function MyHealthTab() {
             <Text style={{ color: Theme.primary, fontWeight: '900' }}>{isRTL() ? '‹' : '›'}</Text>
           </TouchableOpacity>
         </GlassCard>
+        </TouchableOpacity>
+
+        {/* Quick links bar: Cart + OCR + Notifications */}
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+          <TouchableOpacity onPress={() => router.push('/cart' as any)} style={[styles.icBox, { flex: 1, flexDirection: 'row', height: 44, paddingHorizontal: 10, gap: 6, backgroundColor: Theme.primarySoft }]}>
+            <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 12 }}>🛒 السلة</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/pharmacy/ocr-upload' as any)} style={[styles.icBox, { flex: 1, flexDirection: 'row', height: 44, paddingHorizontal: 10, gap: 6, backgroundColor: Theme.accentSoft }]}>
+            <Text style={{ color: Theme.accent, fontWeight: '900', fontSize: 12 }}>📋 OCR وصفة</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/notifications' as any)} style={[styles.icBox, { flex: 1, flexDirection: 'row', height: 44, paddingHorizontal: 10, gap: 6, backgroundColor: '#FEE2E2' }]}>
+            <Text style={{ color: Theme.danger, fontWeight: '900', fontSize: 12 }}>🔔 إشعارات</Text>
+          </TouchableOpacity>
+        </View>
 
         <Text style={styles.title}>صحتي</Text>
         <Text style={styles.sub}>{user?.full_name || ''}</Text>
