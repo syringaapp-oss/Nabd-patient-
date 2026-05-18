@@ -75,6 +75,18 @@ export class RadiologyOpsService implements OnModuleInit {
     if (data.location_type === 'home' && services.some((s: any) => !s.home_visit_supported)) {
       throw new BadRequestException('some_services_not_home_eligible');
     }
+    // Slot collision protection
+    const slotTime = new Date(data.scheduled_at);
+    if (slotTime.getTime() < Date.now() - 5 * 60_000) throw new BadRequestException('slot_expired');
+    if (data.provider_account_id) {
+      const slotWindow = 30 * 60_000;
+      const overlapping = await this.bkgModel.countDocuments({
+        provider_account_id: data.provider_account_id,
+        scheduled_at: { $gte: new Date(slotTime.getTime() - slotWindow), $lt: new Date(slotTime.getTime() + slotWindow) },
+        state: { $nin: [RadiologyBookingState.CANCELLED, RadiologyBookingState.REPORT_PUBLISHED] },
+      });
+      if (overlapping >= 3) throw new BadRequestException('slot_taken');
+    }
     const items = services.map((s: any) => ({ service_id: s.id, name_ar: s.name_ar, name_en: s.name_en, modality: s.modality, body_part: s.body_part, price: s.price, contrast_required: s.contrast_required, fasting_required: s.fasting_required }));
     const total = items.reduce((sum, i) => sum + (i.price || 0), 0) + (data.location_type === 'home' ? 50 : 0);
     const insurance_status = paymentMethod === 'insurance' ? 'pending' : 'none';

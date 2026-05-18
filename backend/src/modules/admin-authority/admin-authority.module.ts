@@ -1,4 +1,4 @@
-import { Module, Controller, Post, Get, Body, Param, UseGuards, Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Module, Controller, Post, Get, Body, Param, Query, UseGuards, Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JwtAuthGuard, Roles, CurrentUser } from '../../common/auth.guard';
@@ -191,7 +191,7 @@ export class AdminAuthorityController {
   @Post('providers/:id/suspend') susp(@Param('id') id: string, @Body() b: any, @CurrentUser() u: any) { return this.svc.suspendProvider(u, id, b.reason || ''); }
   @Post('providers/:id/unsuspend') unsp(@Param('id') id: string, @CurrentUser() u: any) { return this.svc.unsuspendProvider(u, id); }
 
-  @Get('actions') log(@Body() body: any) { return this.svc.listActions(body || {}); }
+  @Get('actions') log(@Query() q: any) { return this.svc.listActions({ action: q?.action, admin_id: q?.admin_id, target_type: q?.target_type, limit: q?.limit ? Number(q.limit) : undefined }); }
 }
 
 @Module({

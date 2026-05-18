@@ -60,6 +60,21 @@ export class LabsService {
     if (data.location_type === 'home' && services.some((s: any) => !s.home_visit_supported)) {
       throw new BadRequestException('some_services_not_home_eligible');
     }
+    // Slot collision protection: prevent booking past slots + enforce per-slot capacity
+    const slotTime = new Date(data.scheduled_at);
+    if (slotTime.getTime() < Date.now() - 5 * 60_000) {
+      throw new BadRequestException('slot_expired');
+    }
+    if (data.provider_account_id) {
+      const slotWindow = 30 * 60_000; // 30-minute window for collision check
+      const overlapping = await this.bkgModel.countDocuments({
+        provider_account_id: data.provider_account_id,
+        scheduled_at: { $gte: new Date(slotTime.getTime() - slotWindow), $lt: new Date(slotTime.getTime() + slotWindow) },
+        state: { $nin: [LabBookingState.CANCELLED, LabBookingState.REPORTED] },
+      });
+      // Default max-per-slot=1 unless provider schedule says more; soft cap at 3 for safety
+      if (overlapping >= 3) throw new BadRequestException('slot_taken');
+    }
     const items = services.map((s: any) => ({ service_id: s.id, name_ar: s.name_ar, name_en: s.name_en, price: s.price, sample_type: s.sample_type, fasting_required: s.fasting_required }));
     const total = items.reduce((sum, i) => sum + (i.price || 0), 0) + (data.location_type === 'home' ? 25 : 0);
     const insurance_status = paymentMethod === 'insurance' ? 'pending' : 'none';

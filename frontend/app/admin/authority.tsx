@@ -8,7 +8,7 @@ import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
 
-type Tab = 'orders' | 'labs' | 'radiology';
+type Tab = 'orders' | 'labs' | 'radiology' | 'log';
 
 export default function AdminAuthorityScreen() {
   const insets = useSafeAreaInsets();
@@ -28,8 +28,11 @@ export default function AdminAuthorityScreen() {
       } else if (tab === 'labs') {
         const r: any = await api.labs2.adminAll({});
         setItems(r || []);
-      } else {
+      } else if (tab === 'radiology') {
         const r: any = await api.radiology2.adminAll({});
+        setItems(r || []);
+      } else if (tab === 'log') {
+        const r: any = await api.adminAuthority.actionsLog({ limit: 200 });
         setItems(r || []);
       }
     } catch {}
@@ -91,7 +94,7 @@ export default function AdminAuthorityScreen() {
       </View>
 
       <View style={{ flexDirection: 'row', gap: 6, padding: 14 }}>
-        {([['orders', 'طلبات'], ['labs', 'تحاليل'], ['radiology', 'أشعة']] as [Tab, string][]).map(([k, label]) => (
+        {([['orders', 'طلبات'], ['labs', 'تحاليل'], ['radiology', 'أشعة'], ['log', 'سجل']] as [Tab, string][]).map(([k, label]) => (
           <TouchableOpacity key={k} onPress={() => setTab(k)} style={[styles.tab, tab === k && styles.tabActive]}>
             <Text style={[styles.tabTxt, tab === k && { color: '#fff' }]}>{label}</Text>
           </TouchableOpacity>
@@ -101,6 +104,18 @@ export default function AdminAuthorityScreen() {
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 30 }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
         {loading ? <ActivityIndicator color={Theme.primary} /> : items.length === 0 ? (
           <Text style={{ color: Theme.textMuted, textAlign: 'center', marginTop: 30 }}>لا توجد عناصر</Text>
+        ) : tab === 'log' ? (
+          items.slice(0, 200).map((a: any) => (
+            <GlassCard key={a.id} style={{ padding: 12, marginBottom: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ color: Theme.danger, fontWeight: '900', fontSize: 11 }}>{a.action}</Text>
+                <Text style={{ color: Theme.textMuted, fontSize: 10 }}>{new Date(a.createdAt).toLocaleString('ar-SA')}</Text>
+              </View>
+              <Text style={{ color: Theme.text, fontSize: 11, marginTop: 4 }}>{a.target_type} #{String(a.target_id).slice(-8).toUpperCase()}</Text>
+              <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 2 }}>بواسطة: {a.admin_name || a.admin_id?.slice(0, 8)}</Text>
+              {a.reason && <Text style={{ color: Theme.text, fontSize: 11, marginTop: 4, backgroundColor: Theme.bgSoft, padding: 6, borderRadius: 6 }}>{a.reason}</Text>}
+            </GlassCard>
+          ))
         ) : items.slice(0, 100).map((it: any) => (
           <GlassCard key={it.id} style={{ padding: 12, marginBottom: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

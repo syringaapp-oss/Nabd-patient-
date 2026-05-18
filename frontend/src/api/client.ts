@@ -346,6 +346,10 @@ export const api = {
     overrideRadIns: (id: string, status: 'approved' | 'rejected', reason: string) => request('POST', `/admin/authority/radiology/${id}/override-insurance`, { status, reason }),
     suspendProvider: (id: string, reason: string) => request('POST', `/admin/authority/providers/${id}/suspend`, { reason }),
     unsuspendProvider: (id: string) => request('POST', `/admin/authority/providers/${id}/unsuspend`),
+    actionsLog: (filter: { action?: string; admin_id?: string; target_type?: string; limit?: number } = {}) => {
+      const q = new URLSearchParams(Object.fromEntries(Object.entries(filter).filter(([_, v]) => v != null)) as any);
+      return request('GET', `/admin/authority/actions${q.toString() ? '?' + q : ''}`);
+    },
   },
   notifications2: {
     list: () => request('GET', '/notifications'),
