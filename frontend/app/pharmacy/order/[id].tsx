@@ -216,7 +216,7 @@ export default function PatientPharmacyOrderDetail() {
         )}
 
         {/* Chat shortcut */}
-        <TouchableOpacity onPress={() => router.push(`/(provider)/control/pharmacy/chat?order_id=${order.id}` as any)} style={[styles.actBtn, { backgroundColor: Theme.primary, marginTop: 16 }]}>
+        <TouchableOpacity onPress={() => router.push(`/pharmacy/chat?order_id=${order.id}` as any)} style={[styles.actBtn, { backgroundColor: Theme.primary, marginTop: 16 }]}>
           <MessageSquare color="#fff" size={16} />
           <Text style={styles.actTxt}>محادثات البدائل</Text>
         </TouchableOpacity>
