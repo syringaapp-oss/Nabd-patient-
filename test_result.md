@@ -2557,3 +2557,264 @@ agent_communication:
 
       Ready to finalize. No backend issues found.
 
+
+# ============================================================================
+# ROUND 14 — PROVIDER APP PHASE 1B (Dashboard + Operations Layer) — BACKEND
+# ============================================================================
+
+backend_phase_1b:
+  - task: "Provider Dashboard + Me + Availability endpoints"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/provider-dashboard.service.ts, /app/backend/src/modules/provider/provider.controllers.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Implemented endpoints (all behind provider JWT role='provider'):
+            GET  /api/v2/provider/me           → account + profile + availability
+            GET  /api/v2/provider/dashboard/stats → today_requests, pending, completed_today, in_progress, accepted_total, today_revenue, currency
+            GET  /api/v2/provider/dashboard/recent?limit=3 → latest 3 requests
+            GET  /api/v2/provider/availability → current availability
+            POST /api/v2/provider/availability → set { status: online|offline|busy|accepting_orders, note? }
+          Service: ProviderDashboardService (real Mongo aggregations, no mocks).
+        -working: true
+        -agent: "testing"
+        -comment: |
+          PHASE 1B DASHBOARD/ME/AVAILABILITY — PASS via /app/backend_test_phase_1b.py against http://localhost:8001/api/v2.
+          ✅ GET /provider/dashboard/stats initial → {today_requests:5, pending_requests:5, completed_today:0, in_progress:0, accepted_total:0, today_revenue:0, currency:'SAR'} after seed.
+          ✅ After accept→start→complete on pharmacy (amount_total=78): stats → completed_today=1, today_revenue=78, pending_requests=4.
+          ✅ GET /dashboard/recent?limit=3 → items.length=3, sorted by createdAt desc.
+          ✅ GET /availability default → status='offline'. POST /availability {status:'accepting_orders'} → status updated, last_online_at populated. GET confirms persistence.
+          ✅ GET /provider/me → {account, profile, availability:{status:'accepting_orders'}} all present.
+
+  - task: "Provider Request Engine (unified) — list/detail + state machine"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/provider-request-engine.service.ts, /app/backend/src/modules/provider/schemas/requests.schema.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Unified ProviderRequest schema with type discriminator (pharmacy|lab|radiology|doctor|home_care).
+          State machine (PROVIDER_REQUEST_TRANSITIONS):
+            pending → accepted | rejected | cancelled
+            accepted → in_progress | completed | cancelled
+            in_progress → completed | cancelled
+            rejected/completed/cancelled → terminal
+          Endpoints:
+            GET  /api/v2/provider/requests?status=&type=&limit=&offset=
+            GET  /api/v2/provider/requests/:id
+            POST /api/v2/provider/requests/:id/accept   { note?, scheduled_at? }
+            POST /api/v2/provider/requests/:id/reject   { reason?, note? }
+            POST /api/v2/provider/requests/:id/start
+            POST /api/v2/provider/requests/:id/complete
+            POST /api/v2/provider/requests/:id/cancel   { reason?, note? }
+          All transitions append timeline + provider_action_log entries and create audit log records.
+          Notifications are auto-created on every state change.
+        -working: true
+        -agent: "testing"
+        -comment: |
+          PHASE 1B REQUEST ENGINE — PASS (full state machine + permissions verified) via /app/backend_test_phase_1b.py.
+
+          LIST/DETAIL/FILTERS:
+          ✅ GET /provider/requests → total=5 after seed, items contains all 5.
+          ✅ GET /provider/requests?type=pharmacy → total=1, items[0].type='pharmacy'.
+          ✅ GET /provider/requests?status=pending → total=5 after seed.
+          ✅ GET /provider/requests/:id (owner) returns full doc.
+
+          STATE MACHINE (every transition tested):
+          ✅ pending → accepted: status='accepted', accepted_at set, timeline appended with by_role='provider', provider_action_log appended with action='accept', notification of type 'request_status' created with related_id=requestId.
+          ✅ accepted → in_progress: status='in_progress', started_at set.
+          ✅ in_progress → completed: status='completed', completed_at set; today_revenue increases by amount_total (verified: pharmacy 78 → today_revenue=78).
+          ✅ pending → rejected with {reason:'out of stock'}: status='rejected', rejection_reason='out of stock'.
+          ✅ accepted → in_progress → cancelled with {reason:'patient no-show'}: status='cancelled'.
+          ✅ Terminal guard: POST /accept on a 'completed' request → 400 BadRequest with message 'cannot transition from completed to accepted'.
+
+          PERMISSIONS:
+          ✅ GET /provider/requests without Authorization → 401.
+          ✅ Patient JWT (role='patient' via /auth/login) → /provider/requests → 403 Forbidden ('provider scope required').
+          ✅ Cross-tenant: second provider's token requesting first provider's request id → 404 (scoped by provider_account_id).
+          ✅ POST /provider/requests/non-existent-id/accept → 404 'request not found'.
+          ✅ POST /reject with empty body {} succeeds (reason optional) → status='rejected', rejection_reason=undefined.
+
+  - task: "Provider Notifications Center"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/provider-notifications.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Endpoints:
+            GET  /api/v2/provider/notifications?unread_only=true&limit=&offset= → items, total, unread_count
+            POST /api/v2/provider/notifications/:id/read
+            POST /api/v2/provider/notifications/read-all
+          Notifications are created system-side from request lifecycle (new_request, request_status, request_cancelled, admin_message).
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ GET /provider/notifications after a full lifecycle round → 12 items (5 new_request from seed + 7 request_status from transitions: pharmacy accept/start/complete, lab reject, radiology accept/start/cancel), unread_count=12.
+          ✅ POST /provider/notifications/:id/read returns {ok:true}.
+          ✅ POST /provider/notifications/read-all returns {ok:true} and subsequent GET reports unread_count=0.
+          ✅ Each request_status notification has correct related_id pointing back to the ProviderRequest.
+
+  - task: "Provider Schedule View (derived from accepted/in_progress/completed requests)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/provider-schedule.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Endpoint:
+            GET /api/v2/provider/schedule?mode=daily|weekly&from=YYYY-MM-DD
+          Returns { mode, from, to, count, days: { 'YYYY-MM-DD': [{id, type, status, scheduled_at, scheduled_slot_minutes, patient_name, summary_ar, summary_en}] } }
+          Days grouped automatically. Derived from real provider_requests in DB.
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ GET /provider/schedule?mode=weekly → shape {mode:'weekly', from, to, count, days:{...}} verified.
+          ✅ Schedule contains the completed pharmacy request (status=completed, scheduled_at +1h) AND excludes the cancelled radiology request — confirming only ACCEPTED|IN_PROGRESS|COMPLETED appear (cancelled correctly filtered out even though it was previously accepted/in_progress).
+          ✅ Entries grouped by day key 'YYYY-MM-DD' as required.
+
+  - task: "Provider Seed Service (real DB records, idempotent)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/provider/services/provider-seed.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Endpoints (auth required, role='provider'):
+            POST /api/v2/provider/seed       → creates 5 sample requests (pharmacy/lab/radiology/doctor/home_care). Idempotent.
+            POST /api/v2/provider/seed/reset → deletes all `seeded:true` requests + related notifications.
+          Each sample record is a REAL provider_requests document with proper payload matching the type:
+            - pharmacy: items[], delivery_address, prescription_required, urgent priority, scheduled +1h
+            - lab: tests[], sample_type=blood, home_collection=true, preferred_date +24h
+            - radiology: scan_type=MRI, body_part=lumbar_spine, contrast=false, preferred_date +48h
+            - doctor: consultation_type=video, symptoms[], duration_minutes=30, preferred_date +3h
+            - home_care: service_type=nursing_visit, duration_hours=4, required_skills[], preferred_date +12h
+          NO MOCKS. Real Mongo docs marked with `seeded:true` flag for safe cleanup.
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ✅ POST /provider/seed → {seeded:true, count:5, items:[...]} with all 5 types present (pharmacy/lab/radiology/doctor/home_care). Each item has status='pending', populated payload, scheduled_at, summary_ar/en, amount_total.
+          ✅ Second call to /provider/seed → {seeded:false, message:'seed data already present', items:[5]} confirming idempotency.
+          ✅ POST /provider/seed/reset → {ok:true, removed:5}. Subsequent GET /provider/requests → total=0.
+
+metadata:
+  created_by: "main_agent"
+  version: "14.0"
+  test_sequence: 14
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Provider Dashboard + Me + Availability endpoints"
+    - "Provider Request Engine (unified) — list/detail + state machine"
+    - "Provider Notifications Center"
+    - "Provider Schedule View (derived from accepted/in_progress/completed requests)"
+    - "Provider Seed Service (real DB records, idempotent)"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Phase 1B backend complete. Need full E2E backend testing of the new Provider Operational Layer.
+
+      ## Setup for testing:
+      1. Register a NEW provider via /api/v2/provider/auth/register (any provider_type, e.g. 'doctor' or 'pharmacy')
+      2. Read the OTP code from NestJS logs: tail -n 80 /var/log/supervisor/nestjs.out.log | grep -i "OTP\|code"
+         (LOG_ONLY mode is intentional — no real emails sent.)
+      3. POST /api/v2/provider/auth/verify-email with {email, code} → returns JWT with role='provider'
+      4. Use this Bearer token for all Phase 1B requests below.
+
+      ## Critical test flow (state machine):
+      A. POST /api/v2/provider/seed → creates 5 real provider_requests (idempotent)
+      B. GET /api/v2/provider/dashboard/stats → today_requests should be 5, pending 5
+      C. GET /api/v2/provider/dashboard/recent?limit=3 → 3 most recent
+      D. GET /api/v2/provider/requests → returns items array, total=5
+      E. GET /api/v2/provider/requests?type=pharmacy → 1 item
+      F. GET /api/v2/provider/requests?status=pending → 5 items
+      G. POST /api/v2/provider/requests/{id1}/accept   → status=accepted, accepted_at set, timeline+action_log entries appended, notification of type 'request_status' created
+      H. POST /api/v2/provider/requests/{id1}/start    → status=in_progress
+      I. POST /api/v2/provider/requests/{id1}/complete → status=completed, completed_at set, today_revenue increases
+      J. POST /api/v2/provider/requests/{id2}/reject {reason:"out of stock"} → status=rejected, rejection_reason set
+      K. POST /api/v2/provider/requests/{id3}/accept  →  POST /api/v2/provider/requests/{id3}/start  →  POST /api/v2/provider/requests/{id3}/cancel  → status=cancelled
+      L. POST /api/v2/provider/requests/{id1}/accept (already completed) → expect BadRequest (terminal state)
+      M. GET /api/v2/provider/dashboard/stats → counts updated correctly (completed_today=1, today_revenue>0, pending<5)
+      N. GET /api/v2/provider/schedule?mode=weekly → returns days bucket with accepted/in_progress/completed requests
+      O. GET /api/v2/provider/notifications → multiple notifications (5 new_request + multiple request_status); unread_count > 0
+      P. POST /api/v2/provider/notifications/{id}/read → returns ok:true
+      Q. POST /api/v2/provider/notifications/read-all → ok:true, then GET should return unread_count=0
+      R. GET /api/v2/provider/availability → default offline; POST /api/v2/provider/availability {"status":"accepting_orders"} → updates correctly
+      S. GET /api/v2/provider/me → returns {account, profile, availability}
+      T. POST /api/v2/provider/seed (second call) → idempotent: { seeded: false, message: 'seed data already present' }
+      U. POST /api/v2/provider/seed/reset → removes all seeded data; then GET /api/v2/provider/requests should return total=0
+
+      ## Authorization tests:
+      V. Call any /api/v2/provider/requests endpoint WITHOUT token → 401 Unauthorized
+      W. Login as a PATIENT user (role='patient' token from /api/v2/auth/login) and call /api/v2/provider/requests → 403 Forbidden (provider scope required)
+      X. Try accessing another provider's request id (cross-tenant) → 404 NotFound (scoped by provider_account_id)
+
+      ## Edge cases:
+      Y. POST /api/v2/provider/requests/non-existent-id/accept → 404
+      Z. Reject without reason still works (reason optional but recommended)
+
+      DO NOT MODIFY Phase 1A endpoints — already PASS 74/74. Only test Phase 1B.
+
+
+    -agent: "testing"
+    -message: |
+      ✅ PHASE 1B PROVIDER OPERATIONAL LAYER — 35/35 PASS via /app/backend_test_phase_1b.py against http://localhost:8001/api/v2.
+
+      Setup: Registered a fresh provider (phase1b+<rand>@test.com, provider_type=doctor), captured OTP from /var/log/supervisor/nestjs.out.log (LOG_ONLY mailer adapter), exchanged for JWT via /provider/auth/verify-email. Verified token contains role='provider'.
+
+      A. POST /provider/seed → {seeded:true, count:5} with all 5 types (pharmacy/lab/radiology/doctor/home_care). Each item has status='pending', populated payload, scheduled_at.
+      B. GET /dashboard/stats initial → today_requests=5, pending_requests=5, completed_today=0, today_revenue=0.
+      C. GET /dashboard/recent?limit=3 → 3 items sorted by createdAt desc.
+      D. GET /requests → total=5, all 5 items.
+      E. GET /requests?type=pharmacy → total=1, type='pharmacy'.
+      F. GET /requests?status=pending → total=5.
+      G. Pharmacy accept → status='accepted', accepted_at set, timeline appended (by_role='provider'), provider_action_log entry with action='accept', notification of type 'request_status' created with related_id pointing to the request.
+      H. Pharmacy start → status='in_progress', started_at set.
+      I. Pharmacy complete → status='completed', completed_at set.
+      J. GET /dashboard/stats after complete → completed_today=1, today_revenue=78 (pharmacy amount_total), pending_requests=4.
+      K. Lab reject with reason → status='rejected', rejection_reason='out of stock'.
+      L. Radiology accept→start→cancel chain works; final status='cancelled'.
+      M. Terminal accept on completed pharmacy → 400 BadRequest 'cannot transition from completed to accepted'.
+      N. GET /schedule?mode=weekly → correct shape {mode,from,to,count,days}; contains completed pharmacy, EXCLUDES cancelled radiology (only accepted|in_progress|completed visible — exactly as documented).
+      O. GET /notifications → 12 items (5 new_request from seed + 7 request_status from transitions), unread_count=12.
+      P. POST /notifications/:id/read → {ok:true}.
+      Q. POST /notifications/read-all → {ok:true}; subsequent GET reports unread_count=0.
+      R. GET /availability default='offline'; POST /availability {status:'accepting_orders'} → updated with last_online_at; GET confirms.
+      S. GET /provider/me → {account, profile, availability:{status:'accepting_orders'}}.
+      T. Second POST /provider/seed → {seeded:false, message:'seed data already present'} (idempotent).
+      U. POST /provider/seed/reset → {ok:true, removed:5}; subsequent GET /provider/requests → total=0.
+      V. GET /provider/requests without Authorization → 401.
+      W. Patient JWT (from /auth/login) → /provider/requests → 403 Forbidden 'provider scope required'.
+      X. Cross-tenant GET /provider/requests/:id with second provider token → 404 (scoped by provider_account_id).
+      Y. POST /provider/requests/non-existent-id/accept → 404.
+      Z. POST /reject with empty body {} succeeds (reason optional) → status='rejected', rejection_reason=None.
+
+      NO MOCKING used. All endpoints hit real backend (FastAPI proxy → NestJS) and persist real Mongo documents. LOG_ONLY OTP mode behaved as designed (RESEND_API_KEY not set — intentional).
+
+      No 500s, no missing fields, no auth leakage, no state machine violations. Phase 1B backend (Dashboard / Me / Availability / Requests engine / Notifications / Schedule / Seed) is production-ready. Phase 1A 74/74 was NOT re-tested (per instructions).

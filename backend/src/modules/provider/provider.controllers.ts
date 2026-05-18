@@ -3,6 +3,11 @@ import { ProviderAuthService } from './services/provider-auth.service';
 import { ProviderProfileService } from './services/provider-profile.service';
 import { ProviderOperatorsService } from './services/provider-operators.service';
 import { ProviderAdminService } from './services/provider-admin.service';
+import { ProviderRequestEngineService } from './services/provider-request-engine.service';
+import { ProviderNotificationsService } from './services/provider-notifications.service';
+import { ProviderScheduleService } from './services/provider-schedule.service';
+import { ProviderDashboardService } from './services/provider-dashboard.service';
+import { ProviderSeedService } from './services/provider-seed.service';
 import { Public, CurrentUser } from '../../common/auth.guard';
 import { OtpPurpose } from './schemas';
 
@@ -69,4 +74,51 @@ export class ProviderAdminController {
   @Post(':id/reject') reject(@CurrentUser() u: any, @Param('id') id: string, @Body() body: any) { return this.svc.reject(u, id, body); }
   @Post(':id/request-changes') needsChanges(@CurrentUser() u: any, @Param('id') id: string, @Body() body: any) { return this.svc.requestChanges(u, id, body); }
   @Post(':id/suspend') suspend(@CurrentUser() u: any, @Param('id') id: string, @Body() body: any) { return this.svc.suspend(u, id, body); }
+}
+
+// ============================================================================
+//  PHASE 1B — OPERATIONAL LAYER (Requests / Notifications / Schedule / Dashboard)
+// ============================================================================
+
+@Controller('provider/requests')
+export class ProviderRequestsController {
+  constructor(private readonly svc: ProviderRequestEngineService) {}
+  @Get() list(@CurrentUser() u: any, @Query() q: any) { return this.svc.list(u, q); }
+  @Get(':id') detail(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.detail(u, id); }
+  @Post(':id/accept') accept(@CurrentUser() u: any, @Param('id') id: string, @Body() body: any) { return this.svc.accept(u, id, body || {}); }
+  @Post(':id/reject') reject(@CurrentUser() u: any, @Param('id') id: string, @Body() body: any) { return this.svc.reject(u, id, body || {}); }
+  @Post(':id/start') start(@CurrentUser() u: any, @Param('id') id: string, @Body() body: any) { return this.svc.start(u, id, body || {}); }
+  @Post(':id/complete') complete(@CurrentUser() u: any, @Param('id') id: string, @Body() body: any) { return this.svc.complete(u, id, body || {}); }
+  @Post(':id/cancel') cancel(@CurrentUser() u: any, @Param('id') id: string, @Body() body: any) { return this.svc.cancel(u, id, body || {}); }
+}
+
+@Controller('provider/notifications')
+export class ProviderNotificationsController {
+  constructor(private readonly svc: ProviderNotificationsService) {}
+  @Get() list(@CurrentUser() u: any, @Query() q: any) { return this.svc.list(u, q); }
+  @Post(':id/read') markRead(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.markRead(u, id); }
+  @Post('read-all') markAllRead(@CurrentUser() u: any) { return this.svc.markAllRead(u); }
+}
+
+@Controller('provider/schedule')
+export class ProviderScheduleController {
+  constructor(private readonly svc: ProviderScheduleService) {}
+  @Get() view(@CurrentUser() u: any, @Query() q: any) { return this.svc.view(u, q); }
+}
+
+@Controller('provider')
+export class ProviderDashboardController {
+  constructor(
+    private readonly dash: ProviderDashboardService,
+    private readonly seedSvc: ProviderSeedService,
+  ) {}
+  @Get('me') me(@CurrentUser() u: any) { return this.dash.me(u); }
+  @Get('dashboard/stats') stats(@CurrentUser() u: any) { return this.dash.stats(u); }
+  @Get('dashboard/recent') recent(@CurrentUser() u: any, @Query('limit') limit?: string) {
+    return this.dash.recentRequests(u, parseInt(limit || '3', 10) || 3);
+  }
+  @Get('availability') getAvail(@CurrentUser() u: any) { return this.dash.getAvailability(u); }
+  @Post('availability') setAvail(@CurrentUser() u: any, @Body() body: any) { return this.dash.setAvailability(u, body); }
+  @Post('seed') seed(@CurrentUser() u: any) { return this.seedSvc.seed(u); }
+  @Post('seed/reset') seedReset(@CurrentUser() u: any) { return this.seedSvc.resetSeed(u); }
 }
