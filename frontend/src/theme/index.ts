@@ -102,10 +102,26 @@ export function useTheme() {
   return { theme: getTheme(), mode: getMode(), setMode, toggleMode };
 }
 
-// Backwards-compat — keep the named export `Theme` and `STATE_COLOR` for non-hook callers.
-// IMPORTANT: callers that don't use `useTheme()` will see only the initial Light theme; that's fine
-// because at module load we always start in Light mode by default.
-export const Theme = getTheme();
+// REACTIVE THEME — `Theme` is now a Proxy that dynamically reads from the current
+// theme on every property access. This means ALL screens that read `Theme.x` will
+// automatically reflect the current mode at render time, without needing to use the
+// `useTheme()` hook. The root `_layout` subscribes via `useTheme()` so any mode
+// change triggers a re-render cascade through the entire tree.
+export const Theme: typeof LIGHT = new Proxy({} as any, {
+  get(_t, prop: string) {
+    const active = getTheme() as any;
+    return active[prop];
+  },
+  has(_t, prop: string) {
+    return prop in (getTheme() as any);
+  },
+  ownKeys() {
+    return Reflect.ownKeys(getTheme() as any);
+  },
+  getOwnPropertyDescriptor(_t, prop: string) {
+    return Reflect.getOwnPropertyDescriptor(getTheme() as any, prop);
+  },
+});
 
 export const STATE_COLOR: Record<string, string> = {
   CREATED: '#0EA5E9',

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Calendar, Clock, Home, Building2, CheckCircle2 } from 'lucide-react-native';
+import { X, Calendar, Clock, Home, Building2, CheckCircle2, Crosshair } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
@@ -12,6 +12,7 @@ import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
+import { useGps, type Geo } from '@/src/hooks/useGps';
 
 export default function LabBooking() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,7 +25,17 @@ export default function LabBooking() {
   const [name, setName] = useState(user?.full_name || deliveryProfile.name || '');
   const [phone, setPhone] = useState(user?.phone || deliveryProfile.phone || '');
   const [address, setAddress] = useState(deliveryProfile.address || '');
+  const [geo, setGeo] = useState<Geo | null>(deliveryProfile?.lat && deliveryProfile?.lng ? { lat: deliveryProfile.lat, lng: deliveryProfile.lng, city: deliveryProfile.city } : null);
   const [booking, setBooking] = useState(false);
+  const { pick, loading: gpsLoading } = useGps();
+
+  const useCurrentLocation = async () => {
+    const g = await pick();
+    if (g) {
+      setGeo(g);
+      setAddress(g.formatted || `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`);
+    }
+  };
 
   useEffect(() => { (async () => { try { setSvc(await api.labs.one(String(id))); } catch {} })(); }, [id]);
 
@@ -42,7 +53,13 @@ export default function LabBooking() {
         items: [{ service_id: svc.id }],
         scheduled_at: whenAt.toISOString(),
         location_type: loc,
-        address: loc === 'home' ? { address, lat: deliveryProfile.lat, lng: deliveryProfile.lng, city: deliveryProfile.city } : undefined,
+        address: loc === 'home' ? {
+          address,
+          lat: geo?.lat ?? deliveryProfile.lat,
+          lng: geo?.lng ?? deliveryProfile.lng,
+          city: geo?.city ?? deliveryProfile.city,
+          district: geo?.district,
+        } : undefined,
         contact: { name, phone },
         payment_method: 'cash',
       });
@@ -117,7 +134,18 @@ export default function LabBooking() {
           <TextInput value={name} onChangeText={setName} placeholder={t('cart.guest.name')} placeholderTextColor={Theme.textSubtle} style={[styles.fieldInput, { textAlign: isRTL() ? 'right' : 'left' }]} />
           <TextInput value={phone} onChangeText={setPhone} placeholder={t('cart.guest.phone')} placeholderTextColor={Theme.textSubtle} keyboardType="phone-pad" style={[styles.fieldInput, { textAlign: isRTL() ? 'right' : 'left', marginTop: 8 }]} />
           {loc === 'home' && (
-            <TextInput value={address} onChangeText={setAddress} placeholder={t('cart.section.delivery')} placeholderTextColor={Theme.textSubtle} style={[styles.fieldInput, { textAlign: isRTL() ? 'right' : 'left', marginTop: 8 }]} />
+            <>
+              <TextInput value={address} onChangeText={setAddress} placeholder={t('cart.section.delivery')} placeholderTextColor={Theme.textSubtle} style={[styles.fieldInput, { textAlign: isRTL() ? 'right' : 'left', marginTop: 8 }]} />
+              <TouchableOpacity onPress={useCurrentLocation} disabled={gpsLoading} style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10, backgroundColor: Theme.primarySoft }}>
+                {gpsLoading ? <ActivityIndicator size="small" color={Theme.primary} /> : <Crosshair color={Theme.primary} size={16} />}
+                <Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 13 }}>{gpsLoading ? (t('gps.fetching') || 'جاري تحديد الموقع...') : (t('cart.gps.use') || 'استخدم موقعي الحالي')}</Text>
+              </TouchableOpacity>
+              {!!geo && (
+                <View style={{ marginTop: 6, padding: 8, borderRadius: 8, backgroundColor: Theme.successSoft }}>
+                  <Text style={{ color: Theme.success, fontSize: 11, fontWeight: '700' }}>📍 {geo.formatted || `${geo.lat.toFixed(5)}, ${geo.lng.toFixed(5)}`}</Text>
+                </View>
+              )}
+            </>
           )}
         </GlassCard>
       </ScrollView>

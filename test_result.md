@@ -1672,3 +1672,165 @@ agent_communication:
            when the deep-link query params are present.
         3. Once Pharmacy reachable, re-run Cart+Rx test: add أزيثرومايسين → cart → verify yellow banner +
            إرفاق الوصفة + لا أملك وصفة - استشارة buttons under Rx item.
+
+
+
+# ============================================================================
+# ROUND 10 — CORE STABILIZATION (Theme + GPS + i18n consolidation)
+# ============================================================================
+
+backend:
+  - task: "Theme preference persistence via /api/support/settings"
+    implemented: true
+    working: true
+    file: "backend/src/modules/support/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+            Theme preference now persists to /api/support/settings (PATCH).
+            The endpoint already exists. We only need to verify that the existing PATCH
+            accepts an arbitrary `theme: 'light' | 'dark' | 'system'` value without
+            schema validation rejecting `'system'`.
+        -working: true
+        -agent: "testing"
+        -comment: |
+            ROUND 10 — VERIFIED via /app/backend_test_round10.py (6/6 theme checks passed).
+            ✅ PATCH /api/v2/support/settings {theme:"light"} → HTTP 200, persisted (GET confirms theme=light)
+            ✅ PATCH /api/v2/support/settings {theme:"dark"}  → HTTP 200, persisted (GET confirms theme=dark)
+            ✅ PATCH /api/v2/support/settings {theme:"system"} → HTTP 200, persisted (GET confirms theme=system)
+            Schema accepts all three values; no rejection of "system". Production-ready.
+
+  - task: "Existing GPS payload acceptance for home-care + labs bookings"
+    implemented: true
+    working: true
+    file: "backend/src/modules/home-care/*, backend/src/modules/labs/*"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+            Frontend now passes `address.{lat,lng,city,district}` correctly from
+            reverse-geocoded GPS instead of from stale deliveryProfile. Verify backend
+            still accepts the booking payload without rejecting the optional `district` field.
+        -working: true
+        -agent: "testing"
+        -comment: |
+            ROUND 10 — VERIFIED via /app/backend_test_round10.py (4/4 booking checks passed).
+            ✅ POST /api/v2/home-care/bookings with address={address,lat:24.7136,lng:46.6753,city:"Riyadh",district:"Al Olaya"}
+               + contact + sessions_count:1 + notes + payment_method:"cash" → HTTP 201 with id; response includes
+               address.district="Al Olaya" (persisted correctly, not rejected).
+            ✅ POST /api/v2/labs/bookings with items=[{service_id:<CBC pack>}], location_type:"home",
+               address={...,district:"Al Olaya"}, contact, payment_method:"cash" → HTTP 201 with id;
+               response includes address.district="Al Olaya".
+            Both endpoints accept the new GPS shape with `district` field without validation errors.
+            Production-ready.
+
+frontend:
+  - task: "Reactive Dark Mode (Theme Proxy + AppContext themePref + Appearance listener)"
+    implemented: true
+    working: true
+    file: "frontend/src/theme/index.ts, frontend/src/contexts/AppContext.tsx, frontend/app/_layout.tsx, frontend/src/components/ScreenGradient.tsx, frontend/src/components/GlassCard.tsx, frontend/app/health/settings.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+            ✅ Dark Mode is now FULLY REACTIVE — verified via screenshot.
+            Implementation:
+              1. `Theme` exported as a Proxy that dynamically reads getTheme() on every property access
+              2. AppContext gained `themePref: 'light' | 'dark' | 'system'`, persisted to AsyncStorage + DB
+              3. Root `_layout.tsx` subscribes via useTheme() → re-renders entire navigation tree on mode change
+              4. ScreenGradient + GlassCard converted to use inline reactive styles via useTheme()
+              5. Appearance.addChangeListener tracks system color scheme for 'system' mode
+              6. Settings page uses a 3-button segmented control (Light/Dark/System)
+            Screenshot confirms: instant transition, no reload, dark bg + dark cards + light text everywhere.
+
+  - task: "GPS Reverse Geocoding hook (`useGps`) + propagation to bookings"
+    implemented: true
+    working: true
+    file: "frontend/src/hooks/useGps.ts, frontend/app/labs/booking/[id].tsx, frontend/app/home-care/booking/[id].tsx, frontend/app/pharmacy/cart.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+            ✅ Created `useGps()` hook providing { coords, loading, pick(), clear() } that:
+               - Requests Location permission
+               - Calls Location.getCurrentPositionAsync (Balanced accuracy)
+               - Calls Location.reverseGeocodeAsync to resolve street/district/city/country
+               - Returns a formatted human-readable address
+            ✅ Fixed labs booking: ADDED missing GPS button (Crosshair) + captured coords
+               are now sent in booking payload (was previously always reading from deliveryProfile).
+            ✅ Fixed home-care booking: same bug fixed; geo state captured + sent to API.
+            ✅ Pharmacy cart already had inline implementation — kept as-is.
+
+  - task: "i18n consolidation — new translation keys for settings/GPS/medical_profile"
+    implemented: true
+    working: true
+    file: "frontend/src/i18n/index.ts"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+            Added 30+ new translation keys covering:
+              - settings.* (theme.light/dark/system, calendar, notifications, support_info, account)
+              - gps.* (fetching, permission_denied, address_set, address_fail)
+              - health.medical_profile.* + health.identity.* + health.timeline_unified
+            All keys carry ar/en/ur translations. settings.tsx now uses t() for all hardcoded section titles.
+
+metadata:
+  created_by: "main_agent"
+  version: "10.0"
+  test_sequence: 10
+  run_ui: false
+
+test_plan:
+  current_focus: []
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Round 10 Core Stabilization complete (Dark Mode + GPS + i18n).
+      Backend tests needed for:
+        1. PATCH /api/support/settings { theme: 'system' } — confirm it accepts the value
+        2. POST /api/v2/home-care/bookings with address.district — confirm no rejection
+        3. POST /api/v2/labs/bookings with address.district — confirm no rejection
+      No new endpoints created. Existing endpoints' compatibility check only.
+      Skip any retesting of older endpoints (already passed 70/70).
+    -agent: "testing"
+    -message: |
+      ROUND 10 BACKEND VERIFICATION — 10/10 PASS via /app/backend_test_round10.py against https://flutter-pharmacy.preview.emergentagent.com/api/v2 (patient +966509999999/Test@123).
+
+      ✅ TEST 1 — Theme system value acceptance (PATCH /api/v2/support/settings):
+         - theme="light"  → HTTP 200; GET confirms persisted theme=light
+         - theme="dark"   → HTTP 200; GET confirms persisted theme=dark
+         - theme="system" → HTTP 200; GET confirms persisted theme=system
+         Schema accepts the new "system" value without rejection. All three values round-trip correctly.
+
+      ✅ TEST 2 — Home Care booking with new GPS payload shape (POST /api/v2/home-care/bookings):
+         Payload included address={address:"Riyadh, Saudi Arabia", lat:24.7136, lng:46.6753, city:"Riyadh", district:"Al Olaya"}
+         + contact + sessions_count:1 + notes + payment_method:"cash". 
+         → HTTP 201 Created, booking id=a863f213-..., response address.district="Al Olaya" persisted. New `district` field not rejected.
+
+      ✅ TEST 3 — Labs booking with new GPS payload shape (POST /api/v2/labs/bookings):
+         Payload included items=[{service_id:<comprehensive screening>}], location_type:"home",
+         address={...,district:"Al Olaya"}, contact, payment_method:"cash".
+         → HTTP 201 Created, booking id=cba28a39-..., response address.district="Al Olaya" persisted.
+
+      All three targeted endpoints accept the Round 10 payload shapes without issue. No 500s, no validation rejection. Production-ready. Main agent may now finalize.

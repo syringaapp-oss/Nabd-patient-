@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Calendar, Clock, MapPin, CheckCircle2, Minus, Plus, Crosshair } from 'lucide-react-native';
-import * as Location from 'expo-location';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
@@ -12,6 +11,7 @@ import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
+import { useGps, type Geo } from '@/src/hooks/useGps';
 
 export default function HomeCareBooking() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -23,24 +23,19 @@ export default function HomeCareBooking() {
   const [name, setName] = useState(user?.full_name || deliveryProfile?.name || '');
   const [phone, setPhone] = useState(user?.phone || deliveryProfile?.phone || '');
   const [address, setAddress] = useState(deliveryProfile?.address || '');
+  const [geo, setGeo] = useState<Geo | null>(deliveryProfile?.lat && deliveryProfile?.lng ? { lat: deliveryProfile.lat, lng: deliveryProfile.lng, city: deliveryProfile.city } : null);
   const [sessions, setSessions] = useState(1);
   const [notes, setNotes] = useState('');
   const [booking, setBooking] = useState(false);
-  const [gpsLoading, setGpsLoading] = useState(false);
+  const { pick, loading: gpsLoading } = useGps();
 
   const useCurrentLocation = async () => {
-    setGpsLoading(true);
-    try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== 'granted') { Alert.alert('لم يتم منح صلاحية الموقع'); return; }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const rev = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }).catch(() => []);
-      const city = rev[0]?.city || rev[0]?.region || '';
-      const street = [rev[0]?.street, rev[0]?.name, rev[0]?.district].filter(Boolean).join(' - ');
-      setAddress(street || `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
-      Alert.alert('تم تحديد موقعك', `${city} - ${street || 'إحداثيات GPS'}`);
-    } catch (e: any) { Alert.alert('تعذر تحديد الموقع', e?.message || ''); }
-    finally { setGpsLoading(false); }
+    const g = await pick();
+    if (g) {
+      setGeo(g);
+      setAddress(g.formatted || `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`);
+      Alert.alert(t('gps.address_set') || 'تم تحديد العنوان', g.formatted || '');
+    }
   };
 
   useEffect(() => { (async () => { try { setSvc(await api.homeCare.one(String(id))); } catch {} })(); }, [id]);
@@ -58,7 +53,13 @@ export default function HomeCareBooking() {
       await api.homeCare.book({
         service_id: svc.id,
         scheduled_at: date.toISOString(),
-        address: { address, lat: deliveryProfile?.lat, lng: deliveryProfile?.lng, city: deliveryProfile?.city },
+        address: {
+          address,
+          lat: geo?.lat ?? deliveryProfile?.lat,
+          lng: geo?.lng ?? deliveryProfile?.lng,
+          city: geo?.city ?? deliveryProfile?.city,
+          district: geo?.district,
+        },
         contact: { name, phone },
         sessions_count: sessions,
         notes,

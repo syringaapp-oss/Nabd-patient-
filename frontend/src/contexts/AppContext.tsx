@@ -2,7 +2,10 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, setToken, getToken } from '@/src/api/client';
 import { applyServerBundle, getLang, setLang, isRTL, Lang, SUPPORTED_LANGS } from '@/src/i18n';
-import { I18nManager } from 'react-native';
+import { I18nManager, Appearance } from 'react-native';
+import { setMode as setThemeMode, getMode as getThemeMode, ColorMode } from '@/src/theme';
+
+export type ThemePref = 'light' | 'dark' | 'system';
 
 type User = {
   id: string; full_name: string; phone: string; role: string;
@@ -38,6 +41,7 @@ type DeliveryProfile = {
 type Ctx = {
   user: User; token: string | null; booting: boolean;
   lang: Lang;
+  themePref: ThemePref;
   cart: Cart;
   // auth
   login: (phone: string, password: string) => Promise<void>;
@@ -47,6 +51,8 @@ type Ctx = {
   refresh: () => Promise<void>;
   // lang
   changeLang: (l: Lang) => Promise<void>;
+  // theme
+  changeTheme: (p: ThemePref) => Promise<void>;
   // cart
   addToCart: (item: CartItem) => void;
   addCustomItem: (data: { name_ar: string; name_en?: string; price?: number; notes?: string; image?: string; active_ingredient?: string; qty?: number }) => void;
@@ -68,12 +74,22 @@ export const useApp = () => useContext(AppCtx);
 const CART_KEY = 'nabd_cart_v2';
 const LANG_KEY = 'nabd_lang_v2';
 const PROFILE_KEY = 'nabd_delivery_profile_v1';
+const THEME_KEY = 'nabd_theme_pref_v1';
+
+function resolveMode(pref: ThemePref): ColorMode {
+  if (pref === 'system') {
+    const sys = Appearance.getColorScheme();
+    return sys === 'dark' ? 'dark' : 'light';
+  }
+  return pref;
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
   const [token, setTok] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
   const [lang, setLangState] = useState<Lang>('ar');
+  const [themePref, setThemePrefState] = useState<ThemePref>('light');
   const [cart, setCart] = useState<Cart>({ items: [], pharmacy_id: undefined });
   const [deliveryProfile, setDeliveryProfile] = useState<DeliveryProfile>({});
 
@@ -85,6 +101,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const savedLang = (await AsyncStorage.getItem(LANG_KEY)) as Lang | null;
         const l = savedLang && SUPPORTED_LANGS.includes(savedLang) ? savedLang : 'ar';
         setLang(l); setLangState(l);
+        // 1b. restore theme preference
+        const savedPref = (await AsyncStorage.getItem(THEME_KEY)) as ThemePref | null;
+        const pref: ThemePref = (savedPref === 'dark' || savedPref === 'light' || savedPref === 'system') ? savedPref : 'light';
+        setThemePrefState(pref);
+        setThemeMode(resolveMode(pref));
         // 2. force RTL when needed (web supports flip via direction style; native via I18nManager)
         try {
           const want = isRTL();
@@ -160,6 +181,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   };
 
+  // ====== Theme ======
+  const changeTheme = async (p: ThemePref) => {
+    setThemePrefState(p);
+    setThemeMode(resolveMode(p));
+    try { await AsyncStorage.setItem(THEME_KEY, p); } catch {}
+    // Persist to server via settings API (non-blocking)
+    try { await api.support.updateSettings?.({ theme: p }); } catch {}
+  };
+
+  // Watch system color scheme when pref === 'system'
+  useEffect(() => {
+    if (themePref !== 'system') return;
+    const sub = Appearance.addChangeListener(({ colorScheme }) => {
+      setThemeMode(colorScheme === 'dark' ? 'dark' : 'light');
+    });
+    return () => sub.remove();
+  }, [themePref]);
+
   // ====== Cart ======
   const addToCart = (item: CartItem) => {
     setCart((c) => {
@@ -208,14 +247,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value = useMemo(() => ({
-    user, token, booting, lang, cart,
+    user, token, booting, lang, themePref, cart,
     login, register, guestLogin, logout, refresh,
-    changeLang,
+    changeLang, changeTheme,
     addToCart, addCustomItem, updateQty, removeFromCart, setPharmacy, clearCart,
     attachPrescriptionToItem, removePrescriptionFromItem,
     cartQtyOf: (mid: string) => (cart.items.find((i) => i.medicine_id === mid)?.qty || 0),
     deliveryProfile, saveDeliveryProfile,
-  }), [user, token, booting, lang, cart, deliveryProfile]);
+  }), [user, token, booting, lang, themePref, cart, deliveryProfile]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
