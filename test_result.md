@@ -3683,3 +3683,47 @@ agent_communication:
       RECOMMENDED ACTION: Main agent fixes the one-line query, then re-run /app/backend_test_phase2a.py. Expected outcome: all 8 failing tests will pass (C6 stays SKIPPED — needs 5+ pharmacies to test MAX_SPLITS naturally). I have NOT touched any code; only diagnostics.
 
       FINAL VERDICT: PHASE_2A_FOUNDATION NEEDS_FIX (BLOCKER, single-line query bug)
+
+    -agent: "testing"
+    -message: |
+      🔴 PHASE 2A RE-TEST AFTER "BLOCKER FIX" — 30/38 PASSED. SAME 8 TESTS STILL FAILING.
+
+      The "fix" applied to /app/backend/src/modules/pharmacy/services/smart-split.service.ts line 175 is INCOMPLETE.
+
+      Current query:
+        db.provider_accounts.find({ role: 'provider', provider_type: 'pharmacy', status: 'approved' })
+
+      🔍 ROOT CAUSE (verified directly in MongoDB on nabd_nestjs DB):
+        - provider_accounts has NO `role` field anywhere (countDocuments({role:'provider'}) → 0)
+        - countDocuments({provider_type:'pharmacy', status:'approved'}) → 6 ✓ (north + east + others)
+        - countDocuments({provider_type:'pharmacy'}) → 33
+
+      So the new query returns ZERO candidates, which causes findCandidatePharmacies() to short-circuit
+      → splits=0, candidates=0, allocations=0, state=manual_review for every order.
+
+      📋 SAME 8 FAILURES AS BEFORE:
+        ❌ B5, C2, C3, C5 — smart split produces 0 candidates (root cause above)
+        ❌ D1, D1+ (no allocations exist to test) — downstream of B5
+        ❌ E2 (no east_alloc to test cross-tenant) — downstream of B5
+        ❌ H2 (pharmacy.new_allocation notification never fires) — downstream of B5
+
+      ✅ 30 PASSED: A1, A2, A3, B1, B2, B3, B4, B6, B7, C1, C2.explain, C4, C6 (skipped), C7, E1
+      (n/a—skipped due to D6 fail), E3, F1, F2, G1, H1.split_completed, I1, I2, I3, I4, REG.* — all
+      regression intact.
+
+      🛠 REQUIRED FIX (one-line, in /app/backend/src/modules/pharmacy/services/smart-split.service.ts line 175):
+        REMOVE `role: 'provider'` from the find() filter. The corrected query is:
+          db.collection('provider_accounts').find({ provider_type: 'pharmacy', status: 'approved' }).project({ id: 1 })
+
+        OR if the intent of `role: 'provider'` is to exclude patients/admins, note that this collection only
+        stores provider accounts anyway (provider_type field is the discriminator).
+
+      ⚠️ I did NOT touch the code per testing protocol (this is a functional fix, not a test-runner fix).
+      Main agent must apply the one-line edit, then re-run /app/backend_test_phase2a.py.
+
+      🔁 Expected outcome after correct fix: B5/C2/C3/C5/D*/E2/H2 will all pass (C6 stays SKIPPED — needs 5+
+      pharmacies to test MAX_SPLITS naturally; that's a seed-data limitation, not a code issue).
+
+      FINAL VERDICT: PHASE_2A_FOUNDATION STILL_NEEDS_FIX (blocker fix was applied to wrong field)
+
+
