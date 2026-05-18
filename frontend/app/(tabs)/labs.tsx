@@ -2,9 +2,10 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search as SearchIcon, X, Home, Building2, FlaskConical, Scan, Banknote, Shield, FileText, Star } from 'lucide-react-native';
+import { Search as SearchIcon, X, Home, Building2, FlaskConical, Scan, Banknote, Shield, FileText, Star, HelpCircle } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
+import CustomServiceRequestModal from '@/src/components/CustomServiceRequestModal';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
@@ -27,6 +28,7 @@ export default function LabsTab() {
   const [locMode, setLocMode] = useState<LocMode>('facility');
   const [svcKind, setSvcKind] = useState<SvcKind>('labs');
   const [payMode, setPayMode] = useState<PayMode>('cash');
+  const [showCustomRequest, setShowCustomRequest] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -163,7 +165,20 @@ export default function LabsTab() {
             ))}
           </View>
         )}
+        {/* CUSTOM SERVICE REQUEST CTA — for services not in catalog */}
+        <TouchableOpacity onPress={() => setShowCustomRequest(true)} activeOpacity={0.85}>
+          <GlassCard style={styles.customCta}>
+            <View style={styles.customCtaIcon}><HelpCircle color={Theme.primary} size={20} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>{svcKind === 'radiology' ? 'لم تجد الأشعة المطلوبة؟' : 'لم تجد التحليل المطلوب؟'}</Text>
+              <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>اطلبها مباشرة بكتابة الاسم أو إرفاق صورة الوصفة</Text>
+            </View>
+            <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13 }}>{isRTL() ? '‹' : '›'}</Text>
+          </GlassCard>
+        </TouchableOpacity>
       </ScrollView>
+
+      <CustomServiceRequestModal visible={showCustomRequest} onClose={() => setShowCustomRequest(false)} kind={svcKind === 'radiology' ? 'RADIOLOGY' : 'LAB'} />
     </ScreenGradient>
   );
 }
@@ -195,4 +210,6 @@ const styles = StyleSheet.create({
   svcName: { color: Theme.text, fontWeight: '900', fontSize: 14 },
   tag: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: Theme.bgSoft },
   tagTxt: { color: Theme.textMuted, fontSize: 10, fontWeight: '700' },
+  customCta: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, marginTop: 16, borderWidth: 1.5, borderColor: Theme.primary, borderStyle: 'dashed' },
+  customCtaIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
 });

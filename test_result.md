@@ -1065,18 +1065,14 @@ agent_communication:
 metadata:
   created_by: "main_agent"
   version: "5.0"
-  test_sequence: 7
-  run_ui: true
+  test_sequence: 8
+  run_ui: false
 
 test_plan:
   current_focus:
-    - "Pharmacy Cart: Rx upload — DIRECT camera/gallery → attach to cart item (no navigation, no OCR)"
-    - "Pharmacy Cart: Rx-required items show 2 buttons (Upload Rx / Consult Doctor) with specialty mapping"
-    - "Labs Tab: NEW UX order (Search → Packages → Home/Facility → Labs/Radiology → Cash/Insurance) + My Bookings separate page"
-    - "Labs Tab: Insurance toggle shows banner + routes to consultations when service tapped"
-    - "Home Care Tab: search placeholder updated, bookings button opens separate /home-care/bookings page"
-    - "Home Care Bookings: separate page with filters + cancel action"
-    - "Hospital Page: phone/website hidden"
+    - "Custom Service Request: backend POST/GET/admin endpoints + tracking_id (CSR-YYMM-XXXXX)"
+    - "Custom Service Request: frontend modal with image upload + Labs & Home Care CTAs"
+    - "GPS Current Location button in Home Care booking via expo-location"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"

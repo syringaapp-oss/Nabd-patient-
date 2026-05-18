@@ -23,6 +23,7 @@ import { LabsModule } from './modules/labs/labs.module';
 import { HomeCareModule } from './modules/home-care/home-care.module';
 import { HealthModule } from './modules/health/health.module';
 import { SupportModule } from './modules/support/support.module';
+import { CustomServicesModule } from './modules/custom-services/custom-services.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -56,6 +57,7 @@ import { JwtAuthGuard } from './common/auth.guard';
     HomeCareModule,
     HealthModule,
     SupportModule,
+    CustomServicesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

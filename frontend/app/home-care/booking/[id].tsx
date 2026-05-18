@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Calendar, Clock, MapPin, CheckCircle2, Minus, Plus } from 'lucide-react-native';
+import { X, Calendar, Clock, MapPin, CheckCircle2, Minus, Plus, Crosshair } from 'lucide-react-native';
+import * as Location from 'expo-location';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
@@ -25,6 +26,22 @@ export default function HomeCareBooking() {
   const [sessions, setSessions] = useState(1);
   const [notes, setNotes] = useState('');
   const [booking, setBooking] = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+
+  const useCurrentLocation = async () => {
+    setGpsLoading(true);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted') { Alert.alert('لم يتم منح صلاحية الموقع'); return; }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const rev = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }).catch(() => []);
+      const city = rev[0]?.city || rev[0]?.region || '';
+      const street = [rev[0]?.street, rev[0]?.name, rev[0]?.district].filter(Boolean).join(' - ');
+      setAddress(street || `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`);
+      Alert.alert('تم تحديد موقعك', `${city} - ${street || 'إحداثيات GPS'}`);
+    } catch (e: any) { Alert.alert('تعذر تحديد الموقع', e?.message || ''); }
+    finally { setGpsLoading(false); }
+  };
 
   useEffect(() => { (async () => { try { setSvc(await api.homeCare.one(String(id))); } catch {} })(); }, [id]);
 
@@ -109,6 +126,9 @@ export default function HomeCareBooking() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
               <MapPin color={Theme.primary} size={16} />
               <TextInput value={address} onChangeText={setAddress} placeholder={t('cart.section.delivery')} placeholderTextColor={Theme.textSubtle} style={[styles.fieldInput, { textAlign: isRTL() ? 'right' : 'left', flex: 1 }]} />
+              <TouchableOpacity onPress={useCurrentLocation} disabled={gpsLoading} style={styles.gpsBtn} hitSlop={6}>
+                <Crosshair color={Theme.primary} size={16} />
+              </TouchableOpacity>
             </View>
             <TextInput value={notes} onChangeText={setNotes} placeholder={t('health.add.notes')} placeholderTextColor={Theme.textSubtle} multiline style={[styles.fieldInput, { textAlign: isRTL() ? 'right' : 'left', marginTop: 8, minHeight: 60 }]} />
           </GlassCard>
@@ -138,5 +158,6 @@ const styles = StyleSheet.create({
   section: { color: Theme.text, fontWeight: '900', fontSize: 14, marginTop: 18, marginBottom: 8 },
   fieldInput: { color: Theme.text, fontSize: 13, paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, backgroundColor: Theme.bgSoft },
   qtyBtn: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.primarySoft },
+  gpsBtn: { width: 38, height: 38, borderRadius: 10, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
   bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 14, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderColor: Theme.borderSoft },
 });

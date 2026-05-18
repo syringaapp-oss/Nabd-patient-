@@ -203,4 +203,9 @@ export const api = {
     one: (id: string) => request('GET', `/lab-results/${id}`),
     create: (data: any) => request('POST', '/lab-results', data),
   },
+  customServices: {
+    create: (data: any) => request('POST', '/custom-services', data),
+    mine: (kind?: string) => request('GET', `/custom-services/mine${kind ? '?kind=' + kind : ''}`),
+    one: (id: string) => request('GET', `/custom-services/${id}`),
+  },
 };

@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Heart, Stethoscope, Baby, UserCheck, Calendar, Search as SearchIcon, X, Star, Clock } from 'lucide-react-native';
+import { Heart, Stethoscope, Baby, UserCheck, Calendar, Search as SearchIcon, X, Star, Clock, HelpCircle } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
+import CustomServiceRequestModal from '@/src/components/CustomServiceRequestModal';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
@@ -31,6 +32,7 @@ export default function HomeCareTab() {
   const [bookings, setBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [showCustomRequest, setShowCustomRequest] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -131,7 +133,21 @@ export default function HomeCareTab() {
             ))}
           </View>
         )}
+
+        {/* CUSTOM SERVICE REQUEST CTA */}
+        <TouchableOpacity onPress={() => setShowCustomRequest(true)} activeOpacity={0.85}>
+          <GlassCard style={styles.customCta}>
+            <View style={styles.customCtaIcon}><HelpCircle color={Theme.primary} size={20} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>لم تجد الخدمة المطلوبة؟</Text>
+              <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>اطلبها مباشرة بكتابة الاسم أو إرفاق صورة الوصفة</Text>
+            </View>
+            <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13 }}>{isRTL() ? '‹' : '›'}</Text>
+          </GlassCard>
+        </TouchableOpacity>
       </ScrollView>
+
+      <CustomServiceRequestModal visible={showCustomRequest} onClose={() => setShowCustomRequest(false)} kind="HOME_CARE" />
     </ScreenGradient>
   );
 }
@@ -157,4 +173,6 @@ const styles = StyleSheet.create({
   bookBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: Theme.primary },
   bookTxt: { color: '#fff', fontWeight: '900', fontSize: 12 },
   bookIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  customCta: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, marginTop: 16, borderWidth: 1.5, borderColor: Theme.primary, borderStyle: 'dashed' },
+  customCtaIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
 });
