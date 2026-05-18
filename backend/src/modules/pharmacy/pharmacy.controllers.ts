@@ -80,10 +80,15 @@ export class AdminPharmacyController {
     private seedSvc: PharmacySeedService,
     private split: SmartSplitService,
     private allocs: PharmacyAllocationService,
+    private broadcast: PharmacyBroadcastService,
   ) {}
   @Post('seed') seed(@CurrentUser() u: any) { return this.seedSvc.seed(u); }
   @Post('seed/sample-order') sampleOrder(@CurrentUser() u: any, @Body() b: any) { return this.seedSvc.seedSampleOrder(b?.patient_account_id || u.id); }
-  @Post('split/:orderId') manualSplit(@Param('orderId') id: string) { return this.split.runForOrder(id); }
+  @Post('split/:orderId') async manualSplit(@Param('orderId') id: string) {
+    // Backward-compat: if order is in broadcasting state, route to broadcast fallback.
+    try { return await this.split.runForOrder(id); }
+    catch (e: any) { if (String(e?.message || '').includes('order_not_splittable')) return this.broadcast.fallbackSplit(id); throw e; }
+  }
   @Post('expire-stale-allocations') expireStale() { return this.allocs.expireStale(); }
 }
 
