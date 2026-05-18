@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search as SearchIcon, ShoppingCart, X, Truck, Upload, Camera, RotateCcw, Plus, Minus } from 'lucide-react-native';
+import { Search as SearchIcon, ShoppingCart, X, Truck, Upload, Camera, RotateCcw, Plus, Minus, ScanLine } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -108,6 +108,10 @@ export default function PharmacyTab() {
               <TouchableOpacity onPress={() => { setQ(''); setSuggestions(null); }} hitSlop={8}><X color={Theme.textMuted} size={16} /></TouchableOpacity>
             )}
             <View style={{ width: 6 }} />
+            <TouchableOpacity onPress={() => router.push('/pharmacy/scan' as any)} style={styles.iconCircle} accessibilityLabel="مسح الباركود">
+              <ScanLine color={Theme.primary} size={18} />
+            </TouchableOpacity>
+            <View style={{ width: 4 }} />
             <TouchableOpacity onPress={() => router.push('/pharmacy/image-search' as any)} style={styles.iconCircle} accessibilityLabel={t('pharmacy.action.image_search')}>
               <Camera color={Theme.primary} size={18} />
             </TouchableOpacity>

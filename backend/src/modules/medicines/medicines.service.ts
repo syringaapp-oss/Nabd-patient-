@@ -35,6 +35,22 @@ export class MedicinesService {
     ).sort({ usage_count: -1 }).limit(10);
   }
 
+  /** Lookup medicine by exact barcode (EAN13/UPC/etc). Returns first match or null. */
+  async byBarcode(code: string) {
+    const c = (code || '').trim();
+    if (!c) return null;
+    const doc = await this.model.findOne({ barcode: c }, { _id: 0, __v: 0 }).lean();
+    if (doc) return { found: true, source: 'catalog', medicine: doc };
+    // Fallback: try to match the code as a fuzzy partial search on name/ingredient
+    // (some pharmacies use internal codes/SKUs that aren't real GTINs)
+    const fuzzy = await this.model.findOne(
+      { $or: [{ name_en: { $regex: c, $options: 'i' } }, { active_ingredient: { $regex: c, $options: 'i' } }] },
+      { _id: 0, __v: 0 },
+    ).lean();
+    if (fuzzy) return { found: true, source: 'fuzzy', medicine: fuzzy };
+    return { found: false, source: 'none', medicine: null };
+  }
+
   /** Category counts for category strip in Pharmacy tab */
   async categories() {
     const agg: any[] = await this.model.aggregate([

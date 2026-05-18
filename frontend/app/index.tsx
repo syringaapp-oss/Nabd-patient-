@@ -17,7 +17,7 @@ export default function Index() {
   if (!user) return <Redirect href="/auth/login" />;
   // Role-based routing
   if (user.role === 'delivery') return <Redirect href="/driver" />;
-  if (user.role === 'pharmacy' || user.role === 'hospital') return <Redirect href="/pharmacy" />;
+  if (user.role === 'pharmacy' || user.role === 'hospital') return <Redirect href="/pharmacy-provider" />;
   return <Redirect href="/(tabs)" />;
 }
 

@@ -24,6 +24,7 @@ export class Medicine {
   @Prop() approved_at?: Date;
   @Prop() rejected_reason?: string;
   @Prop({ default: 0 }) usage_count: number; // how many times referenced
+  @Prop({ index: true }) barcode?: string; // EAN13 / UPC / GTIN
   // ============ MEDICAL INFO (production-ready medicine details) ============
   @Prop() dosage_ar?: string;
   @Prop() dosage_en?: string;

@@ -56,7 +56,7 @@ export default function RemindersScreen() {
       <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}><X color={Theme.text} size={20} /></TouchableOpacity>
         <Text style={styles.topTitle}>{t('health.rem.section')}</Text>
-        <TouchableOpacity onPress={() => setShowNew(true)} style={[styles.iconBtn, { backgroundColor: Theme.primarySoft }]}>
+        <TouchableOpacity onPress={() => router.push('/health/reminders/add' as any)} style={[styles.iconBtn, { backgroundColor: Theme.primarySoft }]}>
           <Plus color={Theme.primary} size={18} />
         </TouchableOpacity>
       </View>

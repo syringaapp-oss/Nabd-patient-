@@ -21,6 +21,12 @@ export class MedicinesController {
   }
 
   @Public()
+  @Get('by-barcode/:code')
+  byBarcode(@Param('code') code: string) {
+    return this.svc.byBarcode(code);
+  }
+
+  @Public()
   @Get('categories')
   categoriesList() {
     return this.svc.categories();
