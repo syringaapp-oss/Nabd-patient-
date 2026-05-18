@@ -1,7 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Platform, View, Text } from 'react-native';
-import { LayoutDashboard, Inbox, CalendarDays, Bell, User } from 'lucide-react-native';
+import { LayoutDashboard, Inbox, CalendarDays, Bell, User, Settings2 } from 'lucide-react-native';
 import { Theme } from '@/src/theme';
 
 /**
@@ -33,6 +33,7 @@ export default function ProviderTabsLayout() {
       <Tabs.Screen name="schedule" options={{ title: 'الجدول', tabBarIcon: ({ color, size }) => <CalendarDays color={color} size={size - 2} /> }} />
       <Tabs.Screen name="notifications" options={{ title: 'التنبيهات', tabBarIcon: ({ color, size }) => <Bell color={color} size={size - 2} /> }} />
       <Tabs.Screen name="profile" options={{ title: 'حسابي', tabBarIcon: ({ color, size }) => <User color={color} size={size - 2} /> }} />
+      <Tabs.Screen name="control" options={{ title: 'الإدارة', tabBarIcon: ({ color, size }) => <Settings2 color={color} size={size - 2} /> }} />
     </Tabs>
   );
 }

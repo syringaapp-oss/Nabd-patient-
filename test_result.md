@@ -3279,12 +3279,37 @@ backend_phase_1c:
 
 test_plan:
   current_focus:
-    - "PHASE 1C SECURITY RETEST — verify @Roles(UserRole.ADMIN) class decorator now blocks providers on all /api/admin/matching/* endpoints (returns 403 not 201)"
-    - "PHASE 1C ENHANCED SEED — verify POST /api/provider/seed now creates: 4 pharmacy + 3 lab + 3 radiology + 3 doctor sessions + 2 home_care + 1 zone + 6 schedule slots + 5 requests + sets profile.geo + availability=accepting_orders + recomputes scoring"
-    - "PHASE 1C SEED RESET — verify POST /api/provider/seed/reset removes capabilities + zones + slots (only the seeded ones) + requests + notifications"
+    - "PHASE 1C FRONTEND — 6th tab 'الإدارة' added to provider bottom-tab bar"
+    - "PHASE 1C FRONTEND — Control Hub (`(tabs)/control.tsx`) with 5 navigable cards: Capabilities, Zones, Schedule Slots, Matching Intelligence, Analytics"
+    - "PHASE 1C FRONTEND — Zones screen rewritten with Leaflet + OpenStreetMap inside react-native-webview (circle drawing + polygon point-tap drawing, live preview, edit/delete/toggle active)"
+    - "PHASE 1C FRONTEND — Matching Intelligence screen pivoted from admin-only preview to provider's own request `match_breakdown` viewer (no admin token needed; uses /provider/requests + /provider/requests/:id)"
+    - "PHASE 1C FRONTEND — NEW Analytics screen with SVG ring (reliability_score), 4 KPI cards (acceptance/completion/response/workload), 7-day trend bars, total counters, automated insights"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      🎨 PHASE 1C FRONTEND COMPLETE — 5 power-user screens wired to existing Phase 1C backend endpoints.
+
+      FILES CHANGED / CREATED:
+      • /app/frontend/app/(provider)/(tabs)/_layout.tsx — added 6th tab "الإدارة" (Settings2 icon)
+      • /app/frontend/app/(provider)/(tabs)/control.tsx — NEW Control Hub screen with 5 cards
+      • /app/frontend/app/(provider)/control/zones.tsx — REWRITTEN with Leaflet+OSM WebView interactive editor
+      • /app/frontend/app/(provider)/control/matching-preview.tsx — REWRITTEN to consume /provider/requests (match_breakdown) instead of admin endpoints
+      • /app/frontend/app/(provider)/control/analytics.tsx — NEW screen with reliability ring, KPIs, trend
+      • /app/frontend/app/(provider)/control/index.tsx — Hub list updated to include Analytics card (backup access path)
+      • Unchanged: capabilities.tsx, schedule-slots.tsx (from previous session, still functional)
+
+      KEY DESIGN DECISIONS APPROVED BY USER:
+      1. 6th tab "الإدارة" instead of overflowing existing tabs.
+      2. Matching Intelligence is PROVIDER-side only (no admin login UI) — shows breakdown of each request the provider was selected for.
+      3. Zones uses Leaflet+OSM via WebView (no API key, cross-platform).
+
+      NO BACKEND CHANGES — strict frontend-only consumption of Phase 1C endpoints.
+
+      ASK USER BEFORE running frontend testing agent (per protocol).
 
 agent_communication:
     -agent: "main"

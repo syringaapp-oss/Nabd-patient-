@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Package, MapPin, CalendarClock, Brain, ArrowRight, ChevronLeft } from 'lucide-react-native';
+import { Package, MapPin, CalendarClock, Brain, BarChart3, ArrowRight, ChevronLeft } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -15,7 +15,8 @@ export default function ControlCenterHub() {
     { href: '/(provider)/control/capabilities', icon: Package, color: Theme.accent, bg: Theme.accentSoft, title: 'خدماتي (المخزون/الكتالوج)', sub: 'pharmacy · lab · radiology · doctor · home_care' },
     { href: '/(provider)/control/zones', icon: MapPin, color: Theme.success, bg: Theme.successSoft, title: 'مناطق خدمتي', sub: 'Delivery zones — دائرة / مضلع' },
     { href: '/(provider)/control/schedule-slots', icon: CalendarClock, color: Theme.primary, bg: Theme.primarySoft, title: 'ساعات الدوام الأسبوعية', sub: 'slots · capacity · on/off duty' },
-    { href: '/(provider)/control/matching-preview', icon: Brain, color: Theme.purple, bg: 'rgba(139,92,246,0.12)', title: 'محرّك المطابقة (Preview)', sub: 'Ranked candidates · score breakdown' },
+    { href: '/(provider)/control/matching-preview', icon: Brain, color: Theme.purple, bg: 'rgba(139,92,246,0.12)', title: 'ذكاء المطابقة', sub: 'لماذا تم اختيارك؟ تفسير قرار المحرّك' },
+    { href: '/(provider)/control/analytics', icon: BarChart3, color: Theme.pink, bg: 'rgba(236,72,153,0.12)', title: 'لوحة التحليلات', sub: 'الموثوقية · معدل القبول · الحمل · الاستجابة' },
   ];
 
   return (
