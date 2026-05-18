@@ -369,6 +369,18 @@ export const api = {
       return request('GET', `/search/providers${params.toString() ? '?' + params : ''}`);
     },
   },
+  unifiedBookings: {
+    mine: (filter: { state?: string; kind?: string } = {}) => {
+      const q = new URLSearchParams(Object.fromEntries(Object.entries(filter).filter(([_, v]) => v != null)) as any);
+      return request('GET', `/unified-bookings/mine${q.toString() ? '?' + q : ''}`);
+    },
+    one: (kind: string, id: string) => request('GET', `/unified-bookings/${kind}/${id}`),
+    cancel: (kind: string, id: string, reason: string) => request('POST', `/unified-bookings/${kind}/${id}/cancel`, { reason }),
+    reschedule: (kind: string, id: string, scheduled_at: string, reason?: string) => request('PATCH', `/unified-bookings/${kind}/${id}/reschedule`, { scheduled_at, reason }),
+    match: (body: { kind: 'lab' | 'radiology' | 'nursing'; service_ids?: string[]; insurance?: string; home_visit?: boolean; city?: string; radius_km?: number }) => request('POST', '/unified-bookings/match', body),
+    nursingBroadcast: (body: { service_keys: string[]; city?: string; insurance?: string }) => request('POST', '/unified-bookings/nursing-broadcast', body),
+    checkoutCart: (body: { provider_account_id?: string; scheduled_at?: string; location_type?: 'home' | 'facility'; address?: any }) => request('POST', '/unified-bookings/checkout-cart', body),
+  },
   notifications2: {
     list: () => request('GET', '/notifications'),
     unread: () => request('GET', '/notifications/unread-count').catch(() => ({ count: 0 })),

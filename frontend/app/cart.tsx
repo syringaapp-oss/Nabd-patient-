@@ -49,16 +49,16 @@ export default function CartScreen() {
   };
   const checkoutAll = () => {
     if (!cart?.groups?.length) return;
-    // Sequential checkout: navigate to each domain's flow
-    Alert.alert('الدفع', `جاري تجهيز ${cart.groups.length} مجموعة(ات) من الخدمات.`, [
-      { text: 'حسناً', onPress: () => {
-        // navigate to first group's flow
-        const first = cart.groups[0];
-        if (first.kind === 'pharmacy') router.push('/pharmacy/cart' as any);
-        else if (first.kind === 'lab') router.push('/labs' as any);
-        else if (first.kind === 'radiology') router.push('/radiology' as any);
-      } }
-    ]);
+    // Smart route: prefer lab/radiology/nursing → unified match flow; pharmacy → existing flow
+    const first = cart.groups[0];
+    if (first.kind === 'lab' || first.kind === 'radiology' || first.kind === 'home_care') {
+      const kind = first.kind === 'home_care' ? 'nursing' : first.kind;
+      router.push(`/booking-flow/match?kind=${kind}` as any);
+    } else if (first.kind === 'pharmacy') {
+      router.push('/pharmacy/cart' as any);
+    } else {
+      router.push(`/booking-flow/match?kind=lab` as any);
+    }
   };
 
   if (loading) return <ScreenGradient><View style={styles.center}><ActivityIndicator color={Theme.primary} /></View></ScreenGradient>;
