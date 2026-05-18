@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Radio, Package, Truck, CheckCircle2, AlertTriangle, Activity, FileSearch, Heart, ListTree, LogOut } from 'lucide-react-native';
-import { ScreenGradient } from '@/src/components/ScreenGradient';
+import { Radio, Package, Truck, CheckCircle2, AlertTriangle, Activity, FileSearch, Heart, ListTree, LogOut } from 'lucide-react-native';import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { pharmacyApi } from '@/src/api/pharmacy';
@@ -56,6 +55,7 @@ export default function AdminOverview() {
 
             <Text style={styles.section}>أدوات التحكم</Text>
             <NavCard icon={Package} color={Theme.primary} label="مركز الطلبات" sub="جدول + إجراءات تحكم" onPress={() => router.push('/admin/orders' as any)} />
+            <NavCard icon={Truck} color={Theme.purple} label="غرفة تحكم التوصيل" sub="أسطول السائقين · طابور التوزيع · أدوات" onPress={() => router.push('/admin/dispatch' as any)} />
             <NavCard icon={FileSearch} color={Theme.warning} label="تدفق الأحداث المباشر" sub="جميع التغيرات في النظام" onPress={() => router.push('/admin/events' as any)} />
             <NavCard icon={Heart} color={Theme.danger} label="صحة النظام" sub="العالقون + أدوات الإصلاح" onPress={() => router.push('/admin/health' as any)} />
 

@@ -96,3 +96,76 @@ export function simulatedCourierProgress(allocStatus?: string): number {
     default: return 0;
   }
 }
+
+// ====================== Phase 3: Driver Layer (UI-only simulation) ======================
+
+export type DriverStatus = 'available' | 'busy' | 'offline';
+
+export const DriverStatusLabelAr: Record<DriverStatus, string> = {
+  available: 'متاح',
+  busy: 'مشغول',
+  offline: 'غير متصل',
+};
+
+export function driverColor(s: DriverStatus): string {
+  if (s === 'available') return Theme.success;
+  if (s === 'busy') return Theme.warning;
+  return Theme.textSubtle;
+}
+
+// Deterministic simulated drivers pool (8 drivers)
+const SIM_DRIVERS = [
+  { id: 'drv_001', name: 'عبدالله الحربي', vehicle: 'دراجة نارية' },
+  { id: 'drv_002', name: 'سلمان القحطاني', vehicle: 'سيارة' },
+  { id: 'drv_003', name: 'خالد العتيبي', vehicle: 'دراجة نارية' },
+  { id: 'drv_004', name: 'محمد الشهري', vehicle: 'سيارة' },
+  { id: 'drv_005', name: 'أحمد الزهراني', vehicle: 'دراجة نارية' },
+  { id: 'drv_006', name: 'فهد الدوسري', vehicle: 'سيارة' },
+  { id: 'drv_007', name: 'يوسف المالكي', vehicle: 'دراجة نارية' },
+  { id: 'drv_008', name: 'سعد الغامدي', vehicle: 'سيارة' },
+];
+
+export function simulatedDriverFor(alloc: any): { id: string; name: string; vehicle: string; gps_lat: null; gps_lng: null; route_polyline: null } {
+  const seed = (alloc?.pharmacy_account_id || alloc?.id || '').charCodeAt(0) || 0;
+  const d = SIM_DRIVERS[seed % SIM_DRIVERS.length];
+  // Real fields are placeholders for future GPS integration
+  return { ...d, gps_lat: null, gps_lng: null, route_polyline: null };
+}
+
+export function driverStatusFromAllocStatus(allocStatus?: string): DriverStatus {
+  if (['preparing', 'ready_for_pickup', 'out_for_delivery', 'confirmed', 'partially_confirmed'].includes(allocStatus || '')) return 'busy';
+  return 'available';
+}
+
+/** Approximate haversine distance in km between two coords. */
+export function approxDistanceKm(lat1?: number, lng1?: number, lat2?: number, lng2?: number): number | null {
+  if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+}
+
+/** Planned route steps for an allocation (pharmacy → patient). */
+export function plannedRouteSteps(alloc: any): { label: string; sub?: string; meta?: string }[] {
+  const distance = approxDistanceKm(
+    alloc?.pickup_location?.lat, alloc?.pickup_location?.lng,
+    alloc?.dropoff_location?.lat, alloc?.dropoff_location?.lng,
+  );
+  return [
+    { label: 'استلام من الصيدلية', sub: alloc?.pickup_location?.label || `صيدلية #${(alloc?.pharmacy_account_id || '').slice(0, 6)}`, meta: 'نقطة البدء' },
+    { label: 'في الطريق', sub: distance != null ? `~${distance} كم` : 'مسار مباشر', meta: 'انتقال' },
+    { label: 'تسليم للمريض', sub: alloc?.dropoff_location?.label || 'عنوان المريض', meta: 'نقطة النهاية' },
+  ];
+}
+
+/** Extend delivery event mapping to include synthetic driver events. */
+export function deliveryEventTypeOf(e: any): string | null {
+  if (e?.type === 'allocation.created') return 'driver_assigned';
+  if (e?.type === 'allocation.updated' && /out_for_delivery/.test(e?.reason_code || '')) return 'delivery_started';
+  if (e?.type === 'allocation.updated' && /delivered/.test(e?.reason_code || '')) return 'delivery_completed';
+  if (e?.type === 'order.completed') return 'delivery_completed';
+  if (e?.type === 'allocation.cancelled') return 'driver_status_changed';
+  return null;
+}
