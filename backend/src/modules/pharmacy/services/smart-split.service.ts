@@ -172,7 +172,7 @@ export class SmartSplitService {
   private async findCandidatePharmacies() {
     // Query authoritative ProviderAccount (where status lives) → then join profiles.
     // (ProviderProfile has no `status` field; Mongoose strict-mode strips it silently.)
-    const accs = await (this.profiles as any).db.collection('provider_accounts').find({ role: 'provider', provider_type: 'pharmacy', status: 'approved' }).project({ id: 1 }).toArray();
+    const accs = await (this.profiles as any).db.collection('provider_accounts').find({ provider_type: 'pharmacy', status: 'approved' }).project({ id: 1 }).toArray();
     if (!accs.length) return [];
     const ids = accs.map((a: any) => a.id);
     const profs = await this.profiles.find({ account_id: { $in: ids }, provider_type: 'pharmacy' }).lean();

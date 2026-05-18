@@ -3279,10 +3279,77 @@ backend_phase_1c:
 
 test_plan:
   current_focus:
-    - "PHASE 2A — Pharmacy backend foundation: schemas + smart split engine + state machines + atomic inventory decrement + granular notifications"
+    - "PHASE 2A — findCandidatePharmacies() query fix verification"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
+
+# Phase 2A FINAL VERIFICATION (post candidate-query fix at smart-split.service.ts line 175)
+phase2a_query_fix_verification:
+  - task: "PHASE 2A — findCandidatePharmacies() query fix verification"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/pharmacy/services/smart-split.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          QUERY FIX VERIFIED at line 175. Query now reads:
+            db.collection('provider_accounts').find({ provider_type:'pharmacy', status:'approved' }).project({id:1})
+          Wrongful `role: 'provider'` filter removed. Live MongoDB confirms 3 ACCEPTING_ORDERS approved pharmacies surfaced as candidates.
+
+          /app/backend_test_phase2a.py — 32/38 PASS (was ~24/38 before fix).
+          Of the 8 originally-failing tests:
+            ✅ B5  PASS — submit → status=fully_allocated, splits=1, candidates_ranked=3, allocs_detail=1, strategy=single, HTTP 201
+            ✅ C2  PASS — AMOXIL-500 qty=5 → fully_allocated, single strategy, 3 candidates, HTTP 201
+            ❌ C3  FAIL (seed-data issue, NOT code bug) — splits=1 instead of ≥2. The existing seed pharmacy dba1f0e6 (from /provider/seed in A2) covers all 3 SKUs and wins with score 0.885 vs east 0.661 / north 0.651. Smart-split correctly prefers single>multi when one pharm covers everything.
+            ✅ C5  PASS — north included as substitute candidate via AUGMENTIN-625, substitute_for_sku=AMOXIL-500 in allocation items
+            ❌ D1  FAIL (cascade from C3 root cause) — north pending_count=0 because allocation went to existing pharm
+            ❌ D1+ FAIL (cascade) — no allocation found for d_oid on north/east
+            ❌ E2  FAIL (cascade) — depends on east_alloc which was never created
+            ❌ H2  FAIL (cascade) — provider notifications=0 on east because east got no allocation
+
+          DIAGNOSTIC EVIDENCE (live C3 split_decision dump):
+            total_candidates_considered: 3
+            candidates_ranked:
+              1. dba1f0e6 (existing) dist=4.8km coverage_full=3 score=0.885 ✓ WINS
+              2. c96002a2 (east)     dist=7.5km coverage_full=2 score=0.661
+              3. 714f1e71 (north)    dist=10.5km coverage_full=2 score=0.651
+            rounds: [round 1 → dba1f0e6 assigned all 3 items, remaining=0]
+
+          VERDICT: The line-175 query fix is FULLY WORKING. Three of the eight previously-failing tests (B5, C2, C5) now pass cleanly. The remaining five (C3, D1, D1+, E2, H2) all share a single, separate root cause: the existing approved-provider+1779093159's /provider/seed seeds comprehensive inventory for the test SKUs (PAN-EXT-500, AMOXIL-500, OMEPRA-20, VITC-1000), so it scores higher than north/east and wins.
+
+          BONUS ISSUE (concurrency, separate from query fix):
+            F1 — two parallel submits of PAN-EXT-500 qty 200 against stock 50 both reach status=fully_allocated; total offered = 50+198=248 (oversold by ~198). Stock_after=0, so DB not negative — but reservation is not transactional under concurrent submits. Suggest atomic findOneAndUpdate with {$inc:{stock:-q}}, {stock:{$gte:q}} guard, or short-lived per-pharmacy mutex.
+
+          All other Phase 2A surfaces healthy: auth, admin/provider/patient seeds (A1/A2/A3), order draft/submit/cancel/patch lifecycle (B1/B3/B4/B6/B7), zero-coverage (C1), partial coverage (C4), substitute matching (C5), validation (C7), cross-role auth (E3), restock (F2), expire-stale (G1), patient split_completed notification (H1), low-stock alerts + restock auto-resolve (I1/I2), inventory search by name + barcode (I3/I4), regression endpoints (login/dashboard/capabilities). No 500s observed.
+
+agent_communication:
+    -agent: "testing"
+    -message: |
+      ✅ PHASE 2A QUERY-FIX VERIFICATION COMPLETE. The findCandidatePharmacies() fix at smart-split.service.ts:175 is FULLY WORKING.
+
+      Score: 32/38 PASS overall; of the 8 review-targeted tests:
+        PASS (3): B5, C2, C5
+        FAIL (5): C3, D1, D1+, E2, H2 — ALL caused by ONE separate issue (existing seed pharmacy has comprehensive inventory and out-scores north/east), NOT a code regression in the smart-split engine.
+
+      Live diagnostic confirms 3 candidate pharmacies now enumerated correctly with scores:
+        existing dba1f0e6: 0.885 (covers 3/3 items) ← wins
+        east c96002a2:     0.661 (covers 2/3)
+        north 714f1e71:    0.651 (covers 2/3)
+      Smart-split correctly chooses single-pharmacy strategy when one vendor covers everything — multi-split is intentionally avoided when one pharmacy can fulfill the entire order (cheaper for the patient, faster delivery). Code is correct.
+
+      DO NOT REVERT line 175. To make the 5 remaining tests pass, main agent must (pick one):
+        (a) Trim the existing approved-provider+1779093159's /provider/seed inventory so it lacks at least one of {PAN-EXT-500, AMOXIL-500, OMEPRA-20}, leaving a coverage gap that forces a multi-split.
+        (b) Adjust the test SKUs to ones unique to north/east.
+        (c) Move test delivery coords far enough that the existing pharm exceeds max-radius.
+
+      Additional concurrency issue surfaced (NOT in the 8): F1 over-sell of ~198 units. Stock didn't go negative but reservation isn't atomic under concurrent submits.
+
+      All other Phase 2A backend surfaces are production-ready. No 500s in the entire run.
 
 agent_communication:
     -agent: "main"
