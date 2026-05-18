@@ -10,6 +10,7 @@ import { Theme } from '@/src/theme';
 import { t, isRTL, getLang } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
+import { shareEntity } from '@/src/utils/share';
 
 /**
  * Product detail \u2014 production-grade.
@@ -59,16 +60,13 @@ export default function ProductDetail() {
   };
 
   const doShare = async () => {
-    try {
-      const url = `https://nabd.app/product/${m.id}`;
-      const msg = `${m.name_ar}${m.name_en ? ' (' + m.name_en + ')' : ''}\n${m.price} ${t('common.currency')}\n${url}`;
-      if (Platform.OS === 'web') {
-        if ((navigator as any).share) { await (navigator as any).share({ title: m.name_ar, text: msg, url }); }
-        else { try { await (navigator as any).clipboard?.writeText(url); Alert.alert('\u062a\u0645 \u0646\u0633\u062e \u0627\u0644\u0631\u0627\u0628\u0637'); } catch {} }
-      } else {
-        await Share.share({ title: m.name_ar, message: msg, url });
-      }
-    } catch {}
+    if (!m) return;
+    await shareEntity({
+      type: 'medicine',
+      name: m.name_ar || m.name_en || 'دواء',
+      id: m.id,
+      tagline: m.active_ingredient ? `${m.active_ingredient} • ${m.price} ر.س` : `${m.price} ر.س`,
+    });
   };
 
   return (

@@ -26,6 +26,7 @@ import { SupportModule } from './modules/support/support.module';
 import { CustomServicesModule } from './modules/custom-services/custom-services.module';
 import { MedicalProfileModule } from './modules/medical-profile/medical-profile.module';
 import { TimelineModule } from './modules/timeline/timeline.module';
+import { SeoModule } from './modules/seo/seo.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -62,6 +63,7 @@ import { JwtAuthGuard } from './common/auth.guard';
     CustomServicesModule,
     MedicalProfileModule,
     TimelineModule,
+    SeoModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

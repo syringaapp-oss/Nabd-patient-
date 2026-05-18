@@ -234,4 +234,9 @@ export const api = {
     },
     summary: () => request('GET', '/timeline/summary'),
   },
+  seo: {
+    resolve: (type: string, slug: string) => request('GET', `/seo/resolve/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`),
+    meta: (type: string, slug: string) => request('GET', `/seo/meta/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`),
+    build: (type: string, id: string) => request('GET', `/seo/build/${encodeURIComponent(type)}/${encodeURIComponent(id)}`),
+  },
 };

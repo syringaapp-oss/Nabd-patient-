@@ -12,6 +12,7 @@ import { LoadingState, ErrorState } from '@/src/components/States';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
+import { shareEntity } from '@/src/utils/share';
 
 type ServiceType = 'clinic' | 'video' | 'home';
 
@@ -112,7 +113,7 @@ export default function DoctorProfile() {
       <View style={[styles.topbar, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}><Back color={Theme.text} size={20} /></TouchableOpacity>
         <Text style={styles.topTitle}>{t('care.view_profile')}</Text>
-        <TouchableOpacity onPress={() => Alert.alert(t('common.share' as any) || 'مشاركة', doctor.name_ar)} style={styles.iconBtn}><Share2 color={Theme.text} size={18} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => shareEntity({ type: 'doctor', name: doctor.name_ar || doctor.full_name || 'طبيب', id: doctor.id, tagline: doctor.specialty })} style={styles.iconBtn}><Share2 color={Theme.text} size={18} /></TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 130 }} showsVerticalScrollIndicator={false}>
