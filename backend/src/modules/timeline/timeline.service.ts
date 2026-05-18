@@ -5,7 +5,7 @@ import { Model } from 'mongoose';
 export type UnifiedStatus = 'pending' | 'active' | 'in_progress' | 'completed' | 'cancelled' | 'critical';
 
 export interface TimelineEvent {
-  kind: 'order' | 'rx' | 'lab' | 'lab_result' | 'home_care' | 'consultation' | 'vital' | 'reminder' | 'custom';
+  kind: 'order' | 'rx' | 'lab' | 'lab_result' | 'home_care' | 'consultation' | 'vital' | 'reminder' | 'custom' | 'radiology' | 'radiology_report' | 'medical_report';
   id: string;
   tracking_id?: string;
   title: string;
@@ -43,15 +43,20 @@ const STATUS_MAP: Record<string, UnifiedStatus> = {
   // Lab Booking states
   CONFIRMED: 'active',
   SAMPLE_COLLECTED: 'in_progress',
+  PROCESSING: 'in_progress',
   IN_LAB: 'in_progress',
+  RESULT_READY: 'in_progress',
   REPORTED: 'completed',
+  // Radiology Booking states
+  PENDING: 'pending',
+  SCHEDULED: 'pending',
+  IN_PROGRESS: 'in_progress',
+  COMPLETED: 'completed',
+  REPORT_PUBLISHED: 'completed',
   // Home Care booking states
   PROVIDER_ASSIGNED: 'active',
   EN_ROUTE: 'in_progress',
-  IN_PROGRESS: 'in_progress',
-  COMPLETED: 'completed',
   // Consultation
-  SCHEDULED: 'pending',
   ONGOING: 'in_progress',
   ENDED: 'completed',
   NO_SHOW: 'cancelled',
@@ -83,6 +88,8 @@ export class TimelineService {
     @InjectModel('VitalReading') private vitalM: Model<any>,
     @InjectModel('MedicationReminder') private remM: Model<any>,
     @InjectModel('CustomServiceRequest') private customM: Model<any>,
+    @InjectModel('RadiologyBooking') private radBM: Model<any>,
+    @InjectModel('MedicalReport') private mrM: Model<any>,
   ) {}
 
   async build(
@@ -161,7 +168,8 @@ export class TimelineService {
     }
 
     if (wants('lab_result')) {
-      const docs = await this.labRM.find({ patient_id }).sort({ reported_at: -1, createdAt: -1 }).limit(opts.limit).lean();
+      // Only labs (source != radiology). Radiology reports live under 'radiology_report'.
+      const docs = await this.labRM.find({ patient_id, source: { $ne: 'radiology' } }).sort({ reported_at: -1, createdAt: -1 }).limit(opts.limit).lean();
       for (const r of docs as any[]) {
         const us: UnifiedStatus = r.critical ? 'critical' : 'completed';
         evs.push({
@@ -176,6 +184,67 @@ export class TimelineService {
           color: COLORS[us],
           icon: 'activity',
           links: { lab_result_id: String(r.id || r._id), lab_booking_id: r.booking_id },
+        });
+      }
+    }
+
+    if (wants('radiology')) {
+      const docs = await this.radBM.find({ patient_id }).sort({ createdAt: -1 }).limit(opts.limit).lean();
+      for (const b of docs as any[]) {
+        const us = unify(b.state);
+        const firstItem = (b.items || [])[0];
+        evs.push({
+          kind: 'radiology',
+          id: String(b.id || b._id),
+          tracking_id: b.tracking_id,
+          title: firstItem?.name_ar || 'حجز أشعة',
+          subtitle: `${(b.items || []).length} فحص • ${(firstItem?.modality || '').toUpperCase()}`,
+          status_raw: b.state,
+          unified_status: us,
+          at: b.scheduled_at || b.createdAt,
+          color: COLORS[us],
+          icon: 'scan',
+          links: { radiology_booking_id: String(b.id || b._id) },
+        });
+      }
+    }
+
+    if (wants('radiology_report')) {
+      const docs = await this.labRM.find({ patient_id, source: 'radiology' }).sort({ reported_at: -1, createdAt: -1 }).limit(opts.limit).lean();
+      for (const r of docs as any[]) {
+        const us: UnifiedStatus = r.critical ? 'critical' : 'completed';
+        evs.push({
+          kind: 'radiology_report',
+          id: String(r.id || r._id),
+          tracking_id: r.tracking_id,
+          title: r.service_name_ar || 'تقرير أشعة',
+          subtitle: r.critical ? 'نتيجة حرجة — راجع طبيبك' : 'تم نشر التقرير',
+          status_raw: r.critical ? 'CRITICAL' : 'REPORT_PUBLISHED',
+          unified_status: us,
+          at: r.reported_at || r.createdAt,
+          color: COLORS[us],
+          icon: 'scan',
+          links: { lab_result_id: String(r.id || r._id), radiology_booking_id: r.booking_id },
+        });
+      }
+    }
+
+    if (wants('medical_report')) {
+      const docs = await this.mrM.find({ patient_id }).sort({ issued_at: -1, createdAt: -1 }).limit(opts.limit).lean();
+      for (const m of docs as any[]) {
+        const us: UnifiedStatus = m.critical ? 'critical' : 'completed';
+        evs.push({
+          kind: 'medical_report',
+          id: String(m.id || m._id),
+          tracking_id: m.tracking_id,
+          title: m.title_ar || 'تقرير طبي',
+          subtitle: m.summary || m.diagnosis || (m.doctor_name ? `د. ${m.doctor_name}` : undefined),
+          status_raw: m.report_type || 'CLINIC_NOTE',
+          unified_status: us,
+          at: m.issued_at || m.createdAt,
+          color: COLORS[us],
+          icon: 'file-text',
+          links: { medical_report_id: String(m.id || m._id), appointment_id: m.appointment_id, lab_booking_id: m.lab_booking_id, radiology_booking_id: m.radiology_booking_id },
         });
       }
     }
@@ -290,15 +359,18 @@ export class TimelineService {
   async summary(user: any): Promise<Record<string, number>> {
     const patient_id = user?.id;
     if (!patient_id) return {};
-    const [orders, rx, labs, results, hc, appt, critVitals] = await Promise.all([
+    const [orders, rx, labs, results, hc, appt, critVitals, radBkg, radRpts, mrCount] = await Promise.all([
       this.orderM.countDocuments({ patient_id }),
       this.rxM.countDocuments({ patient_id }),
       this.labBM.countDocuments({ patient_id }),
-      this.labRM.countDocuments({ patient_id }),
+      this.labRM.countDocuments({ patient_id, source: { $ne: 'radiology' } }),
       this.hcM.countDocuments({ patient_id }),
       this.apptM.countDocuments({ patient_id }),
       this.vitalM.countDocuments({ patient_id, flag: 'critical' }),
+      this.radBM.countDocuments({ patient_id }),
+      this.labRM.countDocuments({ patient_id, source: 'radiology' }),
+      this.mrM.countDocuments({ patient_id }),
     ]);
-    return { orders, rx, labs, lab_results: results, home_care: hc, consultations: appt, critical_vitals: critVitals };
+    return { orders, rx, labs, lab_results: results, home_care: hc, consultations: appt, critical_vitals: critVitals, radiology: radBkg, radiology_reports: radRpts, medical_reports: mrCount };
   }
 }

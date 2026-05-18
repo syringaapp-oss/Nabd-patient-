@@ -33,20 +33,25 @@ export default function LabsTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [s, p, b] = await Promise.all([
+      const [labsList, radList, p, b] = await Promise.all([
         api.labs.services(undefined, q.trim() || undefined).catch(() => []),
+        api.radiology.services({ search: q.trim() || undefined }).catch(() => []),
         api.labs.packages().catch(() => []),
         api.labs.myBookings().catch(() => []),
       ]);
-      setServices(s || []); setPackages(p || []); setBookingsCount((b || []).length);
+      // Combine: labs (source labs) + radiology services tagged so client knows the source.
+      const labs = (labsList || []).map((x: any) => ({ ...x, __source: 'labs' }));
+      const rads = (radList || []).map((x: any) => ({ ...x, __source: 'radiology', category: 'imaging' }));
+      setServices([...labs, ...rads]);
+      setPackages(p || []);
+      setBookingsCount((b || []).length);
     } finally { setLoading(false); setRefreshing(false); }
   }, [q]);
   useEffect(() => { load(); }, [load]);
 
-  // Client-side filter: imaging category → radiology, others → labs
+  // STRICT data-level separation: radiology entries come from the Radiology module backend, labs from Labs.
   const filteredServices = useMemo(() => {
-    const isImaging = (s: any) => s.category === 'imaging' || s.kind === 'radiology' || /(أشعة|تصوير|x-?ray|ct|mri|ultrasound|سونار|رنين)/i.test([s.name_ar, s.name_en, s.category].filter(Boolean).join(' '));
-    return services.filter((s) => svcKind === 'radiology' ? isImaging(s) : !isImaging(s));
+    return services.filter((s) => svcKind === 'radiology' ? s.__source === 'radiology' : s.__source === 'labs');
   }, [services, svcKind]);
 
   const onServiceTap = (s: any) => {
@@ -55,6 +60,10 @@ export default function LabsTab() {
       // Insurance flow → must consult doctor first
       const consultType = locMode === 'home' ? 'video' : 'clinic';
       router.push(`/(tabs)?service_type=${consultType}&specialty=general&insurance_flow=1&lab_service_id=${s.id}&lab_service_name=${encodeURIComponent(s.name_ar)}` as any);
+      return;
+    }
+    if (s.__source === 'radiology' || svcKind === 'radiology') {
+      router.push(`/radiology/booking/${s.id}?loc=${locMode}&pay=${payMode}` as any);
       return;
     }
     router.push(`/labs/booking/${s.id}?loc=${locMode}&kind=${svcKind}&pay=${payMode}` as any);
@@ -69,11 +78,13 @@ export default function LabsTab() {
             <Text style={styles.title}>{t('labs.tab.title')}</Text>
             <Text style={styles.sub}>{t('labs.tab.subtitle')}</Text>
           </View>
-          {/* "My Bookings" button — opens SEPARATE page */}
-          <TouchableOpacity onPress={() => router.push('/labs/bookings' as any)} style={styles.bookingsBtn} activeOpacity={0.85}>
-            <FileText color={Theme.primary} size={14} />
-            <Text style={styles.bookingsBtnTxt}>حجوزاتي{bookingsCount > 0 ? ` (${bookingsCount})` : ''}</Text>
-          </TouchableOpacity>
+          {/* "My Bookings" button — opens SEPARATE page (toggles labs / radiology bookings) */}
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TouchableOpacity onPress={() => router.push((svcKind === 'radiology' ? '/radiology/bookings' : '/labs/bookings') as any)} style={styles.bookingsBtn} activeOpacity={0.85}>
+              <FileText color={Theme.primary} size={14} />
+              <Text style={styles.bookingsBtnTxt}>{svcKind === 'radiology' ? 'حجوزات الأشعة' : 'حجوزاتي'}{bookingsCount > 0 && svcKind !== 'radiology' ? ` (${bookingsCount})` : ''}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* 1) SEARCH */}

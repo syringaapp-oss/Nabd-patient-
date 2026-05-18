@@ -9,6 +9,7 @@ import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
+import { setCalendarPref } from '@/src/utils/calendar';
 
 const Chevron = () => (isRTL() ? <ChevronLeft color={Theme.textMuted} size={16} /> : <ChevronRight color={Theme.textMuted} size={16} />);
 
@@ -19,13 +20,14 @@ export default function SettingsScreen() {
   const [s, setS] = useState<any>({ language: 'ar', theme: 'light', calendar: 'gregorian', notifications_enabled: true });
   const [langOpen, setLangOpen] = useState(false);
 
-  useEffect(() => { (async () => { try { setS(await api.support.getSettings()); } catch {} })(); }, []);
+  useEffect(() => { (async () => { try { const settings = await api.support.getSettings(); setS(settings); if (settings?.calendar) await setCalendarPref(settings.calendar); } catch {} })(); }, []);
 
   const upd = async (patch: any) => {
     const next = { ...s, ...patch }; setS(next);
     try { await api.support.updateSettings(patch); } catch (e: any) { Alert.alert(t('common.error'), e?.message || ''); }
     if (patch.language) { try { await changeLang?.(patch.language); } catch {} }
     if (patch.theme) { try { await changeTheme?.(patch.theme); } catch {} }
+    if (patch.calendar) { try { await setCalendarPref(patch.calendar); } catch {} }
   };
 
   const Row = ({ icon, label, sub, onPress, right }: any) => (

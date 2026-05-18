@@ -1,7 +1,7 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { LabService, LabBooking, LabBookingState } from '../../schemas/lab.schema';
+import { LabService, LabBooking, LabBookingState, LAB_BOOKING_TRANSITIONS } from '../../schemas/lab.schema';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
@@ -17,6 +17,8 @@ export class LabsService {
     if (opts.category) q.category = opts.category;
     if (opts.home_only) q.home_visit_supported = true;
     if (opts.packages_only) q.is_package = true;
+    // Explicitly exclude any imaging entries \u2014 those belong to the separate Radiology module.
+    q.$and = [{ category: { $ne: 'imaging' } }, { sample_type: { $ne: 'imaging' } }];
     if (opts.search) {
       const re = new RegExp(opts.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       q.$or = [{ name_ar: re }, { name_en: re }, { short_code: re }];
@@ -26,7 +28,7 @@ export class LabsService {
 
   async categoryCounts() {
     const agg = await this.svcModel.aggregate([
-      { $match: { active: true, is_package: false } },
+      { $match: { active: true, is_package: false, category: { $ne: 'imaging' }, sample_type: { $ne: 'imaging' } } },
       { $group: { _id: '$category', count: { $sum: 1 } } },
       { $project: { _id: 0, slug: '$_id', count: 1 } },
       { $sort: { count: -1 } },
@@ -61,7 +63,8 @@ export class LabsService {
       notes: data.notes,
       payment_method: data.payment_method || 'cash',
     });
-    this.events.emit('lab.booking_created', { booking_id: booking.id, patient_id: user.id });
+    this.events.emit('lab.booking_created', { booking_id: booking.id, patient_id: user.id, tracking_id: booking.tracking_id });
+    this.events.emit('lab.booking_state_changed', { booking_id: booking.id, patient_id: user.id, state: booking.state, tracking_id: booking.tracking_id });
     return booking.toObject();
   }
 
@@ -84,7 +87,22 @@ export class LabsService {
     b.state_history.push({ from: b.state, to: LabBookingState.CANCELLED, by_user_id: user.id, by_role: user.role, at: new Date() });
     b.state = LabBookingState.CANCELLED;
     await b.save();
-    this.events.emit('lab.booking_cancelled', { booking_id: b.id });
+    this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: b.state, tracking_id: b.tracking_id });
+    this.events.emit('lab.booking_cancelled', { booking_id: b.id, patient_id: b.patient_id });
+    return b.toObject();
+  }
+
+  /** Provider/Admin only \u2014 transition lab booking through lifecycle. */
+  async transition(id: string, to: LabBookingState, user: any, note?: string) {
+    if (!['admin', 'lab', 'hospital'].includes(user.role)) throw new ForbiddenException('admin/lab only');
+    const b = await this.bkgModel.findOne({ id });
+    if (!b) throw new NotFoundException();
+    const allowed = LAB_BOOKING_TRANSITIONS[b.state] || [];
+    if (!allowed.includes(to)) throw new BadRequestException(`invalid transition ${b.state} \u2192 ${to}`);
+    b.state_history.push({ from: b.state, to, by_user_id: user.id, by_role: user.role, at: new Date(), note });
+    b.state = to;
+    await b.save();
+    this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: to, tracking_id: b.tracking_id });
     return b.toObject();
   }
 }

@@ -30,12 +30,7 @@ export const LAB_SEED = [
   { name_ar: 'وظائف الكبد', name_en: 'Liver Function', short_code: 'LFT', category: 'liver', sample_type: 'blood', price: 85, turnaround_hours: 6, popularity: 80 },
   // Urine
   { name_ar: 'تحليل بول كامل', name_en: 'Urine Complete', short_code: 'UA', category: 'blood', sample_type: 'urine', price: 30, turnaround_hours: 4, popularity: 82 },
-  // Imaging
-  { name_ar: 'أشعة سينية - صدر', name_en: 'Chest X-Ray', short_code: 'CXR', category: 'imaging', sample_type: 'imaging', price: 90, home_visit_supported: false, turnaround_hours: 2, popularity: 75 },
-  { name_ar: 'موجات صوتية - بطن', name_en: 'Abdomen Ultrasound', short_code: 'USA', category: 'imaging', sample_type: 'imaging', price: 180, home_visit_supported: false, fasting_required: true, fasting_hours: 6, turnaround_hours: 2, popularity: 60 },
-  { name_ar: 'إيكو القلب', name_en: 'Echocardiogram', short_code: 'ECHO', category: 'imaging', sample_type: 'imaging', price: 280, home_visit_supported: false, turnaround_hours: 4, popularity: 45 },
-  { name_ar: 'أشعة مقطعية - دماغ', name_en: 'CT Brain', short_code: 'CTB', category: 'imaging', sample_type: 'imaging', price: 650, home_visit_supported: false, turnaround_hours: 6, popularity: 30 },
-  { name_ar: 'رنين مغناطيسي - ركبة', name_en: 'Knee MRI', short_code: 'MRIK', category: 'imaging', sample_type: 'imaging', price: 950, home_visit_supported: false, turnaround_hours: 12, popularity: 25 },
+  // NOTE: Imaging/Radiology entries were removed from this seed \u2014 they live in /modules/radiology/radiology.seed.ts now.
   // ====== PACKAGES ======
   { name_ar: 'باقة الفحص الشامل', name_en: 'Comprehensive Health Package', category: 'blood', is_package: true, sample_type: 'blood', price: 399, old_price: 510, fasting_required: true, fasting_hours: 10, turnaround_hours: 24, popularity: 95, preparation_ar: ['الصيام 10 ساعات', 'شرب الماء فقط', 'لا توجد أنشطة شاقة قبل التحليل'], included_services: ['CBC', 'FBS', 'HbA1c', 'LIP', 'KFT', 'LFT', 'VITD', 'TSH'] },
   { name_ar: 'باقة السكري الشاملة', name_en: 'Diabetes Care Package', category: 'diabetes', is_package: true, sample_type: 'blood', price: 199, old_price: 260, fasting_required: true, fasting_hours: 8, turnaround_hours: 12, popularity: 88, preparation_ar: ['الصيام 8 ساعات'], included_services: ['FBS', 'HbA1c', 'KFT', 'LIP'] },

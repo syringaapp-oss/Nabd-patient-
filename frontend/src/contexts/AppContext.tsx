@@ -125,6 +125,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (savedProfile) {
           try { setDeliveryProfile(JSON.parse(savedProfile)); } catch {}
         }
+        // 4c. boot calendar preference (Gregorian / Hijri)
+        try { const { bootCalendarPref } = await import('../utils/calendar'); await bootCalendarPref(); } catch {}
         // 5. restore token + user
         const t = await getToken();
         if (t) {

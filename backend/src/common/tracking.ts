@@ -22,4 +22,7 @@ export const TRACK_PREFIX = {
   prescription: 'RX',
   lab_result: 'RES',
   support: 'SUP',
+  radiology_booking: 'RAD',
+  radiology_report: 'RPT',
+  medical_report: 'MR',
 };

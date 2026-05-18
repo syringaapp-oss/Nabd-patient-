@@ -21,6 +21,8 @@ export class LabResult extends Document {
   @Prop({ required: true }) service_name_ar: string;
   @Prop() service_name_en?: string;
   @Prop({ required: true, enum: Object.values(LabResultType) }) type: LabResultType;
+  // Source discriminator for clean separation in lists/timeline/filters
+  @Prop({ default: 'labs', enum: ['labs', 'radiology'], index: true }) source: 'labs' | 'radiology';
 
   // STRUCTURED entries [{name_ar, value, unit, ref_low, ref_high, flag: normal|low|high|critical, notes}]
   @Prop({ default: [] }) entries: any[];

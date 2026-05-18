@@ -10,6 +10,8 @@ import { HomeCareBookingSchema } from '../../schemas/home-care.schema';
 import { AppointmentSchema } from '../../schemas/appointment.schema';
 import { VitalReadingSchema, MedicationReminderSchema } from '../../schemas/health.schema';
 import { CustomServiceRequestSchema } from '../../schemas/custom-service.schema';
+import { RadiologyBookingSchema } from '../../schemas/radiology.schema';
+import { MedicalReportSchema } from '../../schemas/medical-report.schema';
 
 @Module({
   imports: [MongooseModule.forFeature([
@@ -22,6 +24,8 @@ import { CustomServiceRequestSchema } from '../../schemas/custom-service.schema'
     { name: 'VitalReading', schema: VitalReadingSchema },
     { name: 'MedicationReminder', schema: MedicationReminderSchema },
     { name: 'CustomServiceRequest', schema: CustomServiceRequestSchema },
+    { name: 'RadiologyBooking', schema: RadiologyBookingSchema },
+    { name: 'MedicalReport', schema: MedicalReportSchema },
   ])],
   controllers: [TimelineController],
   providers: [TimelineService],

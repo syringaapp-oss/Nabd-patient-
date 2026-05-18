@@ -108,4 +108,132 @@ export class NotificationsService {
   async onMissed(p: any) {
     if (p.patient_id) await this.create({ user_id: p.patient_id, title_key: 'notif.medication_missed.title', body_key: 'notif.medication_missed.body', type: NotificationType.MEDICATION, priority: NotificationPriority.HIGH });
   }
+
+  // ============ LAB Lifecycle ============
+  @OnEvent('lab.booking_created')
+  async onLabBookingCreated(p: any) {
+    if (!p.patient_id) return;
+    await this.create({
+      user_id: p.patient_id,
+      title_key: 'notif.lab_booking_created.title',
+      body_key: 'notif.lab_booking_created.body',
+      params: { tracking_id: p.tracking_id },
+      type: NotificationType.INFO,
+      action: { route: `/labs/booking/view/${p.booking_id}` },
+    });
+  }
+  @OnEvent('lab.booking_state_changed')
+  async onLabBookingStateChanged(p: any) {
+    if (!p.patient_id || !p.state || p.state === 'CREATED') return;
+    const titleByState: Record<string, string> = {
+      CONFIRMED: 'notif.lab_confirmed.title',
+      SAMPLE_COLLECTED: 'notif.lab_sample_collected.title',
+      PROCESSING: 'notif.lab_processing.title',
+      IN_LAB: 'notif.lab_in_lab.title',
+      RESULT_READY: 'notif.lab_result_ready.title',
+      REPORTED: 'notif.lab_reported.title',
+      CANCELLED: 'notif.lab_cancelled.title',
+    };
+    const bodyByState: Record<string, string> = {
+      CONFIRMED: 'notif.lab_confirmed.body',
+      SAMPLE_COLLECTED: 'notif.lab_sample_collected.body',
+      PROCESSING: 'notif.lab_processing.body',
+      IN_LAB: 'notif.lab_in_lab.body',
+      RESULT_READY: 'notif.lab_result_ready.body',
+      REPORTED: 'notif.lab_reported.body',
+      CANCELLED: 'notif.lab_cancelled.body',
+    };
+    const tk = titleByState[p.state]; const bk = bodyByState[p.state];
+    if (!tk) return;
+    await this.create({
+      user_id: p.patient_id, title_key: tk, body_key: bk,
+      params: { tracking_id: p.tracking_id },
+      type: NotificationType.INFO,
+      priority: p.state === 'RESULT_READY' || p.state === 'REPORTED' ? NotificationPriority.HIGH : NotificationPriority.NORMAL,
+      action: { route: `/labs/booking/view/${p.booking_id}` },
+    });
+  }
+  @OnEvent('lab.result_ready')
+  async onLabResultReady(p: any) {
+    if (!p.patient_id) return;
+    await this.create({
+      user_id: p.patient_id,
+      title_key: p.critical ? 'notif.lab_result_critical.title' : 'notif.lab_result_ready.title',
+      body_key: p.critical ? 'notif.lab_result_critical.body' : 'notif.lab_result_ready.body',
+      params: { tracking_id: p.tracking_id },
+      type: NotificationType.INFO,
+      priority: p.critical ? NotificationPriority.CRITICAL : NotificationPriority.HIGH,
+      action: { route: `/health/results/${p.result_id}` },
+    });
+  }
+
+  // ============ RADIOLOGY Lifecycle ============
+  @OnEvent('radiology.booking_created')
+  async onRadBookingCreated(p: any) {
+    if (!p.patient_id) return;
+    await this.create({
+      user_id: p.patient_id,
+      title_key: 'notif.radiology_booking_created.title',
+      body_key: 'notif.radiology_booking_created.body',
+      params: { tracking_id: p.tracking_id },
+      type: NotificationType.INFO,
+      action: { route: `/radiology/booking/view/${p.booking_id}` },
+    });
+  }
+  @OnEvent('radiology.booking_state_changed')
+  async onRadBookingStateChanged(p: any) {
+    if (!p.patient_id || !p.state || p.state === 'PENDING') return;
+    const titleByState: Record<string, string> = {
+      CONFIRMED: 'notif.radiology_confirmed.title',
+      SCHEDULED: 'notif.radiology_scheduled.title',
+      IN_PROGRESS: 'notif.radiology_in_progress.title',
+      COMPLETED: 'notif.radiology_completed.title',
+      REPORT_PUBLISHED: 'notif.radiology_report_published.title',
+      CANCELLED: 'notif.radiology_cancelled.title',
+    };
+    const bodyByState: Record<string, string> = {
+      CONFIRMED: 'notif.radiology_confirmed.body',
+      SCHEDULED: 'notif.radiology_scheduled.body',
+      IN_PROGRESS: 'notif.radiology_in_progress.body',
+      COMPLETED: 'notif.radiology_completed.body',
+      REPORT_PUBLISHED: 'notif.radiology_report_published.body',
+      CANCELLED: 'notif.radiology_cancelled.body',
+    };
+    const tk = titleByState[p.state]; const bk = bodyByState[p.state];
+    if (!tk) return;
+    await this.create({
+      user_id: p.patient_id, title_key: tk, body_key: bk,
+      params: { tracking_id: p.tracking_id },
+      type: NotificationType.INFO,
+      priority: p.state === 'REPORT_PUBLISHED' ? NotificationPriority.HIGH : NotificationPriority.NORMAL,
+      action: { route: `/radiology/booking/view/${p.booking_id}` },
+    });
+  }
+  @OnEvent('radiology.report_published')
+  async onRadReportPublished(p: any) {
+    if (!p.patient_id) return;
+    await this.create({
+      user_id: p.patient_id,
+      title_key: p.critical ? 'notif.radiology_report_critical.title' : 'notif.radiology_report_published.title',
+      body_key: p.critical ? 'notif.radiology_report_critical.body' : 'notif.radiology_report_published.body',
+      type: NotificationType.INFO,
+      priority: p.critical ? NotificationPriority.CRITICAL : NotificationPriority.HIGH,
+      action: { route: `/health/results/${p.result_id}` },
+    });
+  }
+
+  // ============ MEDICAL REPORTS ============
+  @OnEvent('medical_report.created')
+  async onMedReport(p: any) {
+    if (!p.patient_id) return;
+    await this.create({
+      user_id: p.patient_id,
+      title_key: p.critical ? 'notif.medical_report_critical.title' : 'notif.medical_report_new.title',
+      body_key: p.critical ? 'notif.medical_report_critical.body' : 'notif.medical_report_new.body',
+      params: { tracking_id: p.tracking_id },
+      type: NotificationType.INFO,
+      priority: p.critical ? NotificationPriority.CRITICAL : NotificationPriority.HIGH,
+      action: { route: `/health/reports/${p.id}` },
+    });
+  }
 }

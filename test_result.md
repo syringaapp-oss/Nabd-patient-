@@ -2017,3 +2017,340 @@ agent_communication:
         - DELETE /api/v2/medical-profile/allergies/:id → 200; item actually removed (verified via follow-up GET).
 
       No 500s, no missing fields, no auth leaks. Both features are production-ready. Main agent may finalize.
+
+
+# ============================================================================
+# ROUND 12 — LABS / RADIOLOGY / MEDICAL REPORTS WORKFLOW CLOSURE
+# ============================================================================
+
+user_problem_statement: |
+  Close the remaining functional medical workflows before Patient App freeze:
+  1) Complete Radiology workflow (separate from Labs).
+  2) Complete and wire Medical Reports module.
+  3) Link results & reports to the medical record (timeline).
+  4) Real lifecycle for both labs and radiology.
+  5) Calendar: Gregorian default, Hijri optional display only.
+  Explicitly OUT OF SCOPE: SEO, AI features, refactors, theme work, UI redesigns, architecture changes.
+
+backend:
+  - task: "Radiology Module — separate catalog, lifecycle, bookings, report publishing"
+    implemented: true
+    working: true
+    file: "backend/src/modules/radiology/* (3 files) + backend/src/schemas/radiology.schema.ts + radiology.seed.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          Built RadiologyService catalog (17 services across xray/ct/mri/ultrasound/mammography/dexa) and RadiologyBooking with strict state machine:
+          PENDING → CONFIRMED → SCHEDULED → IN_PROGRESS → COMPLETED → REPORT_PUBLISHED (CANCELLED branch allowed pre-completion).
+          Endpoints:
+            GET  /api/v2/radiology/services?modality=&body_part=&search=&home_only=1
+            GET  /api/v2/radiology/modalities
+            GET  /api/v2/radiology/services/:id
+            POST /api/v2/radiology/bookings  (items, scheduled_at, location_type, address, contact, instructions, referral{name,mime,base64})
+            GET  /api/v2/radiology/bookings/mine
+            GET  /api/v2/radiology/bookings/:id
+            POST /api/v2/radiology/bookings/:id/cancel
+            PATCH /api/v2/radiology/bookings/:id/state {state}      (admin/radiology/hospital)
+            POST /api/v2/radiology/bookings/:id/publish-report      (admin/radiology/hospital/doctor)
+            GET  /api/v2/radiology/reports/mine
+          Tracking prefix: RAD- for bookings, RES- for reports. EventEmitter emits radiology.booking_created / booking_state_changed / report_published for notifications + timeline.
+
+          SMOKE TEST PASSED (full E2E with curl):
+            login → book → PENDING → CONFIRMED → SCHEDULED → IN_PROGRESS → COMPLETED → publish-report → REPORT_PUBLISHED.
+            7 notifications fired (one per transition + report). Timeline picked up the radiology and radiology_report kinds.
+
+  - task: "Medical Reports Module — independent doctor-issued reports linked to consultations/bookings"
+    implemented: true
+    working: true
+    file: "backend/src/modules/medical-reports/* + backend/src/schemas/medical-report.schema.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          New MedicalReport schema with types: clinic_note, discharge_summary, surgery_report, consultation_note, second_opinion, medical_certificate, referral, other.
+          Links: appointment_id, prescription_id, lab_booking_id, radiology_booking_id, doctor_id, facility_id. Attachments base64 (same convention as prescriptions/lab results).
+          Endpoints:
+            GET  /api/v2/medical-reports/mine?type=&q=&limit=
+            GET  /api/v2/medical-reports/:id
+            GET  /api/v2/medical-reports/track/:trackingId
+            POST /api/v2/medical-reports                          (admin/doctor/hospital/radiology/lab)
+          Tracking prefix MR-. Emits medical_report.created event → notification with HIGH/CRITICAL priority.
+          SMOKE TEST PASSED: admin posted a consultation_note for the test patient; patient successfully retrieved it via /mine; tracking_id MR-XXXX visible.
+
+  - task: "Lab Booking Lifecycle Expansion (added PROCESSING & RESULT_READY states)"
+    implemented: true
+    working: true
+    file: "backend/src/schemas/lab.schema.ts + backend/src/modules/labs/labs.service.ts + labs.controller.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          Extended LabBookingState enum: CREATED → CONFIRMED → SAMPLE_COLLECTED → PROCESSING → IN_LAB → RESULT_READY → REPORTED → CANCELLED.
+          Added strict LAB_BOOKING_TRANSITIONS map (state-machine guard). New endpoint PATCH /api/v2/labs/bookings/:id/state. Cancel/Book operations now emit lab.booking_state_changed for notifications.
+          Old imaging entries removed from labs seed (now belong to radiology). Labs queries filtered server-side to exclude any legacy imaging rows.
+          Source discriminator added to LabResult schema: source: 'labs' | 'radiology' (indexed). Lab-results.service now sets source='labs' on creation and excludes radiology rows from "my lab results" listings.
+
+  - task: "Unified Timeline — radiology & medical_report kinds"
+    implemented: true
+    working: true
+    file: "backend/src/modules/timeline/timeline.service.ts + timeline.module.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          Timeline now emits these additional kinds:
+            - radiology (booking state changes with proper unified_status mapping)
+            - radiology_report (lab_results with source=radiology, separate UI kind from lab_result)
+            - medical_report (doctor-issued reports, with deep links to /health/reports/:id)
+          STATUS_MAP extended for PROCESSING, RESULT_READY, REPORT_PUBLISHED. Summary endpoint now returns counts for radiology, radiology_reports, medical_reports.
+          Verified live: GET /api/v2/timeline returned events with kinds {lab, lab_result, radiology, radiology_report, consultation, rx, reminder, home_care, custom} for the test patient after a full E2E run.
+
+  - task: "Notification wiring for every lifecycle transition"
+    implemented: true
+    working: true
+    file: "backend/src/modules/notifications/notifications.service.ts + backend/src/modules/i18n/i18n.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: |
+          @OnEvent handlers added for:
+            lab.booking_created, lab.booking_state_changed, lab.result_ready
+            radiology.booking_created, radiology.booking_state_changed, radiology.report_published
+            medical_report.created
+          Each fires a Notification with proper i18n title_key/body_key, priority (CRITICAL for critical flag, HIGH on result_ready/report_published, NORMAL otherwise), and a deep-link action.route.
+          New i18n keys (ar/en/ur) added: notif.lab_* (8), notif.radiology_* (14), notif.medical_report_* (4).
+          VERIFIED: After running a full radiology lifecycle (book → cancel-free transitions → publish report), patient received 7 notifications with deep links: /health/results/<id> and /radiology/booking/view/<id>.
+
+frontend:
+  - task: "Radiology booking flow — list / booking / view (separate from Labs UI)"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/radiology/_layout.tsx, frontend/app/radiology/bookings.tsx, frontend/app/radiology/booking/[id].tsx, frontend/app/radiology/booking/view/[id].tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          New radiology module routes:
+            /radiology/bookings              → list of patient's radiology bookings (filter: all/active/reported/cancelled)
+            /radiology/booking/:id           → booking form (modality info card, contrast/fasting/referral chips, home/facility selector, date+time pickers, referral upload via expo-image-picker base64, instructions textarea, GPS, contact)
+            /radiology/booking/view/:id      → full detail with vertical lifecycle stepper, referral preview, state history, deep-link to /health/results/:id when report published, cancel button.
+          Labs tab now fetches radiology services from /api/v2/radiology/services when the "أشعة" toggle is active. STRICT data-level separation: tag __source on each service and filter at render time. Tap routes to /radiology/booking/:id (not labs).
+
+  - task: "Unified Results Viewer at /health/results/[id]"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/health/results/[id].tsx + results/_layout.tsx + frontend/app/health/lab-result/[id].tsx (legacy redirect)"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Unified viewer handles BOTH:
+            - lab results (structured entries with flag pills + reference ranges)
+            - radiology reports (Findings / Impression / Recommendations narrative)
+          Features: Critical banner (red), attachments (images shown inline, PDFs as cards), Download (PDF attachment via Linking/data-uri or anchor on web), Share via native Share API or clipboard fallback on web.
+          Legacy route /health/lab-result/:id now redirects to /health/results/:id for backwards compatibility with old deep links and notifications.
+
+  - task: "Medical Reports list + detail screens"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/health/reports/index.tsx, frontend/app/health/reports/[id].tsx, frontend/app/health/reports/_layout.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          /health/reports          → searchable filtered list (chips for each report_type), shows critical badges.
+          /health/reports/:id      → header + summary/diagnosis/body/recommendations/attachments + linked entities (appointment, lab/radiology booking, prescription) with cross-navigation. Download/Share buttons.
+          Three quick-access tiles added to My Health screen: التقارير الطبية / حجوزات الأشعة / حجوزات التحاليل for direct entry.
+
+  - task: "Radiology Module — separate catalog, lifecycle, bookings, report publishing"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/radiology/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ROUND 12 — 32/32 radiology checks PASS via /app/backend_test_round12.py.
+          ✅ GET /radiology/services public returns 17 items, all modalities ∈ {xray,ct,mri,ultrasound,mammography,dexa}, no category='imaging' leak.
+          ✅ Filters: ?modality=xray returns xray-only; ?search=صدر ≥1.
+          ✅ GET /radiology/modalities returns 6 {slug,count}; GET /services/:id 200.
+          ✅ POST /radiology/bookings (patient) → 201 PENDING, tracking_id 'RAD-...'.
+          ✅ /mine includes new booking; owner GET 200; other patient → 404.
+          ✅ PATCH /state by patient → 403; admin CONFIRMED→SCHEDULED→IN_PROGRESS→COMPLETED all 200; state_history +4. Invalid transition (COMPLETED→SCHEDULED) → 400.
+          ✅ POST /publish-report → LabResult source='radiology' type='RADIOLOGY' tracking_id 'RES-...'; booking auto-moves to REPORT_PUBLISHED; reports[] +1.
+          ✅ Cancel on REPORT_PUBLISHED idempotent; cancel on PENDING → CANCELLED.
+
+  - task: "Medical Reports Module — doctor-issued reports"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/medical-reports/*"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ROUND 12 — 13/13 medical-reports checks PASS.
+          ✅ POST as admin → 201 tracking_id 'MR-...'. As patient → 403. Without title_ar → 400. Without patient_id → 400.
+          ✅ GET /mine includes new report and EXCLUDES `body` field in list view. Filter ?type=consultation_note works. Search ?q=استشارة works (regex).
+          ✅ GET /:id by owner returns full body. Second fetch sets viewed_by_patient=true. Cross-patient GET → 404.
+          ✅ GET /track/:trackingId works.
+          ✅ Critical MR creates notification 'notif.medical_report_critical.title' with priority='critical'.
+
+  - task: "Lab Booking Lifecycle Expansion (PROCESSING + RESULT_READY)"
+    implemented: true
+    working: true
+    file: "/app/backend/src/schemas/lab.schema.ts + /app/backend/src/modules/labs/labs.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ROUND 12 — 10/10 lab-lifecycle checks PASS.
+          ✅ /labs/services has NO imaging entries (category != 'imaging' AND sample_type != 'imaging').
+          ✅ Full state ladder via PATCH /labs/bookings/:id/state by admin: CONFIRMED → SAMPLE_COLLECTED → PROCESSING → RESULT_READY → REPORTED all 200, state_history +5.
+          ✅ Invalid skip CONFIRMED → RESULT_READY → 400 invalid transition.
+
+  - task: "Unified Timeline — radiology + medical_report kinds"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/timeline/timeline.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ROUND 12 — 11/11 timeline checks PASS.
+          ✅ GET /timeline?limit=50 returns kinds including lab, radiology, radiology_report, medical_report (also lab_result with source!=radiology). Every event has unified_status and links populated.
+          ✅ ?kinds=radiology,radiology_report filter returns only those two kinds.
+          ✅ GET /timeline/summary includes radiology≥1, radiology_reports≥1, medical_reports≥1.
+
+  - task: "Notifications wiring for radiology lifecycle + critical medical_report"
+    implemented: true
+    working: true
+    file: "/app/backend/src/modules/notifications/notifications.service.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "testing"
+        -comment: |
+          ROUND 12 — 10/10 notification checks PASS.
+          ✅ All 6 radiology title_keys present after lifecycle run: notif.radiology_booking_created/confirmed/scheduled/in_progress/completed/report_published.title.
+          ✅ Critical medical report → notif.medical_report_critical.title with priority='critical'.
+          ✅ Each notification's action.route populated with deep links ('/radiology/booking/view/...', '/health/results/...', '/health/reports/...').
+
+  - task: "Calendar preference (Gregorian default, Hijri optional display)"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/utils/calendar.ts + frontend/app/health/settings.tsx + frontend/src/contexts/AppContext.tsx + multiple screens consuming formatDateTime"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        -working: "NA"
+        -agent: "main"
+        -comment: |
+          Lightweight utility using Intl.DateTimeFormat with calendar=islamic-umalqura when user opts in. Persisted in AsyncStorage (key nabd_calendar_pref) and synced with /api/support/settings.calendar. AppContext boots the pref on startup. Settings switch updates BOTH local pref and server pref. New shared `formatDate` / `formatDateTime` / `formatDateDual` helpers used in radiology and labs screens + new viewer. No heavy libraries, no UI redesign — native pickers remain Gregorian.
+
+metadata:
+  created_by: "main_agent"
+  version: "12.0"
+  test_sequence: 12
+  run_ui: false
+
+test_plan:
+  current_focus: []
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: |
+      Round 12 implementation complete — Labs/Radiology/Medical Reports workflows closed end-to-end.
+      Backend (verified via curl smoke tests already):
+        ✅ Radiology lifecycle PENDING → CONFIRMED → SCHEDULED → IN_PROGRESS → COMPLETED → REPORT_PUBLISHED
+        ✅ Each transition emits a notification with deep link to /health/results/:id or /radiology/booking/view/:id
+        ✅ Lab lifecycle expanded (PROCESSING + RESULT_READY) and reachable via PATCH /api/v2/labs/bookings/:id/state
+        ✅ Medical Reports POST/GET + visible in patient's /mine
+        ✅ Timeline includes new kinds: radiology, radiology_report, medical_report
+        ✅ 26 new i18n keys (ar/en/ur) for notifications + report types
+      Need testing agent to formally verify all new endpoints with fuller assertions (auth/edge cases/critical-flag flow). Frontend NOT yet tested by agent — awaiting user permission.
+      Test credentials still valid (patient +966509999999 / Test@123, admin +966500000000 / Admin@123).
+    -agent: "testing"
+    -message: |
+      ROUND 12 BACKEND TESTING — 79/79 PASS via /app/backend_test_round12.py against https://flutter-pharmacy.preview.emergentagent.com/api/v2 (patient +966509999999/Test@123, admin +966500000000/Admin@123).
+
+      ✅ RADIOLOGY MODULE (32 checks):
+         - GET /radiology/services public → 17 items, all modalities in {xray,ct,mri,ultrasound,mammography,dexa}. No category='imaging' bleed-through from labs.
+         - Filters: ?modality=xray returns xray-only; ?search=صدر returns ≥1.
+         - GET /radiology/modalities → 6 modalities each with {slug,count}.
+         - GET /radiology/services/:id → returns single object.
+         - POST /radiology/bookings (patient) with {items, scheduled_at, location_type:'facility', contact, instructions} → 201 PENDING, tracking_id 'RAD-...'.
+         - GET /mine includes new booking; GET /:id by owner OK; by different patient → 404.
+         - PATCH /state by patient → 403; by admin: CONFIRMED→SCHEDULED→IN_PROGRESS→COMPLETED all 200; state_history grew by 4.
+         - Invalid transition (COMPLETED→SCHEDULED) → 400.
+         - POST /publish-report → 201, LabResult with source='radiology', type='RADIOLOGY', tracking_id 'RES-...'. Booking auto-moves to REPORT_PUBLISHED. reports[] grows by 1.
+         - Cancel on REPORT_PUBLISHED is no-op (returns existing). Cancel on PENDING → CANCELLED.
+
+      ✅ MEDICAL REPORTS MODULE (13 checks):
+         - POST as admin with full body → 201 'MR-...'. As patient → 403. Without title_ar → 400.
+         - GET /mine includes the report, EXCLUDES `body` field in list view. Filter ?type=consultation_note works. Search ?q=استشارة hits.
+         - GET /:id by owner returns full body; second fetch sets viewed_by_patient=true.
+         - Cross-patient GET → 404. Track-by-tracking_id works.
+         - Critical MR creates notification with priority='critical'.
+
+      ✅ LAB BOOKING LIFECYCLE EXPANSION (10 checks):
+         - /labs/services has NO imaging entries (category != 'imaging' AND sample_type != 'imaging').
+         - PATCH state CONFIRMED→SAMPLE_COLLECTED→PROCESSING→RESULT_READY→REPORTED all 200; state_history grew by 5.
+         - Invalid skip CONFIRMED→RESULT_READY → 400.
+
+      ✅ UNIFIED TIMELINE (11 checks):
+         - GET /timeline?limit=50 returns events with kinds including lab, radiology, radiology_report, medical_report. unified_status + links populated on all events.
+         - ?kinds=radiology,radiology_report filter returns only those two kinds.
+         - GET /timeline/summary returns radiology≥1, radiology_reports≥1, medical_reports≥1.
+
+      ✅ NOTIFICATIONS (10 checks):
+         All 6 radiology lifecycle title_keys present: notif.radiology_booking_created/confirmed/scheduled/in_progress/completed/report_published.title.
+         notif.medical_report_critical.title present with priority='critical'.
+         action.route populated (shape '/radiology/booking/view/...' / '/health/results/...' / '/health/reports/...').
+
+      ✅ STATIC VALIDATION (3 checks):
+         POST /radiology/bookings without items[] → 400. Without scheduled_at → 400. POST /medical-reports without patient_id → 400.
+
+      NO 500s, no missing fields, no auth leakage. Round 12 backend is production-ready.

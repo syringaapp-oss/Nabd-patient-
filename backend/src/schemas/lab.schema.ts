@@ -36,10 +36,23 @@ export enum LabBookingState {
   CREATED = 'CREATED',
   CONFIRMED = 'CONFIRMED',
   SAMPLE_COLLECTED = 'SAMPLE_COLLECTED',
+  PROCESSING = 'PROCESSING',
   IN_LAB = 'IN_LAB',
+  RESULT_READY = 'RESULT_READY',
   REPORTED = 'REPORTED',
   CANCELLED = 'CANCELLED',
 }
+
+export const LAB_BOOKING_TRANSITIONS: Record<LabBookingState, LabBookingState[]> = {
+  [LabBookingState.CREATED]: [LabBookingState.CONFIRMED, LabBookingState.CANCELLED],
+  [LabBookingState.CONFIRMED]: [LabBookingState.SAMPLE_COLLECTED, LabBookingState.CANCELLED],
+  [LabBookingState.SAMPLE_COLLECTED]: [LabBookingState.PROCESSING, LabBookingState.IN_LAB, LabBookingState.CANCELLED],
+  [LabBookingState.PROCESSING]: [LabBookingState.IN_LAB, LabBookingState.RESULT_READY, LabBookingState.CANCELLED],
+  [LabBookingState.IN_LAB]: [LabBookingState.RESULT_READY, LabBookingState.REPORTED, LabBookingState.CANCELLED],
+  [LabBookingState.RESULT_READY]: [LabBookingState.REPORTED, LabBookingState.CANCELLED],
+  [LabBookingState.REPORTED]: [],
+  [LabBookingState.CANCELLED]: [],
+};
 
 @Schema({ timestamps: true })
 export class LabBooking extends Document {

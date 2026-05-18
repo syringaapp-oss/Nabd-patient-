@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Activity, Droplet, Heart, Weight, FileText, Pill, FlaskConical, ChevronLeft, ChevronRight, Bell, Thermometer, Wind, Plus, Settings, QrCode } from 'lucide-react-native';
+import { Activity, Droplet, Heart, Weight, FileText, Pill, FlaskConical, ChevronLeft, ChevronRight, Bell, Thermometer, Wind, Plus, Settings, QrCode, Scan, ClipboardList } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -124,6 +124,28 @@ export default function MyHealthTab() {
 
         <Text style={styles.title}>صحتي</Text>
         <Text style={styles.sub}>{user?.full_name || ''}</Text>
+
+        {/* Quick access tiles — Medical Reports + Radiology bookings */}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+          <TouchableOpacity activeOpacity={0.85} style={{ flex: 1 }} onPress={() => router.push('/health/reports' as any)}>
+            <GlassCard style={{ padding: 14, alignItems: 'center' }}>
+              <View style={[styles.icBox, { backgroundColor: Theme.accentSoft, width: 44, height: 44, borderRadius: 13 }]}><ClipboardList color={Theme.accent} size={20} /></View>
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 12, marginTop: 8 }}>التقارير الطبية</Text>
+            </GlassCard>
+          </TouchableOpacity>
+          <TouchableOpacity activeOpacity={0.85} style={{ flex: 1 }} onPress={() => router.push('/radiology/bookings' as any)}>
+            <GlassCard style={{ padding: 14, alignItems: 'center' }}>
+              <View style={[styles.icBox, { backgroundColor: '#E0E7FF', width: 44, height: 44, borderRadius: 13 }]}><Scan color={Theme.primary} size={20} /></View>
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 12, marginTop: 8 }}>حجوزات الأشعة</Text>
+            </GlassCard>
+          </TouchableOpacity>
+          <TouchableOpacity activeOpacity={0.85} style={{ flex: 1 }} onPress={() => router.push('/labs/bookings' as any)}>
+            <GlassCard style={{ padding: 14, alignItems: 'center' }}>
+              <View style={[styles.icBox, { backgroundColor: Theme.primarySoft, width: 44, height: 44, borderRadius: 13 }]}><FlaskConical color={Theme.primary} size={20} /></View>
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 12, marginTop: 8 }}>حجوزات التحاليل</Text>
+            </GlassCard>
+          </TouchableOpacity>
+        </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}>
           <Text style={styles.section}>{t('health.vitals.title')}</Text>
@@ -257,6 +279,9 @@ export default function MyHealthTab() {
               { k: 'consultation', label: 'استشارة', icon: '👨‍⚕️' },
               { k: 'rx', label: 'وصفات', icon: '📋' },
               { k: 'reminder', label: 'تذكير', icon: '🔔' },
+              { k: 'radiology', label: 'أشعة', icon: '📷' },
+              { k: 'radiology_report', label: 'تقارير الأشعة', icon: '🩻' },
+              { k: 'medical_report', label: 'تقارير طبية', icon: '📄' },
             ].map((c) => {
               const active = timelineKind === c.k;
               return (
@@ -280,14 +305,18 @@ export default function MyHealthTab() {
           <View style={{ gap: 8 }}>
             {timeline.map((tl: any) => {
               const kind = tl.kind;
-              const Icon = kind === 'order' ? Pill : kind === 'lab' || kind === 'lab_result' ? FlaskConical : kind === 'rx' ? FileText : kind === 'home_care' ? Activity : kind === 'consultation' ? Activity : kind === 'reminder' ? Bell : Activity;
+              const Icon = kind === 'order' ? Pill : kind === 'lab' || kind === 'lab_result' ? FlaskConical : kind === 'rx' ? FileText : kind === 'home_care' ? Activity : kind === 'consultation' ? Activity : kind === 'reminder' ? Bell : kind === 'radiology' || kind === 'radiology_report' ? Scan : kind === 'medical_report' ? ClipboardList : Activity;
               const color = tl.color || Theme.primary;
               const statusKey = `timeline.status.${tl.unified_status}`;
               const statusLbl = t(statusKey) !== statusKey ? t(statusKey) : tl.unified_status;
               const onPress = () => {
-                if (tl.links?.prescription_id) router.push(`/health/prescription/${tl.links.prescription_id}` as any);
+                if (tl.kind === 'radiology_report' && tl.links?.lab_result_id) router.push(`/health/results/${tl.links.lab_result_id}` as any);
+                else if (tl.kind === 'lab_result' && tl.links?.lab_result_id) router.push(`/health/results/${tl.links.lab_result_id}` as any);
+                else if (tl.kind === 'radiology' && tl.links?.radiology_booking_id) router.push(`/radiology/booking/view/${tl.links.radiology_booking_id}` as any);
+                else if (tl.kind === 'medical_report' && tl.links?.medical_report_id) router.push(`/health/reports/${tl.links.medical_report_id}` as any);
+                else if (tl.links?.prescription_id) router.push(`/health/prescription/${tl.links.prescription_id}` as any);
                 else if (tl.links?.order_id) router.push(`/order/${tl.links.order_id}` as any);
-                else if (tl.links?.lab_result_id) router.push(`/health/lab-result/${tl.links.lab_result_id}` as any);
+                else if (tl.links?.lab_result_id) router.push(`/health/results/${tl.links.lab_result_id}` as any);
                 else if (tl.links?.lab_booking_id) router.push(`/labs/bookings` as any);
                 else if (tl.links?.home_care_booking_id) router.push(`/home-care/bookings` as any);
                 else if (tl.links?.appointment_id) router.push(`/care/booking/${tl.links.appointment_id}` as any);

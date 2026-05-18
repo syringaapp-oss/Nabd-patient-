@@ -45,6 +45,7 @@ export class LabResultsService {
       service_name_ar: body.service_name_ar || b.items?.[0]?.name_ar || '',
       service_name_en: body.service_name_en || b.items?.[0]?.name_en,
       type: body.type,
+      source: 'labs',
       entries,
       attachments: body.attachments || [],
       findings: body.findings,
@@ -65,12 +66,14 @@ export class LabResultsService {
     }
     await b.save();
 
-    this.events.emit('lab.result_ready', { result_id: r.id, patient_id: b.patient_id, critical });
+    this.events.emit('lab.result_ready', { result_id: r.id, patient_id: b.patient_id, critical, tracking_id: r.tracking_id });
+    this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: b.state, tracking_id: b.tracking_id });
     return r.toObject();
   }
 
   async mineFor(user: any) {
-    return this.results.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100);
+    // Only labs (exclude radiology reports which live in this collection with source='radiology')
+    return this.results.find({ patient_id: user.id, source: { $ne: 'radiology' } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100);
   }
 
   async byBooking(user: any, booking_id: string) {

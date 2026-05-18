@@ -239,4 +239,38 @@ export const api = {
     meta: (type: string, slug: string) => request('GET', `/seo/meta/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`),
     build: (type: string, id: string) => request('GET', `/seo/build/${encodeURIComponent(type)}/${encodeURIComponent(id)}`),
   },
+  radiology: {
+    services: (opts: { modality?: string; body_part?: string; search?: string; home_only?: boolean } = {}) => {
+      const q = new URLSearchParams();
+      if (opts.modality) q.set('modality', opts.modality);
+      if (opts.body_part) q.set('body_part', opts.body_part);
+      if (opts.search) q.set('search', opts.search);
+      if (opts.home_only) q.set('home_only', '1');
+      return request('GET', `/radiology/services${q.toString() ? '?' + q : ''}`);
+    },
+    modalities: () => request('GET', '/radiology/modalities'),
+    one: (id: string) => request('GET', `/radiology/services/${id}`),
+    book: (data: any) => request('POST', '/radiology/bookings', data),
+    myBookings: () => request('GET', '/radiology/bookings/mine'),
+    booking: (id: string) => request('GET', `/radiology/bookings/${id}`),
+    cancel: (id: string) => request('POST', `/radiology/bookings/${id}/cancel`),
+    transition: (id: string, state: string, note?: string) => request('PATCH', `/radiology/bookings/${id}/state`, { state, note }),
+    publishReport: (id: string, data: any) => request('POST', `/radiology/bookings/${id}/publish-report`, data),
+    myReports: () => request('GET', '/radiology/reports/mine'),
+  },
+  medicalReports: {
+    mine: (opts: { type?: string; q?: string; limit?: number } = {}) => {
+      const q = new URLSearchParams();
+      if (opts.type) q.set('type', opts.type);
+      if (opts.q) q.set('q', opts.q);
+      if (opts.limit) q.set('limit', String(opts.limit));
+      return request('GET', `/medical-reports/mine${q.toString() ? '?' + q : ''}`);
+    },
+    one: (id: string) => request('GET', `/medical-reports/${id}`),
+    create: (data: any) => request('POST', '/medical-reports', data),
+    byTracking: (tid: string) => request('GET', `/medical-reports/track/${tid}`),
+  },
+  labs2: {
+    transition: (id: string, state: string, note?: string) => request('PATCH', `/labs/bookings/${id}/state`, { state, note }),
+  },
 };

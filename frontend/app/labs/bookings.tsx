@@ -65,7 +65,7 @@ export default function LabBookingsScreen() {
                       <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 14 }} numberOfLines={1}>{b.items?.[0]?.name_ar} {(b.items?.length || 0) > 1 ? `+${b.items.length - 1}` : ''}</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
                         <Calendar color={Theme.textMuted} size={11} />
-                        <Text style={{ color: Theme.textMuted, fontSize: 11 }}>{new Date(b.scheduled_at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' })}</Text>
+                        <Text style={{ color: Theme.textMuted, fontSize: 11 }}>{require('@/src/utils/calendar').formatDateTime(b.scheduled_at)}</Text>
                       </View>
                       <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 2 }}>{b.tracking_id || b.id?.slice(0, 8)}</Text>
                     </View>

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { LabsService } from './labs.service';
 import { Public, CurrentUser } from '../../common/auth.guard';
 
@@ -31,4 +31,9 @@ export class LabsController {
 
   @Post('bookings/:id/cancel')
   cancel(@Param('id') id: string, @CurrentUser() user: any) { return this.svc.cancel(id, user); }
+
+  @Patch('bookings/:id/state')
+  transition(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.svc.transition(id, body.state, user, body.note);
+  }
 }
