@@ -87,28 +87,11 @@ export default function FacilityProfile() {
             </>
           )}
 
-          {/* Contact */}
-          {(f.phone || f.website) && (
+          {/* Contact — phone/website removed per product spec: all interactions go through in-app booking */}
+          {false && (
             <>
               <Text style={styles.section}>{t('facility.contact')}</Text>
-              <View style={{ gap: 8 }}>
-                {!!f.phone && (
-                  <TouchableOpacity onPress={() => Linking.openURL(`tel:${f.phone}`)} activeOpacity={0.85}>
-                    <GlassCard style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                      <Phone color={Theme.primary} size={18} />
-                      <Text style={{ flex: 1, color: Theme.text, fontWeight: '700', fontSize: 13 }}>{f.phone}</Text>
-                    </GlassCard>
-                  </TouchableOpacity>
-                )}
-                {!!f.website && (
-                  <TouchableOpacity onPress={() => Linking.openURL(f.website)} activeOpacity={0.85}>
-                    <GlassCard style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                      <Globe color={Theme.primary} size={18} />
-                      <Text style={{ flex: 1, color: Theme.text, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>{f.website}</Text>
-                    </GlassCard>
-                  </TouchableOpacity>
-                )}
-              </View>
+              <View style={{ gap: 8 }} />
             </>
           )}
 

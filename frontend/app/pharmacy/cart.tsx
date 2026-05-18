@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert,
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
-import { X, Minus, Plus, Trash2, MapPin, CreditCard, Wallet, Crosshair, Plus as PlusIcon } from 'lucide-react-native';
+import { X, Minus, Plus, Trash2, MapPin, CreditCard, Wallet, Crosshair, Plus as PlusIcon, Camera, Stethoscope, AlertCircle, FileText } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
@@ -12,6 +12,8 @@ import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
+import { specialtyForMedicine } from '@/src/utils/medicineSpecialty';
+import * as ImagePicker from 'expo-image-picker';
 
 /**
  * Cart — production checkout.
@@ -156,30 +158,81 @@ export default function Cart() {
       ) : (
         <>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 220 }} keyboardShouldPersistTaps="handled">
+            {/* 0) Rx-required global banner */}
+            {cart.items.some((i) => i.requires_prescription) && (
+              <View style={styles.rxBanner}>
+                <AlertCircle color={Theme.warning} size={18} />
+                <Text style={styles.rxBannerTxt}>هناك أدوية تحتاج وصفة طبية. اختر أحد الخيارين تحت كل صنف لإكمال الطلب.</Text>
+              </View>
+            )}
             {/* 1) ITEMS */}
             <Text style={styles.section}>{t('cart.section.items')}</Text>
             <GlassCard style={{ padding: 6 }}>
-              {cart.items.map((it) => (
-                <View key={it.medicine_id} style={styles.row}>
-                  <View style={[styles.icon, it.custom_item && { backgroundColor: Theme.warningSoft }]}>
-                    {it.custom_image ? <Image source={{ uri: `data:image/jpeg;base64,${it.custom_image}` }} style={{ width: 36, height: 36, borderRadius: 8 }} /> : <Text style={{ fontSize: 22 }}>💊</Text>}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={2} style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>{it.name_ar}</Text>
-                    {it.custom_item && (
-                      <View style={styles.customPill}><Text style={styles.customPillTxt}>{t('cart.custom.label')}</Text></View>
+              {cart.items.map((it) => {
+                const isRx = !!it.requires_prescription;
+                const onUploadRx = async () => {
+                  // Open camera or gallery for prescription upload
+                  Alert.alert('إرفاق الوصفة', 'اختر مصدر الصورة', [
+                    { text: 'الكاميرا', onPress: async () => {
+                        const perm = await ImagePicker.requestCameraPermissionsAsync();
+                        if (!perm.granted) { Alert.alert('لم يتم منح صلاحية الكاميرا'); return; }
+                        const r = await ImagePicker.launchCameraAsync({ quality: 0.7, base64: true, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+                        if (!r.canceled && r.assets[0]?.base64) router.push(`/pharmacy/upload?b64=${encodeURIComponent(r.assets[0].base64.slice(0, 40))}&medicine_id=${it.medicine_id}` as any);
+                    } },
+                    { text: 'المعرض', onPress: async () => {
+                        const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, base64: true, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+                        if (!r.canceled && r.assets[0]?.base64) router.push(`/pharmacy/upload` as any);
+                    } },
+                    { text: 'إلغاء', style: 'cancel' },
+                  ]);
+                };
+                const onConsult = () => {
+                  // Auto-route to consultations with specialty + service_type filters
+                  const match = specialtyForMedicine({ name_ar: it.name_ar, name_en: it.name_en, active_ingredient: (it as any).active_ingredient, category: (it as any).category });
+                  const qs = new URLSearchParams({
+                    service_type: match.service_type,
+                    specialty: match.specialty,
+                    available_now: '1',
+                    rx_required: '1',
+                    medicine_name: it.name_ar,
+                  }).toString();
+                  router.push(`/(tabs)?${qs}` as any);
+                };
+                return (
+                  <View key={it.medicine_id} style={{ paddingBottom: isRx ? 6 : 0 }}>
+                    <View style={styles.row}>
+                      <View style={[styles.icon, it.custom_item && { backgroundColor: Theme.warningSoft }]}>
+                        {it.custom_image ? <Image source={{ uri: `data:image/jpeg;base64,${it.custom_image}` }} style={{ width: 36, height: 36, borderRadius: 8 }} /> : <Text style={{ fontSize: 22 }}>💊</Text>}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text numberOfLines={2} style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>{it.name_ar}</Text>
+                        {it.custom_item && <View style={styles.customPill}><Text style={styles.customPillTxt}>{t('cart.custom.label')}</Text></View>}
+                        {isRx && <View style={[styles.customPill, { backgroundColor: Theme.warningSoft, marginTop: 4 }]}><Text style={[styles.customPillTxt, { color: Theme.warning }]}>تتطلب وصفة طبية</Text></View>}
+                        {!!it.custom_notes && <Text numberOfLines={1} style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{it.custom_notes}</Text>}
+                        <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13, marginTop: 4 }}>{it.price > 0 ? `${it.price} ${t('common.currency')}` : t('cart.review_pending')}</Text>
+                      </View>
+                      <View style={styles.qtyBox}>
+                        <TouchableOpacity onPress={() => updateQty(it.medicine_id, it.qty - 1)} hitSlop={8}><Minus color={Theme.text} size={14} /></TouchableOpacity>
+                        <Text style={{ color: Theme.text, fontWeight: '900', minWidth: 18, textAlign: 'center' }}>{it.qty}</Text>
+                        <TouchableOpacity onPress={() => updateQty(it.medicine_id, it.qty + 1)} hitSlop={8}><Plus color={Theme.text} size={14} /></TouchableOpacity>
+                      </View>
+                      <TouchableOpacity onPress={() => removeFromCart(it.medicine_id)} hitSlop={8} style={{ marginHorizontal: 6 }}><Trash2 color={Theme.danger} size={16} /></TouchableOpacity>
+                    </View>
+                    {isRx && (
+                      <View style={styles.rxActions}>
+                        <TouchableOpacity onPress={onUploadRx} style={[styles.rxBtn, { backgroundColor: Theme.primary }]} activeOpacity={0.85}>
+                          <Camera color="#fff" size={14} />
+                          <Text style={styles.rxBtnTxt}>إرفاق الوصفة</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={onConsult} style={[styles.rxBtn, { backgroundColor: Theme.accent }]} activeOpacity={0.85}>
+                          <Stethoscope color="#fff" size={14} />
+                          <Text style={styles.rxBtnTxt}>لا أملك وصفة - استشارة</Text>
+                        </TouchableOpacity>
+                      </View>
                     )}
-                    {!!it.custom_notes && <Text numberOfLines={1} style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{it.custom_notes}</Text>}
-                    <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13, marginTop: 4 }}>{it.price > 0 ? `${it.price} ${t('common.currency')}` : t('cart.review_pending')}</Text>
                   </View>
-                  <View style={styles.qtyBox}>
-                    <TouchableOpacity onPress={() => updateQty(it.medicine_id, it.qty - 1)} hitSlop={8}><Minus color={Theme.text} size={14} /></TouchableOpacity>
-                    <Text style={{ color: Theme.text, fontWeight: '900', minWidth: 18, textAlign: 'center' }}>{it.qty}</Text>
-                    <TouchableOpacity onPress={() => updateQty(it.medicine_id, it.qty + 1)} hitSlop={8}><Plus color={Theme.text} size={14} /></TouchableOpacity>
-                  </View>
-                  <TouchableOpacity onPress={() => removeFromCart(it.medicine_id)} hitSlop={8} style={{ marginHorizontal: 6 }}><Trash2 color={Theme.danger} size={16} /></TouchableOpacity>
-                </View>
-              ))}
+                );
+              })}
             </GlassCard>
 
             {/* 2) MISSING MEDICINE HELPER */}
@@ -288,4 +341,9 @@ const styles = StyleSheet.create({
   missingBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: Theme.primary, borderStyle: 'dashed', backgroundColor: Theme.primarySoft },
   missingTxt: { color: Theme.text, fontSize: 12, fontWeight: '600' },
   smallBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  rxBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, marginTop: 14, backgroundColor: Theme.warningSoft, borderRadius: 12, borderWidth: 1, borderColor: Theme.warning },
+  rxBannerTxt: { color: Theme.text, fontSize: 12, fontWeight: '700', flex: 1 },
+  rxActions: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
+  rxBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10 },
+  rxBtnTxt: { color: '#fff', fontSize: 11, fontWeight: '900' },
 });

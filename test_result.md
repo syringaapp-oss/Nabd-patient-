@@ -1065,11 +1065,15 @@ agent_communication:
 metadata:
   created_by: "main_agent"
   version: "5.0"
-  test_sequence: 5
+  test_sequence: 6
   run_ui: false
 
 test_plan:
-  current_focus: []
+  current_focus:
+    - "Frontend: Cart Rx-required workflow with Upload / Consult buttons"
+    - "Frontend: Specialty mapping utility (psychiatry/cardio/general/etc)"
+    - "Frontend: Consultations tab accepts URL params (service_type/specialty/rx_required/medicine_name)"
+    - "Frontend: Hospital page phone/website hidden"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search as SearchIcon, Stethoscope, Video, Home as HomeIcon, Star, MapPin, Bell, Calendar, Clock, CheckCircle2, SlidersHorizontal, Shield } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
@@ -44,6 +44,7 @@ export default function Consultations() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useApp();
+  const params = useLocalSearchParams<{ service_type?: string; specialty?: string; available_now?: string; rx_required?: string; medicine_name?: string }>();
 
   const [q, setQ] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType | null>(null);
@@ -51,6 +52,20 @@ export default function Consultations() {
   const [activeFilter, setActiveFilter] = useState<string>('');
   const [filters, setFilters] = useState<CareFilterState>({});
   const [showFilters, setShowFilters] = useState(false);
+  const [rxContext, setRxContext] = useState<{ medicine_name?: string } | null>(null);
+
+  // Auto-apply filters from URL params (deep-linked from cart Rx flow)
+  useEffect(() => {
+    if (params.service_type && ['clinic', 'video', 'voice', 'home'].includes(params.service_type)) {
+      // map 'voice' to closest supported service type (we use 'video' as default voice slot)
+      setServiceType((params.service_type === 'voice' ? 'video' : params.service_type) as ServiceType);
+    }
+    if (params.specialty) setSpecialty(params.specialty);
+    if (params.available_now === '1' || params.available_now === 'true') setActiveFilter('available_today');
+    if (params.rx_required === '1' || params.medicine_name) {
+      setRxContext({ medicine_name: params.medicine_name });
+    }
+  }, [params.service_type, params.specialty, params.available_now, params.rx_required, params.medicine_name]);
   const [specialties, setSpecialties] = useState<{ specialty: string; count: number }[]>([]);
   const [doctors, setDoctors] = useState<any[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,6 +132,20 @@ export default function Consultations() {
             {(filters.degree || filters.insurance || filters.accepts_insurance || filters.sort) && <View style={styles.filterDot} />}
           </TouchableOpacity>
         </View>
+
+        {/* Rx context banner — from pharmacy cart */}
+        {rxContext && (
+          <View style={{ marginHorizontal: 18, marginTop: 10, padding: 12, backgroundColor: Theme.warningSoft, borderRadius: 12, borderWidth: 1, borderColor: Theme.warning, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Stethoscope color={Theme.warning} size={18} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 12 }}>تحتاج وصفة لـ: {rxContext.medicine_name || 'دواء يحتاج وصفة'}</Text>
+              <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>تم فلترة الأطباء حسب التخصص المناسب ({specialty || 'عام'}). اختر طبيب لإكمال طلبك.</Text>
+            </View>
+            <TouchableOpacity onPress={() => { setRxContext(null); setServiceType(null); setSpecialty(null); setActiveFilter(''); }} hitSlop={8}>
+              <Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 11 }}>×</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Search */}
         <View style={{ paddingHorizontal: 18, marginTop: 10 }}>
