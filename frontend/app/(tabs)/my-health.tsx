@@ -46,7 +46,38 @@ export default function MyHealthTab() {
   useEffect(() => { load(); }, [load]);
 
   // Use server-built unified timeline (with proper status mapping)
-  const timeline = timelineEvents.length > 0 ? timelineEvents.slice(0, 8) : [];
+  const [timelineKind, setTimelineKind] = useState<string>('all');
+  const filteredTimeline = timelineKind === 'all' ? timelineEvents : timelineEvents.filter((tl: any) => tl.kind === timelineKind);
+  const timeline = filteredTimeline.slice(0, 8);
+
+  // Helper: compute "taken today" count from a reminder's log
+  const todayCount = (r: any) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const taken = (r.log || []).filter((e: any) => e.status === 'taken' && (e.at || '').startsWith(today)).length;
+    const total = (r.times || []).length;
+    return { taken, total };
+  };
+
+  // Helper: human-friendly relative time in Arabic
+  const relTime = (date: string | Date): string => {
+    const d = new Date(date).getTime();
+    const diff = Date.now() - d;
+    if (diff < 0) {
+      const mins = Math.floor(-diff / 60000);
+      if (mins < 60) return `بعد ${mins} د`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `بعد ${hrs} س`;
+      return new Date(date).toLocaleDateString('ar-SA');
+    }
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'الآن';
+    if (mins < 60) return `قبل ${mins} د`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `قبل ${hrs} س`;
+    const days = Math.floor(hrs / 24);
+    if (days < 7) return `قبل ${days} ${days === 1 ? 'يوم' : 'أيام'}`;
+    return new Date(date).toLocaleDateString('ar-SA');
+  };
 
   return (
     <ScreenGradient>
@@ -134,33 +165,125 @@ export default function MyHealthTab() {
           </TouchableOpacity>
         ) : (
           <View style={{ gap: 8 }}>
-            {reminders.slice(0, 3).map((r) => (
-              <TouchableOpacity key={r.id} onPress={() => router.push('/health/reminders' as any)} activeOpacity={0.85}>
-                <GlassCard style={{ padding: 14 }}>
-                  <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><Pill color={Theme.success} size={18} /></View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>{r.medicine_name_ar}</Text>
-                      <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{r.dose} • {(r.times || []).join(' / ')}</Text>
+            {reminders.slice(0, 3).map((r) => {
+              const { taken, total } = todayCount(r);
+              const pct = total > 0 ? Math.round((taken / total) * 100) : 0;
+              const allDone = total > 0 && taken === total;
+              return (
+                <TouchableOpacity key={r.id} onPress={() => router.push('/health/reminders' as any)} activeOpacity={0.85}>
+                  <GlassCard style={{ padding: 14 }}>
+                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+                      <View style={[styles.icBox, { backgroundColor: allDone ? Theme.successSoft : Theme.primarySoft, width: 44, height: 44, borderRadius: 13 }]}>
+                        <Pill color={allDone ? Theme.success : Theme.primary} size={20} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13, flex: 1 }} numberOfLines={1}>{r.medicine_name_ar}</Text>
+                          {total > 0 && (
+                            <Text style={{ color: allDone ? Theme.success : Theme.primary, fontSize: 11, fontWeight: '900' }}>{taken}/{total}</Text>
+                          )}
+                        </View>
+                        <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }} numberOfLines={1}>{r.dose} • {(r.times || []).join(' • ')}</Text>
+                        {/* progress bar */}
+                        <View style={{ marginTop: 8, height: 4, borderRadius: 2, backgroundColor: Theme.bgSoft, overflow: 'hidden' }}>
+                          <View style={{ width: `${pct}%`, height: '100%', backgroundColor: allDone ? Theme.success : Theme.primary }} />
+                        </View>
+                      </View>
                     </View>
-                    <Chevron />
-                  </View>
-                </GlassCard>
-              </TouchableOpacity>
-            ))}
+                  </GlassCard>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         )}
 
-        {/* TIMELINE - unified from backend */}
-        <Text style={styles.section}>{t('health.timeline_unified') || 'الخط الزمني الموحد'}</Text>
+        {/* PRESCRIPTIONS ARCHIVE — refined */}
+        {rxList.length > 0 && (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22 }}>
+              <Text style={styles.section}>{t('health.section.rx_archive')}</Text>
+              <Text style={{ color: Theme.textMuted, fontSize: 11, fontWeight: '700' }}>{rxList.length} وصفة</Text>
+            </View>
+            <View style={{ gap: 8 }}>
+              {rxList.slice(0, 3).map((r) => {
+                const stateColors: any = {
+                  CREATED_BY_DOCTOR: { color: '#0EA5E9', bg: '#E0F2FE', label: 'صادرة من الطبيب' },
+                  SENT_TO_PHARMACY: { color: '#8B5CF6', bg: '#EDE9FE', label: 'مرسلة للصيدلية' },
+                  FULFILLED: { color: '#22C55E', bg: '#DCFCE7', label: 'تم الصرف' },
+                  CANCELLED: { color: '#EF4444', bg: '#FEE2E2', label: 'ملغية' },
+                };
+                const s = stateColors[r.state] || { color: Theme.textMuted, bg: Theme.bgSoft, label: r.state };
+                return (
+                  <TouchableOpacity key={r.id} onPress={() => router.push(`/health/prescription/${r.id}` as any)} activeOpacity={0.85}>
+                    <GlassCard style={{ padding: 14 }}>
+                      <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'flex-start', gap: 12 }}>
+                        <View style={[styles.icBox, { backgroundColor: Theme.accentSoft, width: 44, height: 44, borderRadius: 13 }]}>
+                          <FileText color={Theme.accent} size={20} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>وصفة #{String(r.id).slice(0, 6).toUpperCase()}</Text>
+                            <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: s.bg }}>
+                              <Text style={{ color: s.color, fontSize: 9, fontWeight: '900' }}>{s.label}</Text>
+                            </View>
+                          </View>
+                          <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 4 }}>{r.items?.length || 0} دواء {r.diagnosis ? `• ${r.diagnosis}` : ''}</Text>
+                          <Text style={{ color: Theme.textSubtle, fontSize: 10, marginTop: 6 }}>{relTime(r.createdAt)}</Text>
+                        </View>
+                      </View>
+                    </GlassCard>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        )}
+
+        {/* TIMELINE — "السجل الطبي" with filter chips */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22 }}>
+          <Text style={styles.section}>{t('health.timeline_unified')}</Text>
+          {timelineEvents.length > 0 && (
+            <Text style={{ color: Theme.textMuted, fontSize: 11, fontWeight: '700' }}>{timelineEvents.length} نشاط</Text>
+          )}
+        </View>
+        {timelineEvents.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }} style={{ marginBottom: 6 }}>
+            {[
+              { k: 'all', label: t('health.timeline.all') || 'الكل', icon: '🌐' },
+              { k: 'order', label: 'صيدلية', icon: '💊' },
+              { k: 'lab', label: 'تحاليل', icon: '🧪' },
+              { k: 'lab_result', label: 'نتائج', icon: '📊' },
+              { k: 'home_care', label: 'منزلية', icon: '🏠' },
+              { k: 'consultation', label: 'استشارة', icon: '👨‍⚕️' },
+              { k: 'rx', label: 'وصفات', icon: '📋' },
+              { k: 'reminder', label: 'تذكير', icon: '🔔' },
+            ].map((c) => {
+              const active = timelineKind === c.k;
+              return (
+                <TouchableOpacity key={c.k} onPress={() => setTimelineKind(c.k)} style={[styles.filterChip, active && styles.filterChipActive]}>
+                  <Text style={{ fontSize: 11, marginRight: 4 }}>{c.icon}</Text>
+                  <Text style={[styles.filterChipTxt, active && { color: '#fff' }]}>{c.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
         {timeline.length === 0 ? (
-          <GlassCard style={{ padding: 16 }}><Text style={{ color: Theme.textMuted, fontSize: 12, textAlign: 'center' }}>{t('health.start_journey') || 'ابدأ رحلتك الصحية من الصيدلية أو التحاليل'}</Text></GlassCard>
+          <GlassCard style={{ padding: 22, alignItems: 'center' }}>
+            <View style={[styles.icBox, { width: 56, height: 56, borderRadius: 16, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' }]}>
+              <Activity color={Theme.primary} size={26} />
+            </View>
+            <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13, marginTop: 10 }}>{t('health.timeline.empty.title') || 'لا توجد أنشطة طبية بعد'}</Text>
+            <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 4, textAlign: 'center', lineHeight: 18 }}>{t('health.timeline.empty.sub') || 'ستظهر هنا طلبات الصيدلية، الحجوزات والاستشارات'}</Text>
+          </GlassCard>
         ) : (
           <View style={{ gap: 8 }}>
             {timeline.map((tl: any) => {
               const kind = tl.kind;
               const Icon = kind === 'order' ? Pill : kind === 'lab' || kind === 'lab_result' ? FlaskConical : kind === 'rx' ? FileText : kind === 'home_care' ? Activity : kind === 'consultation' ? Activity : kind === 'reminder' ? Bell : Activity;
               const color = tl.color || Theme.primary;
+              const statusKey = `timeline.status.${tl.unified_status}`;
+              const statusLbl = t(statusKey) !== statusKey ? t(statusKey) : tl.unified_status;
               const onPress = () => {
                 if (tl.links?.prescription_id) router.push(`/health/prescription/${tl.links.prescription_id}` as any);
                 else if (tl.links?.order_id) router.push(`/order/${tl.links.order_id}` as any);
@@ -171,15 +294,23 @@ export default function MyHealthTab() {
               };
               return (
                 <TouchableOpacity key={`${tl.kind}-${tl.id}`} onPress={onPress} activeOpacity={0.85}>
-                  <GlassCard style={{ padding: 12 }}>
-                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={[styles.icBox, { backgroundColor: color + '22', width: 38, height: 38, borderRadius: 12 }]}><Icon color={color} size={16} /></View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 12 }} numberOfLines={1}>{tl.title}</Text>
-                        <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 2 }} numberOfLines={1}>{new Date(tl.at).toLocaleDateString('ar-SA')} • {tl.subtitle || tl.status_raw}</Text>
+                  <GlassCard style={{ padding: 14 }}>
+                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'flex-start', gap: 12 }}>
+                      <View style={[styles.icBox, { backgroundColor: color + '22', width: 44, height: 44, borderRadius: 13 }]}>
+                        <Icon color={color} size={20} />
                       </View>
-                      <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: color + '15' }}>
-                        <Text style={{ color, fontSize: 9, fontWeight: '900' }}>{t(`timeline.status.${tl.unified_status}`) || tl.unified_status?.toUpperCase()}</Text>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13, flex: 1 }} numberOfLines={1}>{tl.title}</Text>
+                          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: color + '15' }}>
+                            <Text style={{ color, fontSize: 9, fontWeight: '900' }}>{statusLbl}</Text>
+                          </View>
+                        </View>
+                        {!!tl.subtitle && <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 4 }} numberOfLines={1}>{tl.subtitle}</Text>}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+                          <Text style={{ color: Theme.textSubtle, fontSize: 10 }}>{relTime(tl.at)}</Text>
+                          {!!tl.tracking_id && <Text style={{ color: Theme.textSubtle, fontSize: 9, fontFamily: 'monospace' }}>#{String(tl.tracking_id).slice(-6).toUpperCase()}</Text>}
+                        </View>
                       </View>
                     </View>
                   </GlassCard>
@@ -187,29 +318,6 @@ export default function MyHealthTab() {
               );
             })}
           </View>
-        )}
-
-        {/* PRESCRIPTIONS ARCHIVE */}
-        {rxList.length > 0 && (
-          <>
-            <Text style={styles.section}>{t('health.section.rx_archive')}</Text>
-            <View style={{ gap: 8 }}>
-              {rxList.slice(0, 3).map((r) => (
-                <TouchableOpacity key={r.id} onPress={() => router.push(`/health/prescription/${r.id}` as any)} activeOpacity={0.85}>
-                  <GlassCard style={{ padding: 14 }}>
-                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={[styles.icBox, { backgroundColor: Theme.accentSoft }]}><FileText color={Theme.accent} size={18} /></View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }}>وصفة #{String(r.id).slice(0, 6)} • {r.items?.length || 0} عنصر</Text>
-                        <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{r.state}</Text>
-                      </View>
-                      <Chevron />
-                    </View>
-                  </GlassCard>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
         )}
 
         {/* LAB REPORTS */}
@@ -263,4 +371,7 @@ const styles = StyleSheet.create({
   icBox: { width: 44, height: 44, borderRadius: 14, backgroundColor: Theme.accentSoft, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: Theme.primary, alignItems: 'center', justifyContent: 'center' },
   settingsBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  filterChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 18, backgroundColor: Theme.bgSoft, borderWidth: 1, borderColor: Theme.borderSoft },
+  filterChipActive: { backgroundColor: Theme.primary, borderColor: Theme.primary },
+  filterChipTxt: { color: Theme.text, fontSize: 11, fontWeight: '800' },
 });
