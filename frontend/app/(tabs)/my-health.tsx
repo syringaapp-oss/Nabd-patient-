@@ -149,34 +149,34 @@ export default function MyHealthTab() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}>
           <Text style={styles.section}>{t('health.vitals.title')}</Text>
-          <TouchableOpacity onPress={() => router.push('/health/add-reading' as any)} style={styles.addBtn}>
+          <TouchableOpacity onPress={() => router.push('/health/measurements' as any)} style={styles.addBtn}>
             <Plus color={Theme.primary} size={14} />
             <Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 11 }}>{t('health.vitals.add')}</Text>
           </TouchableOpacity>
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <VitalCard onPress={() => router.push('/health/history?type=bp' as any)} color={Theme.danger} icon={<Heart color={Theme.danger} size={20} />} label={t('health.vitals.bp')} value={vitals.bp?.value || '—'} unit={vitals.bp?.unit || 'mmHg'} hasData={!!vitals.bp} />
-          <VitalCard onPress={() => router.push('/health/history?type=glucose' as any)} color={'#F59E0B'} icon={<Droplet color={'#F59E0B'} size={20} />} label={t('health.vitals.glucose')} value={vitals.glucose?.value || '—'} unit={vitals.glucose?.unit || 'mg/dL'} hasData={!!vitals.glucose} />
+          <VitalCard onPress={() => router.push('/health/measurements' as any)} color={Theme.danger} icon={<Heart color={Theme.danger} size={20} />} label={t('health.vitals.bp')} value={vitals.bp?.value || '—'} unit={vitals.bp?.unit || 'mmHg'} hasData={!!vitals.bp} />
+          <VitalCard onPress={() => router.push('/health/measurements' as any)} color={'#F59E0B'} icon={<Droplet color={'#F59E0B'} size={20} />} label={t('health.vitals.glucose')} value={vitals.glucose?.value || '—'} unit={vitals.glucose?.unit || 'mg/dL'} hasData={!!vitals.glucose} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-          <VitalCard onPress={() => router.push('/health/history?type=heart_rate' as any)} color={Theme.primary} icon={<Activity color={Theme.primary} size={20} />} label={t('health.vitals.hr')} value={vitals.heart_rate?.value || '—'} unit={vitals.heart_rate?.unit || 'bpm'} hasData={!!vitals.heart_rate} />
-          <VitalCard onPress={() => router.push('/health/history?type=weight' as any)} color={Theme.accent} icon={<Weight color={Theme.accent} size={20} />} label={t('health.vitals.weight')} value={vitals.weight?.value || '—'} unit={vitals.weight?.unit || 'kg'} hasData={!!vitals.weight} />
+          <VitalCard onPress={() => router.push('/health/measurements' as any)} color={Theme.primary} icon={<Activity color={Theme.primary} size={20} />} label={t('health.vitals.hr')} value={vitals.heart_rate?.value || '—'} unit={vitals.heart_rate?.unit || 'bpm'} hasData={!!vitals.heart_rate} />
+          <VitalCard onPress={() => router.push('/health/measurements' as any)} color={Theme.accent} icon={<Weight color={Theme.accent} size={20} />} label={t('health.vitals.weight')} value={vitals.weight?.value || '—'} unit={vitals.weight?.unit || 'kg'} hasData={!!vitals.weight} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-          <VitalCard onPress={() => router.push('/health/history?type=temperature' as any)} color={'#EF4444'} icon={<Thermometer color={'#EF4444'} size={20} />} label={t('health.vitals.temperature.label')} value={vitals.temperature?.value || '—'} unit={vitals.temperature?.unit || '°C'} hasData={!!vitals.temperature} />
+          <VitalCard onPress={() => router.push('/health/measurements' as any)} color={'#EF4444'} icon={<Thermometer color={'#EF4444'} size={20} />} label={t('health.vitals.temperature.label')} value={vitals.temperature?.value || '—'} unit={vitals.temperature?.unit || '°C'} hasData={!!vitals.temperature} />
           <VitalCard onPress={() => router.push('/health/history?type=spo2' as any)} color={'#06B6D4'} icon={<Wind color={'#06B6D4'} size={20} />} label={t('health.vitals.spo2.label')} value={vitals.spo2?.value || '—'} unit={vitals.spo2?.unit || '%'} hasData={!!vitals.spo2} />
         </View>
 
         {/* MEDICATION REMINDERS */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22 }}>
           <Text style={styles.section}>{t('health.rem.section')}</Text>
-          <TouchableOpacity onPress={() => router.push('/health/reminders' as any)} style={styles.addBtn}>
+          <TouchableOpacity onPress={() => router.push('/health/medications' as any)} style={styles.addBtn}>
             <Bell color={Theme.primary} size={14} />
             <Text style={{ color: Theme.primary, fontWeight: '800', fontSize: 11 }}>{t('health.rem.add')}</Text>
           </TouchableOpacity>
         </View>
         {reminders.length === 0 ? (
-          <TouchableOpacity onPress={() => router.push('/health/reminders' as any)}>
+          <TouchableOpacity onPress={() => router.push('/health/medications' as any)}>
             <GlassCard style={{ padding: 16 }}>
               <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
                 <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><Bell color={Theme.success} size={20} /></View>
@@ -192,7 +192,7 @@ export default function MyHealthTab() {
               const pct = total > 0 ? Math.round((taken / total) * 100) : 0;
               const allDone = total > 0 && taken === total;
               return (
-                <TouchableOpacity key={r.id} onPress={() => router.push('/health/reminders' as any)} activeOpacity={0.85}>
+                <TouchableOpacity key={r.id} onPress={() => router.push('/health/medications' as any)} activeOpacity={0.85}>
                   <GlassCard style={{ padding: 14 }}>
                     <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
                       <View style={[styles.icBox, { backgroundColor: allDone ? Theme.successSoft : Theme.primarySoft, width: 44, height: 44, borderRadius: 13 }]}>

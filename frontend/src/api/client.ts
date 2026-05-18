@@ -212,6 +212,8 @@ export const api = {
     reminders: (active = true) => request('GET', `/health/reminders?active=${active ? 1 : 0}`),
     createReminder: (data: any) => request('POST', '/health/reminders', data),
     logReminder: (id: string, status: 'taken' | 'skipped' | 'missed', time_key = '') => request('POST', `/health/reminders/${id}/log`, { status, time_key }),
+    updateReminder: (id: string, patch: any) => request('PATCH', `/health/reminders/${id}`, patch),
+    deleteReminder: (id: string) => request('DELETE', `/health/reminders/${id}`),
     toggleReminder: (id: string, active: boolean) => request('PATCH', `/health/reminders/${id}`, { active }),
     deleteReminder: (id: string) => request('DELETE', `/health/reminders/${id}`),
   },

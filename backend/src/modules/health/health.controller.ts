@@ -29,8 +29,7 @@ export class HealthModuleController {
   }
   @Patch('reminders/:id')
   rt(@CurrentUser() user: any, @Param('id') id: string, @Body() body: any) {
-    if (typeof body.active === 'boolean') return this.svc.toggleReminder(user, id, body.active);
-    return { ok: false };
+    return this.svc.updateReminder(user, id, body);
   }
   @Delete('reminders/:id')
   rd(@CurrentUser() user: any, @Param('id') id: string) { return this.svc.deleteReminder(user, id); }

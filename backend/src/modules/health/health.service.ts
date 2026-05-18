@@ -137,6 +137,17 @@ export class HealthService {
     return r.toObject();
   }
 
+  /** Full reminder update — accepts any subset of editable fields. */
+  async updateReminder(user: any, id: string, patch: any) {
+    const allowed = ['medicine_name_ar', 'medicine_name_en', 'dose', 'dosage_count', 'dosage_form', 'times', 'frequency', 'start_date', 'end_date', 'duration_days', 'instructions_ar', 'active', 'chronic', 'pills_remaining', 'refill_date'];
+    const $set: any = {};
+    for (const k of allowed) if (patch[k] !== undefined) $set[k] = patch[k];
+    if (Object.keys($set).length === 0) return { ok: false };
+    const r = await this.reminders.findOneAndUpdate({ id, patient_id: user.id }, { $set }, { new: true });
+    if (!r) throw new NotFoundException();
+    return r.toObject();
+  }
+
   async deleteReminder(user: any, id: string) {
     const r = await this.reminders.findOneAndDelete({ id, patient_id: user.id });
     if (!r) throw new NotFoundException();
