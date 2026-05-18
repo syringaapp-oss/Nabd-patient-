@@ -72,7 +72,13 @@ export class LabBooking extends Document {
   @Prop({ default: [] }) reports: any[]; // [{name, url_base64, uploaded_at}]
   @Prop() technician_id?: string;
   @Prop() notes?: string;
-  @Prop() payment_method?: string;
+  @Prop({ enum: ['cash', 'insurance'], default: 'cash' }) payment_method: string;
+  @Prop() insurance_provider?: string;
+  @Prop() insurance_member_id?: string;
+  @Prop({ enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' }) insurance_status: string;
+  @Prop({ type: [Object], default: [] }) documents: Array<{ kind: 'prescription' | 'doctor_request' | 'preauth' | 'previous_report'; url_or_b64: string; filename?: string; uploaded_at: Date }>;
+  @Prop() provider_account_id?: string; // serving provider/center
+  @Prop() rejection_reason?: string;
 }
 export const LabBookingSchema = SchemaFactory.createForClass(LabBooking);
 LabBookingSchema.index({ patient_id: 1, createdAt: -1 });

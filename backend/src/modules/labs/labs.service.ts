@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { LabService, LabBooking, LabBookingState, LAB_BOOKING_TRANSITIONS } from '../../schemas/lab.schema';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventBusService } from '../events/event-bus.service';
 
 @Injectable()
 export class LabsService {
@@ -10,6 +11,7 @@ export class LabsService {
     @InjectModel('LabService') private readonly svcModel: Model<LabService>,
     @InjectModel('LabBooking') private readonly bkgModel: Model<LabBooking>,
     private readonly events: EventEmitter2,
+    private readonly bus: EventBusService,
   ) {}
 
   async list(opts: { category?: string; search?: string; home_only?: boolean; packages_only?: boolean }) {
@@ -46,8 +48,21 @@ export class LabsService {
     if (!Array.isArray(data.items) || !data.items.length) throw new BadRequestException('items required');
     if (!data.scheduled_at) throw new BadRequestException('scheduled_at required');
     const services = await this.svcModel.find({ id: { $in: data.items.map((x: any) => x.service_id) } });
+    if (!services.length) throw new BadRequestException('no_valid_services');
+    const paymentMethod = data.payment_method === 'insurance' ? 'insurance' : 'cash';
+    const documents: any[] = Array.isArray(data.documents) ? data.documents.map((d: any) => ({ ...d, uploaded_at: new Date() })) : [];
+    // Home rule: insurance + home requires uploaded doctor_request OR preauth
+    if (data.location_type === 'home' && paymentMethod === 'insurance') {
+      const hasProof = documents.some(d => d.kind === 'doctor_request' || d.kind === 'preauth');
+      if (!hasProof) throw new BadRequestException('insurance_home_requires_doctor_request_or_preauth');
+    }
+    // Home visit support check
+    if (data.location_type === 'home' && services.some((s: any) => !s.home_visit_supported)) {
+      throw new BadRequestException('some_services_not_home_eligible');
+    }
     const items = services.map((s: any) => ({ service_id: s.id, name_ar: s.name_ar, name_en: s.name_en, price: s.price, sample_type: s.sample_type, fasting_required: s.fasting_required }));
     const total = items.reduce((sum, i) => sum + (i.price || 0), 0) + (data.location_type === 'home' ? 25 : 0);
+    const insurance_status = paymentMethod === 'insurance' ? 'pending' : 'none';
     const booking = await this.bkgModel.create({
       patient_id: user.id,
       patient_name: data.contact?.name || user.full_name,
@@ -56,16 +71,49 @@ export class LabsService {
       total,
       location_type: data.location_type || 'facility',
       facility_id: data.facility_id,
+      provider_account_id: data.provider_account_id,
       address: data.address,
       scheduled_at: new Date(data.scheduled_at),
       state: LabBookingState.CREATED,
       state_history: [{ from: '', to: LabBookingState.CREATED, by_user_id: user.id, by_role: user.role, at: new Date() }],
       notes: data.notes,
-      payment_method: data.payment_method || 'cash',
+      payment_method: paymentMethod,
+      insurance_provider: data.insurance_provider,
+      insurance_member_id: data.insurance_member_id,
+      insurance_status,
+      documents,
     });
     this.events.emit('lab.booking_created', { booking_id: booking.id, patient_id: user.id, tracking_id: booking.tracking_id });
     this.events.emit('lab.booking_state_changed', { booking_id: booking.id, patient_id: user.id, state: booking.state, tracking_id: booking.tracking_id });
+    this.bus.emit({ type: 'booking.created', entity_type: 'lab_booking', entity_id: booking.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: paymentMethod, meta: { tracking_id: booking.tracking_id, items: items.length, total, location_type: booking.location_type } }).catch(() => null);
+    if (paymentMethod === 'insurance') {
+      this.bus.emit({ type: 'insurance.pending', entity_type: 'lab_booking', entity_id: booking.id, patient_account_id: user.id, reason_code: data.insurance_provider || 'unknown_provider', meta: { docs: documents.length } }).catch(() => null);
+    }
+    if (booking.location_type === 'home') {
+      this.bus.emit({ type: 'home_visit.assigned', entity_type: 'lab_booking', entity_id: booking.id, patient_account_id: user.id, meta: { facility_id: booking.facility_id } }).catch(() => null);
+    }
     return booking.toObject();
+  }
+
+  async addDocument(id: string, user: any, body: { kind: string; url_or_b64: string; filename?: string }) {
+    const b = await this.bkgModel.findOne({ id });
+    if (!b) throw new NotFoundException();
+    if (b.patient_id !== user.id && user.role !== 'admin') throw new ForbiddenException();
+    b.documents.push({ kind: body.kind as any, url_or_b64: body.url_or_b64, filename: body.filename, uploaded_at: new Date() });
+    await b.save();
+    this.bus.emit({ type: 'booking.document_uploaded', entity_type: 'lab_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, meta: { kind: body.kind } }).catch(() => null);
+    return b.toObject();
+  }
+
+  async updateInsuranceStatus(id: string, user: any, status: 'approved' | 'rejected', reason?: string) {
+    if (!['admin', 'lab', 'hospital'].includes(user.role)) throw new ForbiddenException();
+    const b = await this.bkgModel.findOne({ id });
+    if (!b) throw new NotFoundException();
+    b.insurance_status = status;
+    if (status === 'rejected') b.rejection_reason = reason;
+    await b.save();
+    this.bus.emit({ type: status === 'approved' ? 'insurance.approved' : 'insurance.rejected', entity_type: 'lab_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason_code: reason }).catch(() => null);
+    return b.toObject();
   }
 
   async mineFor(user: any) {
@@ -89,6 +137,7 @@ export class LabsService {
     await b.save();
     this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: b.state, tracking_id: b.tracking_id });
     this.events.emit('lab.booking_cancelled', { booking_id: b.id, patient_id: b.patient_id });
+    this.bus.emit({ type: 'booking.cancelled', entity_type: 'lab_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason_code: 'user_cancelled' }).catch(() => null);
     return b.toObject();
   }
 
@@ -103,6 +152,27 @@ export class LabsService {
     b.state = to;
     await b.save();
     this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: to, tracking_id: b.tracking_id });
+    const typeMap: Record<string, string> = { confirmed: 'booking.confirmed', sample_collected: 'home_visit.assigned', reported: 'booking.completed', cancelled: 'booking.cancelled' };
+    const t = typeMap[String(to)] || 'booking.state_changed';
+    this.bus.emit({ type: t, entity_type: 'lab_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason_code: note, meta: { state: to } }).catch(() => null);
     return b.toObject();
+  }
+
+  /** Provider/Admin list bookings for inbox. */
+  async listForProvider(user: any, status?: string) {
+    if (!['admin', 'lab', 'hospital'].includes(user.role)) throw new ForbiddenException();
+    const q: any = {};
+    if (user.role !== 'admin') q.provider_account_id = user.id;
+    if (status) q.state = status;
+    return this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ scheduled_at: 1 }).limit(200);
+  }
+
+  /** Admin list ALL bookings (any provider). */
+  async adminListAll(filter: { status?: string; insurance_status?: string; location_type?: string; limit?: number }) {
+    const q: any = {};
+    if (filter.status) q.state = filter.status;
+    if (filter.insurance_status) q.insurance_status = filter.insurance_status;
+    if (filter.location_type) q.location_type = filter.location_type;
+    return this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(Math.min(filter.limit || 200, 500));
   }
 }

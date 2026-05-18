@@ -36,4 +36,24 @@ export class LabsController {
   transition(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
     return this.svc.transition(id, body.state, user, body.note);
   }
+
+  @Post('bookings/:id/documents')
+  uploadDoc(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.svc.addDocument(id, user, body);
+  }
+
+  @Patch('bookings/:id/insurance')
+  updateIns(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.svc.updateInsuranceStatus(id, user, body.status, body.reason);
+  }
+
+  @Get('provider/inbox')
+  providerInbox(@Query('status') st: string | undefined, @CurrentUser() user: any) {
+    return this.svc.listForProvider(user, st);
+  }
+
+  @Get('admin/all')
+  adminAll(@Query() q: any) {
+    return this.svc.adminListAll({ status: q.status, insurance_status: q.insurance_status, location_type: q.location_type, limit: q.limit ? parseInt(q.limit, 10) : undefined });
+  }
 }

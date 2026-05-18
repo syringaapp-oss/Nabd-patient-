@@ -296,5 +296,21 @@ export const api = {
   },
   labs2: {
     transition: (id: string, state: string, note?: string) => request('PATCH', `/labs/bookings/${id}/state`, { state, note }),
+    uploadDocument: (id: string, body: { kind: string; url_or_b64: string; filename?: string }) => request('POST', `/labs/bookings/${id}/documents`, body),
+    updateInsurance: (id: string, status: 'approved' | 'rejected', reason?: string) => request('PATCH', `/labs/bookings/${id}/insurance`, { status, reason }),
+    providerInbox: (status?: string) => request('GET', `/labs/provider/inbox${status ? `?status=${status}` : ''}`),
+    adminAll: (filter: { status?: string; insurance_status?: string; location_type?: string } = {}) => {
+      const q = new URLSearchParams(Object.fromEntries(Object.entries(filter).filter(([_, v]) => v)) as any);
+      return request('GET', `/labs/admin/all${q.toString() ? '?' + q : ''}`);
+    },
+  },
+  radiology2: {
+    uploadDocument: (id: string, body: { kind: string; url_or_b64: string; filename?: string }) => request('POST', `/radiology/bookings/${id}/documents`, body),
+    updateInsurance: (id: string, status: 'approved' | 'rejected', reason?: string) => request('PATCH', `/radiology/bookings/${id}/insurance`, { status, reason }),
+    providerInbox: (status?: string) => request('GET', `/radiology/provider/inbox${status ? `?status=${status}` : ''}`),
+    adminAll: (filter: { status?: string; insurance_status?: string; location_type?: string } = {}) => {
+      const q = new URLSearchParams(Object.fromEntries(Object.entries(filter).filter(([_, v]) => v)) as any);
+      return request('GET', `/radiology/admin/all${q.toString() ? '?' + q : ''}`);
+    },
   },
 };

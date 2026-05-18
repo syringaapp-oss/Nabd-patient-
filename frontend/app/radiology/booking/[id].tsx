@@ -7,6 +7,7 @@ import { X, Home, Building2, CheckCircle2, Crosshair, FileUp, Trash2, Scan, Aler
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
+import { BookingPaymentSection, isBookingBlocked, type BookingPaymentValue } from '@/src/components/BookingPaymentSection';
 import DateTimePickerField from '@/src/components/DateTimePickerField';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
@@ -29,6 +30,7 @@ export default function RadiologyBooking() {
   const [instructions, setInstructions] = useState('');
   const [referral, setReferral] = useState<{ name?: string; mime?: string; base64?: string; uri?: string } | null>(null);
   const [booking, setBooking] = useState(false);
+  const [pay, setPay] = useState<BookingPaymentValue>({ payment_method: 'cash', documents: [] });
   const { pick, loading: gpsLoading } = useGps();
 
   const useCurrentLocation = async () => {
@@ -59,6 +61,7 @@ export default function RadiologyBooking() {
     if (!phone.trim()) { Alert.alert(t('cart.guest.phone')); return; }
     if (loc === 'home' && !address.trim()) { Alert.alert(t('cart.needs_location')); return; }
     if (needsReferral && !referral) { Alert.alert('هذه الأشعة تتطلب تحويل طبي', 'يرجى إرفاق التحويل أو الوصفة الطبية قبل الحجز'); return; }
+    if (isBookingBlocked(pay, loc === 'home')) { Alert.alert('مستندات مطلوبة', 'الحجز المنزلي بالتأمين يحتاج طلب طبيب أو اعتماد تأمين'); return; }
     setBooking(true);
     try {
       const res: any = await api.radiology.book({
@@ -69,7 +72,10 @@ export default function RadiologyBooking() {
         contact: { name, phone },
         instructions,
         referral: referral ? { name: referral.name, mime: referral.mime, base64: referral.base64 } : undefined,
-        payment_method: 'cash',
+        payment_method: pay.payment_method,
+        insurance_provider: pay.insurance_provider,
+        insurance_member_id: pay.insurance_member_id,
+        documents: pay.documents,
       });
       Alert.alert('تم الحجز بنجاح', `رقم المتابعة: ${res?.tracking_id || ''}`);
       router.replace('/(tabs)/labs' as any);
@@ -166,6 +172,10 @@ export default function RadiologyBooking() {
               </TouchableOpacity>
             </>
           )}
+        </GlassCard>
+
+        <GlassCard style={{ padding: 14, marginTop: 12 } as any}>
+          <BookingPaymentSection isHome={loc === 'home'} value={pay} onChange={setPay} />
         </GlassCard>
       </ScrollView>
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 14 }]}>

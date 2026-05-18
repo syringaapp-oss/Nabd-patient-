@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Package, MapPin, CalendarClock, Brain, BarChart3, ChevronLeft, Settings2, Pill, AlertTriangle, MessageSquare } from 'lucide-react-native';
+import { Package, MapPin, CalendarClock, Brain, BarChart3, ChevronLeft, Settings2, Pill, AlertTriangle, MessageSquare, FlaskConical } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -23,6 +23,15 @@ export default function ControlTab() {
       bg: Theme.warningSoft,
       title: 'صندوق طلبات الصيدلية',
       sub: 'بثوث مباشرة · I Have All / Partial · بدائل · نواقص',
+      badge: 'LIVE',
+    },
+    {
+      href: '/(provider)/control/clinical',
+      icon: FlaskConical,
+      color: Theme.purple,
+      bg: Theme.purpleSoft || (Theme.purple + '20'),
+      title: 'حجوزات التحاليل والأشعة',
+      sub: 'إدارة الحجوزات · التأمين · حالات التقدم',
       badge: 'LIVE',
     },
     {
