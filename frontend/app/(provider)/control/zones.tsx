@@ -2,15 +2,20 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 import { ArrowRight, Plus, Trash2, Edit3, MapPin, Circle as CircleIcon, Hexagon, Eye, EyeOff, Save, X as XIcon, Pencil } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
+import MapHost from '@/src/components/MapHost';
 import { Theme } from '@/src/theme';
 import { providerApi } from '@/src/api/provider';
 
 // Default center: Riyadh — Olaya
 const DEFAULT_CENTER = { lat: 24.7136, lng: 46.6753 };
+
+// ============================================================================
+// CROSS-PLATFORM MAP HOST is imported from '@/src/components/MapHost' (above)
+// — uses react-native-webview on native, falls back to <iframe srcdoc> on web.
+// ============================================================================
 
 /**
  * Provider Delivery Zones screen — Phase 1C
@@ -148,13 +153,9 @@ export default function ZonesScreen() {
 function ZonesMapPreview({ zones }: { zones: any[] }) {
   const html = useMemo(() => buildPreviewHtml(zones), [zones]);
   return (
-    <WebView
-      source={{ html }}
+    <MapHost
+      html={html}
       style={{ flex: 1, backgroundColor: 'transparent' }}
-      originWhitelist={['*']}
-      javaScriptEnabled
-      domStorageEnabled
-      automaticallyAdjustContentInsets={false}
       scrollEnabled={false}
     />
   );
@@ -309,13 +310,10 @@ function ZoneEditor({ open, initial, onClose, onSave, loading }: any) {
 
             {/* MAP EDITOR */}
             <View style={{ height: 360, marginTop: 12, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: Theme.borderSoft }}>
-              <WebView
-                ref={webRef}
-                source={{ html: editorHtml }}
+              <MapHost
+                ref={webRef as any}
+                html={editorHtml}
                 style={{ flex: 1 }}
-                originWhitelist={['*']}
-                javaScriptEnabled
-                domStorageEnabled
                 onMessage={onMessage}
               />
             </View>
