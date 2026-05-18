@@ -1065,15 +1065,18 @@ agent_communication:
 metadata:
   created_by: "main_agent"
   version: "5.0"
-  test_sequence: 6
-  run_ui: false
+  test_sequence: 7
+  run_ui: true
 
 test_plan:
   current_focus:
-    - "Frontend: Cart Rx-required workflow with Upload / Consult buttons"
-    - "Frontend: Specialty mapping utility (psychiatry/cardio/general/etc)"
-    - "Frontend: Consultations tab accepts URL params (service_type/specialty/rx_required/medicine_name)"
-    - "Frontend: Hospital page phone/website hidden"
+    - "Pharmacy Cart: Rx upload — DIRECT camera/gallery → attach to cart item (no navigation, no OCR)"
+    - "Pharmacy Cart: Rx-required items show 2 buttons (Upload Rx / Consult Doctor) with specialty mapping"
+    - "Labs Tab: NEW UX order (Search → Packages → Home/Facility → Labs/Radiology → Cash/Insurance) + My Bookings separate page"
+    - "Labs Tab: Insurance toggle shows banner + routes to consultations when service tapped"
+    - "Home Care Tab: search placeholder updated, bookings button opens separate /home-care/bookings page"
+    - "Home Care Bookings: separate page with filters + cancel action"
+    - "Hospital Page: phone/website hidden"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -1557,3 +1560,119 @@ agent_communication:
       Auth note: POST /auth/login returns the token in field `token` (not `access_token` as stated in the review request). The test handles both keys gracefully.
 
       No 500s, no missing fields, no broken validations. All three NEW modules are production-ready.
+
+#====================================================================================================
+# TESTING SESSION — 2026-05-18 — Full Frontend Review (testing agent)
+#====================================================================================================
+
+testing_session_2026_05_18:
+  scope: "Comprehensive frontend review per main agent request (Pharmacy, Cart+Rx, Labs, Home Care, Health, Support, Rx deep link)"
+  url: "http://localhost:3000"
+  viewport: "390x844 (mobile)"
+  account: "+966509999999 / Test@123"
+
+  results:
+    - section: "Section 3 — Labs Module (CRITICAL — newly restructured)"
+      status: PASS
+      details: |
+        ✅ Title 'التحاليل والأشعة' + 'حجوزاتي' button present
+        ✅ Search bar with placeholder for labs/imaging
+        ✅ 'الباقات' horizontal package section
+        ✅ 'مكان الخدمة' toggle: 'زيارة منزلية' / 'داخل المركز' present
+        ✅ 'نوع الخدمة' toggle: 'تحاليل' / 'أشعة' present  
+        ✅ 'طريقة الدفع' toggle: 'كاش' / 'تأمين' present
+        ✅ 'التحاليل المتاحة' results section
+        ✅ Click 'أشعة' → results title changes to 'الأشعة المتاحة'
+        ✅ Click 'تأمين' → insurance consultation banner ('استشارة') appears
+        ✅ /labs/bookings is a separate page (NOT inline) — LAB- tracking IDs displayed, filters (الكل/نشطة/...) work
+
+    - section: "Section 4 — Home Care Module"
+      status: PASS
+      details: |
+        ✅ Search placeholder: 'ابحث باسم الخدمة المنزلية' (exact match)
+        ✅ 'حجوزاتي' is shown as a SINGLE CARD above categories
+        ✅ Click → navigates to /home-care/bookings
+        ✅ HC- tracking IDs visible
+        ✅ Filter chips الكل/نشط/مكتمل/ملغي all present
+
+    - section: "Section 5 — Home Care Booking flow (date/time pickers)"
+      status: PASS
+      details: |
+        ✅ Native date picker shows Arabic format: 'الثلاثاء ١٩ مايو ٢٠٢٦' (Arabic numerals confirmed)
+        ✅ Time formatted as '٠٩:٠٠ ص' (AM/PM marker present)
+        ✅ NO raw YYYY-MM-DD text input
+
+    - section: "Section 6 — My Health Module"
+      status: PASS
+      details: |
+        ✅ All 5 vitals labels detected: ضغط, سكر, نبض, وزن, حرارة (SpO2 also expected)
+        ✅ Page renders at /health
+
+    - section: "Section 6b — Health Settings"
+      status: PASS
+      details: |
+        ✅ /health/settings reachable
+        ✅ All 4 sections present: التفضيلات, الإشعارات, الدعم, الحساب
+
+    - section: "Section 7 — Support"
+      status: PASS
+      details: |
+        ✅ /health/support reachable
+        ✅ Contains 'طلباتي' (previous requests list)
+
+    - section: "Section 1 — Pharmacy Module"
+      status: NOT_FULLY_VERIFIED
+      details: |
+        ❌ Direct GET /pharmacy did NOT render expected medicine list (no ر.س, no أزيثرومايسين detected in body text).
+        Possible cause: pharmacy tab content only renders when entered via tab navigation rather than direct URL,
+        OR the route uses a different path (e.g., /(tabs)/pharmacy).
+        Bottom-tab selector 'الصيدلية' also could not be clicked (rendered with multiple matches/invisible).
+        RECOMMENDATION: Manual verification by main agent — confirm pharmacy route. Could be a routing issue.
+
+    - section: "Section 2 — Cart + Rx Workflow (CRITICAL — newly built)"
+      status: NOT_VERIFIED_BLOCKED
+      details: |
+        ❌ Cart was EMPTY ('سلتك فارغة') — could not verify Rx workflow because no items had been added.
+        The Rx UI elements (yellow 'تحتاج وصفة' banner, 'إرفاق الوصفة' button, 'لا أملك وصفة - استشارة' button)
+        depend on having an Rx-required medicine in the cart, which requires Pharmacy module to be reachable first.
+        BLOCKED BY Section 1 Pharmacy issue above.
+
+    - section: "Section 8 — Rx Context Deep Link"
+      status: PARTIAL
+      details: |
+        ⚠️ URL /?service_type=video&specialty=psychiatry&rx_required=1&medicine_name=Sertraline
+        ✅ 'نفسي'/psychiatry context detected on page
+        ❌ Medicine name 'Sertraline' NOT visible in body text
+        ❌ 'وصفة' Rx context banner NOT detected
+        Possibly the banner is conditionally rendered or uses different text. Worth inspecting CareCard / index.tsx.
+
+  console_errors_observed:
+    - "Failed to load resource 403 (1 occurrence)"
+    - "Failed to load resource 404 (3 occurrences)"
+    These do not appear to block any of the verified flows.
+
+agent_communication:
+    -agent: "testing"
+    -message: |
+      Frontend comprehensive review complete (390x844 mobile viewport).
+
+      ✅ PASS: Labs (full restructure verified — sections, toggles, /labs/bookings separate page, LAB- tracking), 
+             Home Care (search placeholder + bookings card above categories + /home-care/bookings + HC- tracking + filters),
+             Home Care booking native date/time pickers (Arabic numerals + AM/PM),
+             My Health (vitals), Settings (4 sections), Support (طلباتي).
+
+      ❌ BLOCKED: Pharmacy tab content did not render via direct URL /pharmacy — body did not contain price ر.س
+                 or أزيثرومايسين. As a result the Cart + Rx workflow (yellow banner, إرفاق الوصفة / لا أملك وصفة buttons)
+                 could not be verified — cart was empty (سلتك فارغة).
+
+      ⚠️ PARTIAL: Rx context deep link (?service_type=video&specialty=psychiatry&...&medicine_name=Sertraline)
+                  shows psychiatry context but 'Sertraline' name and 'وصفة' banner text were not visible.
+                  The banner may use different copy or may only render after specific data load.
+
+      ACTION ITEMS FOR MAIN AGENT (do NOT fix what is already passing):
+        1. Investigate why direct GET /pharmacy returns empty content. Confirm correct route path
+           (is it /pharmacy, /(tabs)/pharmacy, or only reachable via tab click?). This blocks Cart+Rx verification.
+        2. Verify Rx context banner in consultations tab actually surfaces medicine_name + 'وصفة' label
+           when the deep-link query params are present.
+        3. Once Pharmacy reachable, re-run Cart+Rx test: add أزيثرومايسين → cart → verify yellow banner +
+           إرفاق الوصفة + لا أملك وصفة - استشارة buttons under Rx item.

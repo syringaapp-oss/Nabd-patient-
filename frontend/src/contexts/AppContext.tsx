@@ -23,6 +23,8 @@ type CartItem = {
   custom_notes?: string; // dose / frequency / etc
   custom_image?: string; // base64 (e.g., medicine box / Rx page)
   active_ingredient?: string;
+  // Per-item Rx attachment (when this specific item requires prescription)
+  prescription_image?: string; // base64
 };
 type Cart = { items: CartItem[]; pharmacy_id?: string };
 
@@ -53,6 +55,8 @@ type Ctx = {
   setPharmacy: (pharmacy_id: string | undefined) => void;
   clearCart: () => void;
   cartQtyOf: (medicine_id: string) => number;
+  attachPrescriptionToItem: (medicine_id: string, image_base64: string) => void;
+  removePrescriptionFromItem: (medicine_id: string) => void;
   // delivery profile (persisted)
   deliveryProfile: DeliveryProfile;
   saveDeliveryProfile: (p: DeliveryProfile) => Promise<void>;
@@ -174,6 +178,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
   const setPharmacy = (pharmacy_id: string | undefined) => setCart((c) => ({ ...c, pharmacy_id }));
   const clearCart = () => setCart({ items: [], pharmacy_id: undefined });
+  const attachPrescriptionToItem = (medicine_id: string, image_base64: string) => {
+    setCart((c) => ({ ...c, items: c.items.map((x) => (x.medicine_id === medicine_id ? { ...x, prescription_image: image_base64 } : x)) }));
+  };
+  const removePrescriptionFromItem = (medicine_id: string) => {
+    setCart((c) => ({ ...c, items: c.items.map((x) => (x.medicine_id === medicine_id ? { ...x, prescription_image: undefined } : x)) }));
+  };
 
   // Add a non-catalog medicine to the cart (Rx item we couldn't match, image-search miss, manual entry)
   const addCustomItem = (data: { name_ar: string; name_en?: string; price?: number; notes?: string; image?: string; active_ingredient?: string; qty?: number }) => {
@@ -202,6 +212,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     login, register, guestLogin, logout, refresh,
     changeLang,
     addToCart, addCustomItem, updateQty, removeFromCart, setPharmacy, clearCart,
+    attachPrescriptionToItem, removePrescriptionFromItem,
     cartQtyOf: (mid: string) => (cart.items.find((i) => i.medicine_id === mid)?.qty || 0),
     deliveryProfile, saveDeliveryProfile,
   }), [user, token, booting, lang, cart, deliveryProfile]);

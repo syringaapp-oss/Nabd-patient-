@@ -54,29 +54,24 @@ export default function HomeCareTab() {
         <GlassCard style={{ padding: 4, marginTop: 14 }}>
           <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 10 }}>
             <SearchIcon color={Theme.textMuted} size={18} />
-            <TextInput value={q} onChangeText={setQ} placeholder={t('pharmacy.search_hint')} placeholderTextColor={Theme.textSubtle} style={[styles.input, { textAlign: isRTL() ? 'right' : 'left' }]} returnKeyType="search" />
+            <TextInput value={q} onChangeText={setQ} placeholder="ابحث باسم الخدمة المنزلية" placeholderTextColor={Theme.textSubtle} style={[styles.input, { textAlign: isRTL() ? 'right' : 'left' }]} returnKeyType="search" />
             {!!q && <TouchableOpacity onPress={() => setQ('')} hitSlop={8}><X color={Theme.textMuted} size={16} /></TouchableOpacity>}
           </View>
         </GlassCard>
 
         {bookings.length > 0 && (
-          <>
-            <Text style={styles.section}>{t('home_care.bookings.title')}</Text>
-            <View style={{ gap: 8 }}>
-              {bookings.slice(0, 3).map((b) => (
-                <GlassCard key={b.id} style={{ padding: 14 }}>
-                  <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={styles.bookIcon}><Stethoscope color={Theme.primary} size={18} /></View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }} numberOfLines={1}>{b.service_name_ar}</Text>
-                      <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{new Date(b.scheduled_at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' })} • {b.state}</Text>
-                    </View>
-                    <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13 }}>{b.total} {t('common.currency')}</Text>
-                  </View>
-                </GlassCard>
-              ))}
-            </View>
-          </>
+          <TouchableOpacity onPress={() => router.push('/home-care/bookings' as any)} activeOpacity={0.85}>
+            <GlassCard style={{ padding: 14, marginTop: 14 }}>
+              <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                <View style={styles.bookIcon}><Calendar color={Theme.primary} size={18} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>{t('home_care.bookings.title')}</Text>
+                  <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{bookings.length} حجز</Text>
+                </View>
+                <Text style={{ color: Theme.primary, fontWeight: '900' }}>{isRTL() ? '‹' : '›'}</Text>
+              </View>
+            </GlassCard>
+          </TouchableOpacity>
         )}
 
         <Text style={styles.section}>{t('labs.section.categories')}</Text>

@@ -29,7 +29,7 @@ import * as ImagePicker from 'expo-image-picker';
 export default function Cart() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { cart, updateQty, removeFromCart, clearCart, user, deliveryProfile, saveDeliveryProfile, addCustomItem } = useApp();
+  const { cart, updateQty, removeFromCart, clearCart, user, deliveryProfile, saveDeliveryProfile, addCustomItem, attachPrescriptionToItem, removePrescriptionFromItem } = useApp() as any;
 
   const isGuest = !user || (user as any).is_guest;
 
@@ -171,18 +171,25 @@ export default function Cart() {
               {cart.items.map((it) => {
                 const isRx = !!it.requires_prescription;
                 const onUploadRx = async () => {
-                  // Open camera or gallery for prescription upload
-                  Alert.alert('إرفاق الوصفة', 'اختر مصدر الصورة', [
-                    { text: 'الكاميرا', onPress: async () => {
-                        const perm = await ImagePicker.requestCameraPermissionsAsync();
-                        if (!perm.granted) { Alert.alert('لم يتم منح صلاحية الكاميرا'); return; }
-                        const r = await ImagePicker.launchCameraAsync({ quality: 0.7, base64: true, mediaTypes: ImagePicker.MediaTypeOptions.Images });
-                        if (!r.canceled && r.assets[0]?.base64) router.push(`/pharmacy/upload?b64=${encodeURIComponent(r.assets[0].base64.slice(0, 40))}&medicine_id=${it.medicine_id}` as any);
-                    } },
-                    { text: 'المعرض', onPress: async () => {
-                        const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, base64: true, mediaTypes: ImagePicker.MediaTypeOptions.Images });
-                        if (!r.canceled && r.assets[0]?.base64) router.push(`/pharmacy/upload` as any);
-                    } },
+                  // SIMPLE DIRECT FLOW: pick image (camera or gallery) → attach to this cart item.
+                  // No navigation, no OCR, no extra steps.
+                  const pickFromCamera = async () => {
+                    const perm = await ImagePicker.requestCameraPermissionsAsync();
+                    if (!perm.granted) { Alert.alert('لم يتم منح صلاحية الكاميرا'); return; }
+                    const r = await ImagePicker.launchCameraAsync({ quality: 0.7, base64: true, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+                    if (!r.canceled && r.assets[0]?.base64) {
+                      attachPrescriptionToItem(it.medicine_id, r.assets[0].base64);
+                    }
+                  };
+                  const pickFromGallery = async () => {
+                    const r = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, base64: true, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+                    if (!r.canceled && r.assets[0]?.base64) {
+                      attachPrescriptionToItem(it.medicine_id, r.assets[0].base64);
+                    }
+                  };
+                  Alert.alert('إرفاق صورة الوصفة', `الدواء: ${it.name_ar}`, [
+                    { text: 'الكاميرا', onPress: pickFromCamera },
+                    { text: 'من المعرض', onPress: pickFromGallery },
                     { text: 'إلغاء', style: 'cancel' },
                   ]);
                 };
@@ -219,16 +226,28 @@ export default function Cart() {
                       <TouchableOpacity onPress={() => removeFromCart(it.medicine_id)} hitSlop={8} style={{ marginHorizontal: 6 }}><Trash2 color={Theme.danger} size={16} /></TouchableOpacity>
                     </View>
                     {isRx && (
-                      <View style={styles.rxActions}>
-                        <TouchableOpacity onPress={onUploadRx} style={[styles.rxBtn, { backgroundColor: Theme.primary }]} activeOpacity={0.85}>
-                          <Camera color="#fff" size={14} />
-                          <Text style={styles.rxBtnTxt}>إرفاق الوصفة</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={onConsult} style={[styles.rxBtn, { backgroundColor: Theme.accent }]} activeOpacity={0.85}>
-                          <Stethoscope color="#fff" size={14} />
-                          <Text style={styles.rxBtnTxt}>لا أملك وصفة - استشارة</Text>
-                        </TouchableOpacity>
-                      </View>
+                      it.prescription_image ? (
+                        <View style={styles.rxAttachedRow}>
+                          <Image source={{ uri: `data:image/jpeg;base64,${it.prescription_image}` }} style={styles.rxThumb} />
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ color: Theme.success, fontWeight: '900', fontSize: 12 }}>✓ تم إرفاق الوصفة</Text>
+                            <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 2 }}>{it.name_ar}</Text>
+                          </View>
+                          <TouchableOpacity onPress={onUploadRx} style={[styles.miniBtn2, { backgroundColor: Theme.primarySoft }]}><Text style={{ color: Theme.primary, fontSize: 10, fontWeight: '800' }}>تغيير</Text></TouchableOpacity>
+                          <TouchableOpacity onPress={() => removePrescriptionFromItem(it.medicine_id)} style={[styles.miniBtn2, { backgroundColor: Theme.dangerSoft || '#FEE2E2' }]}><Text style={{ color: Theme.danger, fontSize: 10, fontWeight: '800' }}>إزالة</Text></TouchableOpacity>
+                        </View>
+                      ) : (
+                        <View style={styles.rxActions}>
+                          <TouchableOpacity onPress={onUploadRx} style={[styles.rxBtn, { backgroundColor: Theme.primary }]} activeOpacity={0.85}>
+                            <Camera color="#fff" size={14} />
+                            <Text style={styles.rxBtnTxt}>إرفاق الوصفة</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={onConsult} style={[styles.rxBtn, { backgroundColor: Theme.accent }]} activeOpacity={0.85}>
+                            <Stethoscope color="#fff" size={14} />
+                            <Text style={styles.rxBtnTxt}>لا أملك وصفة - استشارة</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )
                     )}
                   </View>
                 );
@@ -346,4 +365,7 @@ const styles = StyleSheet.create({
   rxActions: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   rxBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10 },
   rxBtnTxt: { color: '#fff', fontSize: 11, fontWeight: '900' },
+  rxAttachedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, marginHorizontal: 10, marginBottom: 8, borderRadius: 12, backgroundColor: Theme.successSoft, borderWidth: 1, borderColor: Theme.success },
+  rxThumb: { width: 44, height: 44, borderRadius: 8, backgroundColor: '#fff' },
+  miniBtn2: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
 });

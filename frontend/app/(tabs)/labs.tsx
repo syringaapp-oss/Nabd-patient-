@@ -2,139 +2,165 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search as SearchIcon, X, Clock, Droplet, Home, Building2, Calendar, Sparkles } from 'lucide-react-native';
+import { Search as SearchIcon, X, Home, Building2, FlaskConical, Scan, Banknote, Shield, FileText, Star } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 
-const CAT_ICONS: Record<string, string> = { blood: '🩸', hormones: '⚗️', diabetes: '🍬', vitamins: '🌿', cardiac: '❤️', imaging: '📷', kidney: '🔬', liver: '🦠' };
+type LocMode = 'home' | 'facility';
+type SvcKind = 'labs' | 'radiology';
+type PayMode = 'cash' | 'insurance';
 
 export default function LabsTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState('');
-  const [categories, setCategories] = useState<any[]>([]);
-  const [activeCat, setActiveCat] = useState<string | null>(null);
   const [services, setServices] = useState<any[]>([]);
   const [packages, setPackages] = useState<any[]>([]);
-  const [bookings, setBookings] = useState<any[]>([]);
+  const [bookingsCount, setBookingsCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // STATE TOGGLES (the new structured selectors)
+  const [locMode, setLocMode] = useState<LocMode>('facility');
+  const [svcKind, setSvcKind] = useState<SvcKind>('labs');
+  const [payMode, setPayMode] = useState<PayMode>('cash');
 
   const load = useCallback(async () => {
-    setRefreshing(true);
+    setLoading(true);
     try {
-      const [c, s, p, b] = await Promise.all([
-        api.labs.categories().catch(() => []),
-        api.labs.services(activeCat || undefined, q.trim() || undefined).catch(() => []),
+      const [s, p, b] = await Promise.all([
+        api.labs.services(undefined, q.trim() || undefined).catch(() => []),
         api.labs.packages().catch(() => []),
         api.labs.myBookings().catch(() => []),
       ]);
-      setCategories(c || []); setServices(s || []); setPackages(p || []); setBookings(b || []);
-    } finally { setRefreshing(false); }
-  }, [activeCat, q]);
-
+      setServices(s || []); setPackages(p || []); setBookingsCount((b || []).length);
+    } finally { setLoading(false); setRefreshing(false); }
+  }, [q]);
   useEffect(() => { load(); }, [load]);
 
-  const popularSet = useMemo(() => [...services].sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 8), [services]);
+  // Client-side filter: imaging category → radiology, others → labs
+  const filteredServices = useMemo(() => {
+    const isImaging = (s: any) => s.category === 'imaging' || s.kind === 'radiology' || /(أشعة|تصوير|x-?ray|ct|mri|ultrasound|سونار|رنين)/i.test([s.name_ar, s.name_en, s.category].filter(Boolean).join(' '));
+    return services.filter((s) => svcKind === 'radiology' ? isImaging(s) : !isImaging(s));
+  }, [services, svcKind]);
+
+  const onServiceTap = (s: any) => {
+    // Persist user selections via query params so booking screen knows context.
+    if (payMode === 'insurance') {
+      // Insurance flow → must consult doctor first
+      const consultType = locMode === 'home' ? 'video' : 'clinic';
+      router.push(`/(tabs)?service_type=${consultType}&specialty=general&insurance_flow=1&lab_service_id=${s.id}&lab_service_name=${encodeURIComponent(s.name_ar)}` as any);
+      return;
+    }
+    router.push(`/labs/booking/${s.id}?loc=${locMode}&kind=${svcKind}&pay=${payMode}` as any);
+  };
 
   return (
     <ScreenGradient>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 100, paddingHorizontal: 16 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={Theme.primary} />}>
-        <Text style={styles.title}>{t('labs.tab.title')}</Text>
-        <Text style={styles.sub}>{t('labs.tab.subtitle')}</Text>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 100, paddingHorizontal: 16 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={Theme.primary} />}>
+        {/* HEADER */}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>{t('labs.tab.title')}</Text>
+            <Text style={styles.sub}>{t('labs.tab.subtitle')}</Text>
+          </View>
+          {/* "My Bookings" button — opens SEPARATE page */}
+          <TouchableOpacity onPress={() => router.push('/labs/bookings' as any)} style={styles.bookingsBtn} activeOpacity={0.85}>
+            <FileText color={Theme.primary} size={14} />
+            <Text style={styles.bookingsBtnTxt}>حجوزاتي{bookingsCount > 0 ? ` (${bookingsCount})` : ''}</Text>
+          </TouchableOpacity>
+        </View>
 
-        {/* SEARCH */}
-        <GlassCard style={{ padding: 4, marginTop: 14 }}>
+        {/* 1) SEARCH */}
+        <GlassCard style={{ padding: 4, marginTop: 12 }}>
           <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 10 }}>
             <SearchIcon color={Theme.textMuted} size={18} />
-            <TextInput value={q} onChangeText={setQ} placeholder={t('pharmacy.search_hint')} placeholderTextColor={Theme.textSubtle} style={[styles.input, { textAlign: isRTL() ? 'right' : 'left' }]} returnKeyType="search" />
+            <TextInput value={q} onChangeText={setQ} placeholder="ابحث باسم التحليل أو الأشعة" placeholderTextColor={Theme.textSubtle} style={[styles.input, { textAlign: isRTL() ? 'right' : 'left' }]} returnKeyType="search" />
             {!!q && <TouchableOpacity onPress={() => setQ('')} hitSlop={8}><X color={Theme.textMuted} size={16} /></TouchableOpacity>}
           </View>
         </GlassCard>
 
-        {/* PACKAGES */}
+        {/* 2) PACKAGES / BANNERS */}
         {packages.length > 0 && (
           <>
-            <SectionHeader title={t('labs.section.packages')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
+            <Text style={styles.section}>{t('labs.section.packages')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 4 }}>
               {packages.map((p) => (
-                <TouchableOpacity key={p.id} onPress={() => router.push(`/labs/booking/${p.id}` as any)} style={styles.pkgCard} activeOpacity={0.85}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                    <Sparkles color="#fff" size={14} />
-                    <Text style={styles.pkgBadge}>{t('labs.section.packages')}</Text>
+                <TouchableOpacity key={p.id} onPress={() => router.push(`/labs/booking/${p.id}?package=1&pay=${payMode}` as any)} activeOpacity={0.85}>
+                  <View style={styles.pkgCard}>
+                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 }} numberOfLines={2}>{p.name_ar}</Text>
+                    <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 6 }} numberOfLines={2}>{(p.tests_included || []).length} تحاليل</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 }}>
+                      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 20 }}>{p.price}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11 }}>{t('common.currency')}</Text>
+                      {!!p.old_price && <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 11, textDecorationLine: 'line-through', marginLeft: 6 }}>{p.old_price}</Text>}
+                    </View>
                   </View>
-                  <Text numberOfLines={2} style={styles.pkgName}>{p.name_ar}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 8 }}>
-                    <Text style={styles.pkgPrice}>{p.price} {t('common.currency')}</Text>
-                    {!!p.old_price && <Text style={styles.pkgOld}>{p.old_price}</Text>}
-                  </View>
-                  {p.fasting_required && (
-                    <View style={[styles.pillTag, { backgroundColor: 'rgba(255,255,255,0.18)' }]}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{t('labs.fasting_hours', { n: p.fasting_hours || 8 })}</Text></View>
-                  )}
                 </TouchableOpacity>
               ))}
             </ScrollView>
           </>
         )}
 
-        {/* MY BOOKINGS */}
-        {bookings.length > 0 && (
-          <>
-            <SectionHeader title={t('labs.section.my_bookings')} />
-            <View style={{ gap: 8 }}>
-              {bookings.slice(0, 3).map((b) => (
-                <TouchableOpacity key={b.id} onPress={() => router.push(`/labs/booking/view/${b.id}` as any)} activeOpacity={0.85}>
-                  <GlassCard style={{ padding: 14 }}>
-                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={styles.bookIcon}><Droplet color={Theme.primary} size={18} /></View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }} numberOfLines={1}>{b.items?.[0]?.name_ar || ''} {(b.items?.length || 0) > 1 ? `+${b.items.length - 1}` : ''}</Text>
-                        <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{new Date(b.scheduled_at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' })} • {b.state}</Text>
-                      </View>
-                      <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13 }}>{b.total} {t('common.currency')}</Text>
-                    </View>
-                  </GlassCard>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
+        {/* 3) HOME / FACILITY SELECTOR */}
+        <Text style={styles.section}>مكان الخدمة</Text>
+        <View style={styles.dualRow}>
+          <Selector active={locMode === 'home'} onPress={() => setLocMode('home')} icon={<Home color={locMode === 'home' ? '#fff' : Theme.primary} size={16} />} label="زيارة منزلية" />
+          <Selector active={locMode === 'facility'} onPress={() => setLocMode('facility')} icon={<Building2 color={locMode === 'facility' ? '#fff' : Theme.primary} size={16} />} label="داخل المركز" />
+        </View>
+
+        {/* 4) LABS / RADIOLOGY SELECTOR */}
+        <Text style={styles.section}>نوع الخدمة</Text>
+        <View style={styles.dualRow}>
+          <Selector active={svcKind === 'labs'} onPress={() => setSvcKind('labs')} icon={<FlaskConical color={svcKind === 'labs' ? '#fff' : Theme.primary} size={16} />} label="تحاليل" />
+          <Selector active={svcKind === 'radiology'} onPress={() => setSvcKind('radiology')} icon={<Scan color={svcKind === 'radiology' ? '#fff' : Theme.primary} size={16} />} label="أشعة" />
+        </View>
+
+        {/* 5) CASH / INSURANCE SELECTOR */}
+        <Text style={styles.section}>طريقة الدفع</Text>
+        <View style={styles.dualRow}>
+          <Selector active={payMode === 'cash'} onPress={() => setPayMode('cash')} icon={<Banknote color={payMode === 'cash' ? '#fff' : Theme.primary} size={16} />} label="كاش" />
+          <Selector active={payMode === 'insurance'} onPress={() => setPayMode('insurance')} icon={<Shield color={payMode === 'insurance' ? '#fff' : Theme.primary} size={16} />} label="تأمين" />
+        </View>
+
+        {payMode === 'insurance' && (
+          <View style={styles.insBanner}>
+            <Shield color={Theme.accent} size={16} />
+            <Text style={styles.insBannerTxt}>للحجز بالتأمين يلزم استشارة طبية أولاً لاعتماد الإجراء — اضغط على الخدمة لبدء الاستشارة</Text>
+          </View>
         )}
 
-        {/* CATEGORIES */}
-        <SectionHeader title={t('labs.section.categories')} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
-          <TouchableOpacity onPress={() => setActiveCat(null)} style={[styles.catCard, !activeCat && styles.catCardActive]}>
-            <Text style={{ fontSize: 24 }}>✨</Text>
-            <Text style={styles.catName} numberOfLines={1}>الكل</Text>
-          </TouchableOpacity>
-          {categories.map((c) => (
-            <TouchableOpacity key={c.slug} onPress={() => setActiveCat(c.slug)} style={[styles.catCard, activeCat === c.slug && styles.catCardActive]}>
-              <Text style={{ fontSize: 24 }}>{CAT_ICONS[c.slug] || '🩸'}</Text>
-              <Text style={styles.catName} numberOfLines={1}>{t(`labs.cat.${c.slug}`)}</Text>
-              <Text style={styles.catCount}>{c.count}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* POPULAR TESTS */}
-        {!activeCat && popularSet.length > 0 && (
-          <>
-            <SectionHeader title={t('labs.section.popular')} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {popularSet.map((s) => <TestCard key={s.id} svc={s} onPress={() => router.push(`/labs/booking/${s.id}` as any)} />)}
-            </View>
-          </>
-        )}
-
-        {/* ALL TESTS */}
-        <SectionHeader title={t('labs.section.all_tests')} />
-        {services.length === 0 ? (
-          <GlassCard style={{ padding: 18 }}><Text style={{ color: Theme.textMuted, fontSize: 13, textAlign: 'center' }}>{t('search.no_results')}</Text></GlassCard>
+        {/* 6) RESULTS */}
+        <Text style={styles.section}>{svcKind === 'labs' ? 'التحاليل المتاحة' : 'الأشعة المتاحة'}</Text>
+        {loading ? <ActivityIndicator color={Theme.primary} style={{ marginTop: 20 }} /> : filteredServices.length === 0 ? (
+          <GlassCard style={{ padding: 18 }}><Text style={{ color: Theme.textMuted, textAlign: 'center' }}>{t('search.no_results')}</Text></GlassCard>
         ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {services.map((s) => <TestCard key={s.id} svc={s} onPress={() => router.push(`/labs/booking/${s.id}` as any)} />)}
+          <View style={{ gap: 10 }}>
+            {filteredServices.map((s) => (
+              <GlassCard key={s.id} style={{ padding: 14 }}>
+                <TouchableOpacity onPress={() => onServiceTap(s)} activeOpacity={0.85}>
+                  <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={styles.icBox}>{svcKind === 'radiology' ? <Scan color={Theme.primary} size={22} /> : <FlaskConical color={Theme.primary} size={22} />}</View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.svcName} numberOfLines={1}>{s.name_ar}</Text>
+                      <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }} numberOfLines={1}>{s.description_ar || s.name_en}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                        {s.fasting_required && <View style={styles.tag}><Text style={styles.tagTxt}>صيام مطلوب</Text></View>}
+                        {!!s.turnaround_hours && <View style={styles.tag}><Text style={styles.tagTxt}>النتيجة خلال {s.turnaround_hours} ساعة</Text></View>}
+                        {locMode === 'home' && s.home_visit_available !== false && <View style={[styles.tag, { backgroundColor: Theme.successSoft }]}><Text style={[styles.tagTxt, { color: Theme.success }]}>متاح منزلياً</Text></View>}
+                      </View>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 17 }}>{s.price}</Text>
+                      <Text style={{ color: Theme.textMuted, fontSize: 10 }}>{t('common.currency')}</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              </GlassCard>
+            ))}
           </View>
         )}
       </ScrollView>
@@ -142,48 +168,31 @@ export default function LabsTab() {
   );
 }
 
-function TestCard({ svc, onPress }: { svc: any; onPress: () => void }) {
+function Selector({ active, onPress, icon, label }: { active: boolean; onPress: () => void; icon: React.ReactNode; label: string }) {
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={styles.testCard}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ fontSize: 26 }}>{CAT_ICONS[svc.category] || '🩸'}</Text>
-        {svc.fasting_required && <View style={styles.fastingPill}><Text style={styles.fastingTxt}>{t('labs.fasting_required')}</Text></View>}
-      </View>
-      <Text numberOfLines={2} style={styles.testName}>{svc.name_ar}</Text>
-      {!!svc.short_code && <Text style={styles.testCode}>{svc.short_code}</Text>}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
-        <Clock color={Theme.textMuted} size={11} />
-        <Text style={{ color: Theme.textMuted, fontSize: 10 }}>{t('labs.turnaround', { h: svc.turnaround_hours || 24 })}</Text>
-      </View>
-      <Text style={styles.testPrice}>{svc.price} {t('common.currency')}</Text>
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={[styles.sel, active && styles.selActive]}>
+      {icon}
+      <Text style={[styles.selTxt, active && { color: '#fff' }]}>{label}</Text>
     </TouchableOpacity>
   );
-}
-
-function SectionHeader({ title }: { title: string }) {
-  return <Text style={styles.sectionTitle}>{title}</Text>;
 }
 
 const styles = StyleSheet.create({
   title: { color: Theme.text, fontWeight: '900', fontSize: 26, paddingHorizontal: 2 },
   sub: { color: Theme.textMuted, fontSize: 13, paddingHorizontal: 2, marginTop: 4 },
+  bookingsBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: Theme.primarySoft },
+  bookingsBtnTxt: { color: Theme.primary, fontWeight: '800', fontSize: 11 },
   input: { flex: 1, color: Theme.text, fontSize: 14, paddingVertical: 12, paddingHorizontal: 8 },
-  sectionTitle: { color: Theme.text, fontWeight: '900', fontSize: 16, marginTop: 22, marginBottom: 10 },
-  pkgCard: { width: 220, padding: 14, borderRadius: 18, backgroundColor: Theme.primary },
-  pkgBadge: { color: '#fff', fontSize: 10, fontWeight: '800' },
-  pkgName: { color: '#fff', fontSize: 14, fontWeight: '900', minHeight: 32 },
-  pkgPrice: { color: '#fff', fontSize: 22, fontWeight: '900' },
-  pkgOld: { color: 'rgba(255,255,255,0.7)', fontSize: 12, textDecorationLine: 'line-through' },
-  pillTag: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginTop: 8 },
-  catCard: { width: 88, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: Theme.borderSoft, alignItems: 'center' },
-  catCardActive: { borderColor: Theme.primary, backgroundColor: Theme.primarySoft },
-  catName: { color: Theme.text, fontWeight: '800', fontSize: 11, marginTop: 6, textAlign: 'center' },
-  catCount: { color: Theme.textMuted, fontSize: 10, marginTop: 2 },
-  testCard: { width: '48%', padding: 12, borderRadius: 16, borderWidth: 1, borderColor: Theme.borderSoft, backgroundColor: '#fff' },
-  testName: { color: Theme.text, fontSize: 12, fontWeight: '800', marginTop: 8, minHeight: 32 },
-  testCode: { color: Theme.textMuted, fontSize: 10, marginTop: 2 },
-  testPrice: { color: Theme.primary, fontWeight: '900', fontSize: 14, marginTop: 8 },
-  fastingPill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: Theme.warningSoft },
-  fastingTxt: { color: Theme.warning, fontSize: 9, fontWeight: '800' },
-  bookIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  section: { color: Theme.text, fontWeight: '900', fontSize: 14, marginTop: 18, marginBottom: 8 },
+  pkgCard: { width: 220, padding: 16, borderRadius: 18, backgroundColor: Theme.primary, minHeight: 130 },
+  dualRow: { flexDirection: 'row', gap: 10 },
+  sel: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1.5, borderColor: Theme.borderSoft },
+  selActive: { backgroundColor: Theme.primary, borderColor: Theme.primary },
+  selTxt: { color: Theme.text, fontWeight: '800', fontSize: 13 },
+  insBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, marginTop: 12, backgroundColor: Theme.accentSoft, borderRadius: 12, borderWidth: 1, borderColor: Theme.accent },
+  insBannerTxt: { color: Theme.text, fontSize: 11, fontWeight: '700', flex: 1, lineHeight: 16 },
+  icBox: { width: 48, height: 48, borderRadius: 14, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  svcName: { color: Theme.text, fontWeight: '900', fontSize: 14 },
+  tag: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: Theme.bgSoft },
+  tagTxt: { color: Theme.textMuted, fontSize: 10, fontWeight: '700' },
 });
