@@ -6,6 +6,7 @@ import { X, Calendar, Clock, MapPin, CheckCircle2, Minus, Plus } from 'lucide-re
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
+import DateTimePickerField from '@/src/components/DateTimePickerField';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
@@ -17,8 +18,7 @@ export default function HomeCareBooking() {
   const insets = useSafeAreaInsets();
   const { user, deliveryProfile } = useApp();
   const [svc, setSvc] = useState<any>(null);
-  const [date, setDate] = useState<string>(new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10));
-  const [time, setTime] = useState<string>('09:00');
+  const [date, setDate] = useState<Date>(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; });
   const [name, setName] = useState(user?.full_name || deliveryProfile?.name || '');
   const [phone, setPhone] = useState(user?.phone || deliveryProfile?.phone || '');
   const [address, setAddress] = useState(deliveryProfile?.address || '');
@@ -40,7 +40,7 @@ export default function HomeCareBooking() {
     try {
       await api.homeCare.book({
         service_id: svc.id,
-        scheduled_at: new Date(`${date}T${time}:00`).toISOString(),
+        scheduled_at: date.toISOString(),
         address: { address, lat: deliveryProfile?.lat, lng: deliveryProfile?.lng, city: deliveryProfile?.city },
         contact: { name, phone },
         sessions_count: sessions,
@@ -97,14 +97,10 @@ export default function HomeCareBooking() {
           </GlassCard>
 
           <Text style={styles.section}>{t('home_care.book.scheduled')}</Text>
-          <GlassCard style={{ padding: 12 }}>
-            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-              <Calendar color={Theme.primary} size={18} />
-              <TextInput value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" placeholderTextColor={Theme.textSubtle} style={[styles.fieldInput, { flex: 1, textAlign: isRTL() ? 'right' : 'left' }]} />
-              <Clock color={Theme.primary} size={18} />
-              <TextInput value={time} onChangeText={setTime} placeholder="HH:MM" placeholderTextColor={Theme.textSubtle} style={[styles.fieldInput, { width: 80, textAlign: isRTL() ? 'right' : 'left' }]} />
-            </View>
-          </GlassCard>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1.4 }}><DateTimePickerField mode="date" value={date} onChange={setDate} minimumDate={new Date()} maximumDate={new Date(Date.now() + 90 * 86400 * 1000)} label="اختر التاريخ" /></View>
+            <View style={{ flex: 1 }}><DateTimePickerField mode="time" value={date} onChange={setDate} label="اختر الوقت" /></View>
+          </View>
 
           <Text style={styles.section}>{t('cart.guest.title')}</Text>
           <GlassCard style={{ padding: 14 }}>

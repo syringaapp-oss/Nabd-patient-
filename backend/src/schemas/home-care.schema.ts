@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
+import { trackingId, TRACK_PREFIX } from '../common/tracking';
 
 @Schema({ timestamps: true })
 export class HomeCareService extends Document {
@@ -40,10 +41,8 @@ export enum HomeCareBookingState {
 @Schema({ timestamps: true })
 export class HomeCareBooking extends Document {
   @Prop({ required: true, unique: true, default: () => uuidv4() }) id: string;
+  @Prop({ unique: true, default: () => trackingId(TRACK_PREFIX.home_care) }) tracking_id: string;
   @Prop({ required: true, index: true }) patient_id: string;
-  @Prop() patient_name?: string;
-  @Prop() patient_phone?: string;
-  @Prop({ required: true }) service_id: string;
   @Prop({ required: true }) service_name_ar: string;
   @Prop() service_name_en?: string;
   @Prop({ required: true }) duration: string;

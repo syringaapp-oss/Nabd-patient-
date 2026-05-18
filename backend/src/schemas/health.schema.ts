@@ -26,12 +26,17 @@ export class MedicationReminder extends Document {
   @Prop() medicine_name_en?: string;
   @Prop() medicine_id?: string;
   @Prop() order_id?: string;
+  @Prop() prescription_id?: string;
   @Prop({ required: true }) dose: string; // '1 قرص'
-  @Prop({ default: [] }) times: string[]; // ['08:00','14:00','20:00']
+  @Prop({ default: 1 }) dosage_count: number;
+  @Prop({ default: 'tablet' }) dosage_form: string; // tablet | ml | drop | spray | capsule
+  @Prop({ default: [] }) times: string[]; // ['08:00','14:00','20:00'] 24h
   @Prop({ default: 'daily' }) frequency: string; // daily | weekly | as_needed
   @Prop({ default: () => new Date() }) start_date: Date;
   @Prop() end_date?: Date;
+  @Prop({ default: 0 }) duration_days: number; // 0 = ongoing
   @Prop() instructions_ar?: string;
+  @Prop({ default: 'manual' }) source: string; // manual | dispense | doctor
   @Prop({ default: true }) active: boolean;
   @Prop({ default: [] }) log: any[]; // [{at, status: taken|skipped|missed, time_key}]
 }

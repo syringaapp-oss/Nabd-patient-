@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Activity, Droplet, Heart, Weight, FileText, Pill, FlaskConical, ChevronLeft, ChevronRight, Bell, Thermometer, Wind, Plus } from 'lucide-react-native';
+import { Activity, Droplet, Heart, Weight, FileText, Pill, FlaskConical, ChevronLeft, ChevronRight, Bell, Thermometer, Wind, Plus, Settings, QrCode } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
+import QRCode from 'react-native-qrcode-svg';
 
 const Chevron = () => (isRTL() ? <ChevronLeft color={Theme.textMuted} size={16} /> : <ChevronRight color={Theme.textMuted} size={16} />);
 
@@ -52,6 +53,35 @@ export default function MyHealthTab() {
   return (
     <ScreenGradient>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 100, paddingHorizontal: 16 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={Theme.primary} />}>
+        {/* PROFILE HEADER with QR + Patient ID + Settings entry */}
+        <GlassCard style={{ padding: 16, marginBottom: 10 }}>
+          <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 14 }}>
+            <View style={styles.avatar}>
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 22 }}>{(user?.full_name || 'م').charAt(0)}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 17 }} numberOfLines={1}>{user?.full_name || 'مريض نبض'}</Text>
+              <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 4 }}>ID: <Text style={{ color: Theme.primary, fontWeight: '800' }}>{user?.id?.slice(0, 8).toUpperCase() || 'N/A'}</Text></Text>
+              <Text style={{ color: Theme.textSubtle, fontSize: 10, marginTop: 2 }}>{user?.phone}</Text>
+            </View>
+            <TouchableOpacity onPress={() => router.push('/health/settings' as any)} style={styles.settingsBtn} hitSlop={8}>
+              <Settings color={Theme.primary} size={20} />
+            </TouchableOpacity>
+          </View>
+          {/* QR Code patient ID */}
+          {user?.id && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderColor: Theme.borderSoft }}>
+              <View style={{ padding: 8, backgroundColor: '#fff', borderRadius: 12 }}>
+                <QRCode value={`nabd://patient/${user.id}`} size={68} backgroundColor="#fff" color={Theme.text} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}><QrCode color={Theme.primary} size={12} /> هوية المريض الرقمية</Text>
+                <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 4 }}>اعرض هذا الرمز في أي مركز طبي ليتم التعرف عليك سريعاً</Text>
+              </View>
+            </View>
+          )}
+        </GlassCard>
+
         <Text style={styles.title}>صحتي</Text>
         <Text style={styles.sub}>{user?.full_name || ''}</Text>
 
@@ -215,4 +245,6 @@ const styles = StyleSheet.create({
   vitalUnit: { color: Theme.textMuted, fontSize: 11 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: Theme.primarySoft },
   icBox: { width: 44, height: 44, borderRadius: 14, backgroundColor: Theme.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: Theme.primary, alignItems: 'center', justifyContent: 'center' },
+  settingsBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
 });

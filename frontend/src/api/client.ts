@@ -189,4 +189,18 @@ export const api = {
     toggleReminder: (id: string, active: boolean) => request('PATCH', `/health/reminders/${id}`, { active }),
     deleteReminder: (id: string) => request('DELETE', `/health/reminders/${id}`),
   },
+  support: {
+    create: (data: any) => request('POST', '/support/requests', data),
+    mine: () => request('GET', '/support/requests/mine'),
+    one: (id: string) => request('GET', `/support/requests/${id}`),
+    reply: (id: string, message: string) => request('POST', `/support/requests/${id}/reply`, { message }),
+    getSettings: () => request('GET', '/support/settings'),
+    updateSettings: (data: any) => request('PATCH', '/support/settings', data),
+  },
+  labResults: {
+    mine: () => request('GET', '/lab-results/mine'),
+    byBooking: (bid: string) => request('GET', `/lab-results/by-booking/${bid}`),
+    one: (id: string) => request('GET', `/lab-results/${id}`),
+    create: (data: any) => request('POST', '/lab-results', data),
+  },
 };

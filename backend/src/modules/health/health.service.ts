@@ -65,21 +65,56 @@ export class HealthService {
   async createReminder(user: any, data: any) {
     if (!data.medicine_name_ar) throw new BadRequestException('medicine_name_ar required');
     if (!Array.isArray(data.times) || !data.times.length) throw new BadRequestException('times required');
+    const duration_days = parseInt(data.duration_days, 10) || 0;
+    const end_date = duration_days > 0 ? new Date(Date.now() + duration_days * 86400 * 1000) : (data.end_date ? new Date(data.end_date) : undefined);
     const r = await this.reminders.create({
       patient_id: user.id,
       medicine_name_ar: data.medicine_name_ar,
       medicine_name_en: data.medicine_name_en,
       medicine_id: data.medicine_id,
       order_id: data.order_id,
+      prescription_id: data.prescription_id,
       dose: data.dose || '1',
+      dosage_count: parseInt(data.dosage_count, 10) || 1,
+      dosage_form: data.dosage_form || 'tablet',
       times: data.times,
       frequency: data.frequency || 'daily',
       start_date: data.start_date ? new Date(data.start_date) : new Date(),
-      end_date: data.end_date ? new Date(data.end_date) : undefined,
+      end_date,
+      duration_days,
       instructions_ar: data.instructions_ar,
+      source: data.source || 'manual',
       active: true,
     });
     return r.toObject();
+  }
+
+  /** Auto-create reminders from a dispensed order (called when order moves to DISPENSED/DELIVERED) */
+  async fromOrder(user: any, orderItems: any[], orderId: string) {
+    const out: any[] = [];
+    for (const it of (orderItems || [])) {
+      if (!it.name_ar) continue;
+      const existing = await this.reminders.findOne({ patient_id: user.id, medicine_name_ar: it.name_ar, active: true });
+      if (existing) continue;
+      const r = await this.reminders.create({
+        patient_id: user.id,
+        medicine_name_ar: it.name_ar,
+        medicine_name_en: it.name_en,
+        medicine_id: it.medicine_id,
+        order_id: orderId,
+        dose: '1',
+        dosage_count: 1,
+        dosage_form: 'tablet',
+        times: ['08:00', '20:00'],
+        frequency: 'daily',
+        duration_days: 7,
+        end_date: new Date(Date.now() + 7 * 86400 * 1000),
+        source: 'dispense',
+        active: true,
+      });
+      out.push(r.toObject());
+    }
+    return out;
   }
 
   async listReminders(user: any, active = true) {
