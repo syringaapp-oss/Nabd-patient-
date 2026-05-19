@@ -60,6 +60,18 @@ export default function RequestsList() {
         <Text style={styles.title}>الطلبات الواردة</Text>
       </View>
 
+      {/* PHARMACY HUB CTA */}
+      <TouchableOpacity onPress={() => router.push('/(provider)/pharmacy/orders' as any)} activeOpacity={0.85} style={{ marginHorizontal: 14, marginTop: 6 }}>
+        <GlassCard style={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Inbox color={Theme.primary} size={18} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>لوحة طلبات الصيدلية</Text>
+            <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>عرض الطلبات في 5 مراحل · مراجعة السلة · انتظار العميل · جارٍ · مكتملة</Text>
+          </View>
+          <ChevronLeft color={Theme.textMuted} size={16} style={{ transform: [{ rotate: '180deg' }] }} />
+        </GlassCard>
+      </TouchableOpacity>
+
       {/* STATUS FILTER PILLS */}
       <View style={{ paddingHorizontal: 14, paddingTop: 6 }}>
         <FlatList

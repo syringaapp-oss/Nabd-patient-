@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, LogOut, Shield, Banknote, Users, FileCheck2, Moon, Sun, Database, Trash2, RefreshCw } from 'lucide-react-native';
+import { ChevronLeft, LogOut, Shield, Banknote, Users, FileCheck2, Moon, Sun, Database, Trash2, RefreshCw, Package, Wallet, BarChart3, MessageCircle, Settings as SettingsIcon, ClipboardList, Truck } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme, useTheme } from '@/src/theme';
@@ -79,6 +79,17 @@ export default function Profile() {
         <Row icon={Users} label="الموظفين" value="إدارة (Phase 2)" color={Theme.textMuted} />
         <Row icon={FileCheck2} label="تاريخ الاعتماد" value={account?.approved_at ? new Date(account.approved_at).toLocaleDateString('ar-SA') : '-'} color={Theme.textMuted} />
 
+        {/* MODULES — full navigation hub */}
+        <Text style={styles.section}>وحدات التطبيق</Text>
+        <NavRow icon={ClipboardList} label="إدارة الطلبات" onPress={() => router.push('/(provider)/pharmacy/orders' as any)} color={Theme.primary} show={account?.provider_type === 'pharmacy'} />
+        <NavRow icon={Package} label="المخزون" onPress={() => router.push('/(provider)/inventory' as any)} color={Theme.accent} show={account?.provider_type === 'pharmacy'} />
+        <NavRow icon={Wallet} label="المحفظة والإيرادات" onPress={() => router.push('/(provider)/wallet' as any)} color={Theme.success} />
+        <NavRow icon={BarChart3} label="التحليلات والتقارير" onPress={() => router.push('/(provider)/analytics' as any)} color={Theme.warning} />
+        <NavRow icon={MessageCircle} label="المحادثات" onPress={() => router.push('/(provider)/chat' as any)} color="#a855f7" />
+        <NavRow icon={Truck} label="السائقون والتوصيل" onPress={() => router.push('/(provider)/(tabs)/control' as any)} color="#3b82f6" />
+        <NavRow icon={Users} label="فريق العمل" onPress={() => router.push('/(provider)/staff' as any)} color="#ec4899" show={account?.provider_type === 'hospital'} />
+        <NavRow icon={SettingsIcon} label="الإعدادات الكاملة" onPress={() => router.push('/(provider)/settings' as any)} color={Theme.textMuted} />
+
         {/* PREFS */}
         <Text style={styles.section}>التفضيلات</Text>
         <TouchableOpacity onPress={toggleMode} activeOpacity={0.85}>
@@ -131,6 +142,19 @@ function Row({ icon: Icon, label, value, color }: any) {
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={[styles.rowValue, { color }]}>{value}</Text>
     </GlassCard>
+  );
+}
+
+function NavRow({ icon: Icon, label, onPress, color, show = true }: any) {
+  if (!show) return null;
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
+      <GlassCard style={styles.row}>
+        <View style={[styles.rowIcon, { backgroundColor: (color || Theme.text) + '20' }]}><Icon color={color || Theme.text} size={16} /></View>
+        <Text style={styles.rowLabel}>{label}</Text>
+        <ChevronLeft color={Theme.textSubtle} size={16} style={{ transform: [{ rotate: '180deg' }] }} />
+      </GlassCard>
+    </TouchableOpacity>
   );
 }
 
