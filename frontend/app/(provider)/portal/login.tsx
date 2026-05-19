@@ -87,7 +87,7 @@ export default function ProviderLogin() {
           <View style={{ height: 16 }} />
           <PrimaryButton title={loading ? '...' : 'دخول'} onPress={submit} disabled={loading} />
           {loading && <ActivityIndicator color={Theme.primary} style={{ marginTop: 10 }} />}
-          <TouchableOpacity onPress={() => router.push('/(provider)/auth/select-type' as any)} style={{ alignItems: 'center', marginTop: 14 }}>
+          <TouchableOpacity onPress={() => router.push('/(provider)/portal/select-type' as any)} style={{ alignItems: 'center', marginTop: 14 }}>
             <Text style={{ color: Theme.primary, fontWeight: '700', fontSize: 12 }}>مستخدم جديد؟ سجّل كمقدم خدمة</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => router.replace('/role-select' as any)} style={{ alignItems: 'center', marginTop: 8 }}>

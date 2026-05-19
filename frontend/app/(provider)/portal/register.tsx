@@ -22,7 +22,7 @@ export default function Register() {
   const providerTypeMeta = PROVIDER_TYPES.find((p) => p.key === pending.provider_type);
 
   const submit = async () => {
-    if (!pending.provider_type) { Alert.alert('خطأ', 'يرجى اختيار نوع الخدمة أولاً'); router.replace('/(provider)/auth/select-type' as any); return; }
+    if (!pending.provider_type) { Alert.alert('خطأ', 'يرجى اختيار نوع الخدمة أولاً'); router.replace('/(provider)/portal/select-type' as any); return; }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { Alert.alert('خطأ', 'بريد إلكتروني غير صحيح'); return; }
     if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) { Alert.alert('خطأ', 'كلمة المرور يجب أن تحتوي على 8 خانات على الأقل وتتضمن حروفاً وأرقاماً'); return; }
     if (pw !== pw2) { Alert.alert('خطأ', 'كلمات المرور غير متطابقة'); return; }
@@ -30,7 +30,7 @@ export default function Register() {
     try {
       const res: any = await providerApi.auth.register({ email: email.toLowerCase().trim(), password: pw, confirm_password: pw2, provider_type: pending.provider_type });
       setPending({ email: res.account.email });
-      router.push('/(provider)/auth/verify-otp' as any);
+      router.push('/(provider)/portal/verify-otp' as any);
     } catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
     finally { setLoading(false); }
   };
@@ -48,7 +48,7 @@ export default function Register() {
             <GlassCard style={{ padding: 12, marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Text style={{ color: Theme.textMuted, fontSize: 12 }}>نوع الخدمة:</Text>
               <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13 }}>{providerTypeMeta.name_ar}</Text>
-              <TouchableOpacity onPress={() => router.replace('/(provider)/auth/select-type' as any)} style={{ marginLeft: 'auto' }}><Text style={{ color: Theme.primary, fontSize: 11, fontWeight: '700' }}>تغيير</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => router.replace('/(provider)/portal/select-type' as any)} style={{ marginLeft: 'auto' }}><Text style={{ color: Theme.primary, fontSize: 11, fontWeight: '700' }}>تغيير</Text></TouchableOpacity>
             </GlassCard>
           )}
           <Text style={styles.lbl}>البريد الإلكتروني</Text>

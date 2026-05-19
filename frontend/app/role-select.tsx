@@ -20,7 +20,7 @@ export default function RoleSelect() {
         <Text style={s.h1}>تابع كـ</Text>
         <Text style={s.h2}>Continue as</Text>
         <Card icon={<User color="#0ea5e9" size={28} />} title="مريض / Patient" sub="حجز خدمات طبية وأدوية" color="#0ea5e9" onPress={() => router.replace('/auth/login' as any)} />
-        <Card icon={<Stethoscope color="#10b981" size={28} />} title="مزوّد خدمة / Provider" sub="صيدليّة / مختبر / أشعة / طبيب" color="#10b981" onPress={() => router.replace('/(provider)/auth/login?role=provider' as any)} />
+        <Card icon={<Stethoscope color="#10b981" size={28} />} title="مزوّد خدمة / Provider" sub="صيدليّة / مختبر / أشعة / طبيب" color="#10b981" onPress={() => router.replace('/(provider)/portal/login?role=provider' as any)} />
         <Card icon={<ShieldCheck color="#8b5cf6" size={28} />} title="إدارة / Admin" sub="لوحة تحكّم العمليات" color="#8b5cf6" onPress={() => router.replace('/admin/login' as any)} />
       </View>
       <Text style={s.footer}>هذا فقط للفصل بين أوضاع المعاينة</Text>

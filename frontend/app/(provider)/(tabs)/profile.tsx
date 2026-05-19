@@ -26,7 +26,7 @@ export default function Profile() {
       { text: 'إلغاء', style: 'cancel' },
       { text: 'خروج', style: 'destructive', onPress: async () => {
         await logout();
-        router.replace('/(provider)/auth/select-type' as any);
+        router.replace('/(provider)/portal/select-type' as any);
       } },
     ]);
   };

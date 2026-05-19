@@ -73,7 +73,7 @@ export default function TestAccounts() {
       </View>
       <ScrollView contentContainerStyle={{ padding: 14, gap: 14 }}>
         <Section title="👤 مريض / Patient" items={ACCOUNTS.patient} route="/auth/login" />
-        <Section title="🏥 مزوّدون / Providers" items={ACCOUNTS.provider} route="/(provider)/auth/login" />
+        <Section title="🏥 مزوّدون / Providers" items={ACCOUNTS.provider} route="/(provider)/portal/login" />
         <Section title="🛠 إدارة / Admin" items={ACCOUNTS.admin} route="/admin/login" />
       </ScrollView>
     </SafeAreaView>

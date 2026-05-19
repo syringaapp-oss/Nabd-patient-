@@ -13,9 +13,9 @@ export default function ProviderEntry() {
   const router = useRouter();
   useEffect(() => {
     if (booting) return;
-    if (!account) { router.replace('/(provider)/auth/select-type' as any); return; }
+    if (!account) { router.replace('/(provider)/portal/select-type' as any); return; }
     const s = account.status;
-    if (s === 'email_unverified') router.replace('/(provider)/auth/verify-otp' as any);
+    if (s === 'email_unverified') router.replace('/(provider)/portal/verify-otp' as any);
     else if (s === 'email_verified' || s === 'onboarding' || s === 'needs_changes') router.replace('/(provider)/onboarding/kyc' as any);
     else if (s === 'approved') router.replace('/(provider)/(tabs)/dashboard' as any);
     else router.replace('/(provider)/pending' as any);

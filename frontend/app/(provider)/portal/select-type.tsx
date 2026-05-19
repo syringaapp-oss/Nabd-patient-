@@ -47,8 +47,8 @@ export default function SelectType() {
         </View>
       </ScrollView>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 14 }]}>
-        <PrimaryButton title="متابعة" disabled={!chosen} onPress={() => { if (chosen) { setPending({ provider_type: chosen }); router.push('/(provider)/auth/register' as any); } }} />
-        <TouchableOpacity onPress={() => router.push('/(provider)/auth/login' as any)} style={{ alignItems: 'center', marginTop: 10 }}><Text style={styles.link}>لدي حساب بالفعل — تسجيل الدخول</Text></TouchableOpacity>
+        <PrimaryButton title="متابعة" disabled={!chosen} onPress={() => { if (chosen) { setPending({ provider_type: chosen }); router.push('/(provider)/portal/register' as any); } }} />
+        <TouchableOpacity onPress={() => router.push('/(provider)/portal/login' as any)} style={{ alignItems: 'center', marginTop: 10 }}><Text style={styles.link}>لدي حساب بالفعل — تسجيل الدخول</Text></TouchableOpacity>
       </View>
     </ScreenGradient>
   );

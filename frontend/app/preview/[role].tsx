@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 /**
  * Expo Role Preview Deep-link.
  * /preview/patient   → → /auth/login
- * /preview/provider  → → /(provider)/auth/login?role=provider
+ * /preview/provider  → → /(provider)/portal/login?role=provider
  * /preview/admin     → → /admin/login
  *
  * Sets a `preview_role` flag in AsyncStorage to be consumed by route guards.
@@ -18,7 +18,7 @@ export default function PreviewRoleRouter() {
     (async () => {
       const r = String(role || 'patient').toLowerCase();
       await AsyncStorage.setItem('preview_role', r);
-      if (r === 'provider') router.replace('/(provider)/auth/login?role=provider' as any);
+      if (r === 'provider') router.replace('/(provider)/portal/login?role=provider' as any);
       else if (r === 'admin') router.replace('/admin/login' as any);
       else router.replace('/auth/login' as any);
     })();

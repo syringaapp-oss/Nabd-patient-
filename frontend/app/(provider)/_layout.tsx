@@ -16,14 +16,14 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
     const path = segs.slice(segs.indexOf('(provider)') + 1).join('/');
     const isAuthRoute = path.startsWith('auth') || path === 'index' || path === '';
     if (!account && !isAuthRoute) {
-      router.replace('/(provider)/auth/select-type' as any);
+      router.replace('/(provider)/portal/select-type' as any);
       return;
     }
     if (account) {
       // Status-aware routing
       const s = account.status as string;
       if (s === 'email_unverified' && path !== 'auth/verify-otp' && path !== 'auth/select-type' && path !== 'auth/register') {
-        router.replace('/(provider)/auth/verify-otp' as any); return;
+        router.replace('/(provider)/portal/verify-otp' as any); return;
       }
       if ((s === 'email_verified' || s === 'onboarding' || s === 'needs_changes') && path === '') {
         router.replace('/(provider)/onboarding/kyc' as any); return;
