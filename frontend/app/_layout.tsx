@@ -1,14 +1,19 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '@/src/contexts/AppContext';
+import { ToastProvider, useToast, registerGlobalToast } from '@/src/components/Toast';
 import { useTheme } from '@/src/theme';
 
+function ToastBridge() {
+  const { show } = useToast();
+  useEffect(() => { registerGlobalToast(show); }, [show]);
+  return null;
+}
+
 function ThemedStack() {
-  // Subscribe to theme — when mode changes, the entire navigation tree re-renders
-  // so all child screens see the updated Theme proxy values.
   const { theme } = useTheme();
   return (
     <>
@@ -28,9 +33,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AppProvider>
-          <ThemedStack />
-        </AppProvider>
+        <ToastProvider>
+          <ToastBridge />
+          <AppProvider>
+            <ThemedStack />
+          </AppProvider>
+        </ToastProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

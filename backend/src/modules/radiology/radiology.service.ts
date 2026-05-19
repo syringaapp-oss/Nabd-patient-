@@ -77,6 +77,9 @@ export class RadiologyOpsService implements OnModuleInit {
     if (!pmAllowed[svcCtx]?.includes(paymentMethod)) {
       throw new BadRequestException(`payment_method_${paymentMethod}_not_allowed_for_${svcCtx}`);
     }
+    if (!data.provider_account_id && user.role !== 'admin' && user.role !== 'system') {
+      throw new BadRequestException('provider_account_id_required');
+    }
     const documents: any[] = Array.isArray(data.documents) ? data.documents.map((d: any) => ({ ...d, uploaded_at: new Date() })) : [];
     if (data.location_type === 'home' && paymentMethod === 'insurance') {
       const hasProof = documents.some(d => d.kind === 'doctor_request' || d.kind === 'preauth');

@@ -44,9 +44,9 @@ type Ctx = {
   themePref: ThemePref;
   cart: Cart;
   // auth
-  login: (phone: string, password: string) => Promise<void>;
-  register: (data: { full_name: string; phone: string; password: string }) => Promise<void>;
-  guestLogin: () => Promise<void>;
+  login: (phone: string, password: string) => Promise<User>;
+  register: (data: { full_name: string; phone: string; password: string }) => Promise<User>;
+  guestLogin: () => Promise<User>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   // lang
@@ -155,14 +155,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const login = async (phone: string, password: string) => {
     const r = await api.auth.login(phone, password);
     await finalizeAuth(r);
+    return r.user;
   };
   const register = async (data: { full_name: string; phone: string; password: string }) => {
     const r = await api.auth.register(data);
     await finalizeAuth(r);
+    return r.user;
   };
   const guestLogin = async () => {
     const r = await api.auth.guest();
     await finalizeAuth(r);
+    return r.user;
   };
   const logout = async () => {
     await setToken(null); setTok(null); setUser(null); setCart({ items: [], pharmacy_id: undefined });

@@ -16,9 +16,9 @@ export default function Index() {
   }
   if (!user) return <Redirect href="/auth/login" />;
   // Role-based routing
-  if (user.role === 'delivery') return <Redirect href="/driver" />;
-  if (user.role === 'admin') return <Redirect href="/admin" />;
-  if (user.role === 'pharmacy' || user.role === 'hospital') return <Redirect href="/pharmacy-provider" />;
+  if (user.role === 'delivery') return <Redirect href={'/driver' as any} />;
+  if (user.role === 'admin') return <Redirect href={'/admin/command-center' as any} />;
+  if (user.role === 'doctor' || user.role === 'lab' || user.role === 'radiology' || user.role === 'home_care' || user.role === 'provider' || user.role === 'pharmacy' || user.role === 'hospital') return <Redirect href={'/(provider)/jobs' as any} />;
   return <Redirect href="/(tabs)" />;
 }
 

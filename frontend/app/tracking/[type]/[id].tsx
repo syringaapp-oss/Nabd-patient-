@@ -35,8 +35,14 @@ export default function Tracking() {
   const [payment, setPayment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fatalError, setFatalError] = useState<string | null>(null);
+
+  // Phase 3: Guard against missing/invalid params (never blank screen)
+  const validType = ['pharmacy', 'lab', 'radiology', 'nursing', 'consultation'].includes(String(type || ''));
+  const paramsValid = !!type && !!id && validType;
 
   const load = useCallback(async () => {
+    if (!paramsValid) return;
     try {
       const [s, tl, inv, pay] = await Promise.all([
         api.bookingFlow.status(String(type), String(id)),
@@ -44,10 +50,15 @@ export default function Tracking() {
         api.bookingOps.invoice(String(type), String(id)).catch(() => null),
         api.bookingOps.payment(String(type), String(id)).catch(() => null),
       ]);
+      if (!s) { setFatalError('not_found'); return; }
       setStatus(s); setTimeline(tl); setInvoice(inv); setPayment(pay);
-    } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+    } catch (e: any) {
+      const msg = e?.status === 404 ? 'not_found' : (e?.message || 'fetch_failed');
+      setFatalError(msg);
+      try { (await import('@/src/components/Toast')).showGlobalToast(msg, 'error'); } catch {}
+    }
     finally { setLoading(false); setRefreshing(false); }
-  }, [type, id]);
+  }, [type, id, paramsValid]);
 
   // Realtime subscription (SSE on web, polling fallback on native)
   const { connected } = useRealtimeBooking(type, id, load, 12000);
@@ -72,6 +83,31 @@ export default function Tracking() {
   };
 
   if (loading) return <SafeAreaView style={s.center}><ActivityIndicator size="large" /></SafeAreaView>;
+
+  // Phase 3+4: Error states (no blank screens, no silent failures)
+  if (!paramsValid) return (
+    <SafeAreaView style={s.center}>
+      <Text style={{ fontSize: 20, fontWeight: '800', color: '#ef4444', marginBottom: 8 }}>⚠️ معاملات غير صالحة</Text>
+      <Text style={{ fontSize: 13, color: '#6b7280', textAlign: 'center', marginBottom: 24, paddingHorizontal: 24 }}>تعذّر فتح شاشة التتبع. الرابط مفقود لنوع الحجز أو معرّفه.</Text>
+      <TouchableOpacity onPress={() => router.replace('/bookings' as any)} style={{ backgroundColor: '#0ea5e9', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}>
+        <Text style={{ color: '#fff', fontWeight: '700' }}>عرض حجوزاتي</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
+  if (fatalError) return (
+    <SafeAreaView style={s.center}>
+      <Text style={{ fontSize: 20, fontWeight: '800', color: '#ef4444', marginBottom: 8 }}>⚠️ تعذّر تحميل الحجز</Text>
+      <Text style={{ fontSize: 13, color: '#6b7280', textAlign: 'center', marginBottom: 24, paddingHorizontal: 24 }}>{fatalError === 'not_found' ? 'الحجز غير موجود أو تم حذفه.' : `سبب الخطأ: ${fatalError}`}</Text>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <TouchableOpacity onPress={() => { setFatalError(null); setLoading(true); load(); }} style={{ backgroundColor: '#10b981', paddingHorizontal: 18, paddingVertical: 11, borderRadius: 10 }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>إعادة المحاولة</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.replace('/bookings' as any)} style={{ backgroundColor: '#0ea5e9', paddingHorizontal: 18, paddingVertical: 11, borderRadius: 10 }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>حجوزاتي</Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
   if (!status) return <SafeAreaView style={s.center}><Text>—</Text></SafeAreaView>;
 
   const universal = status.universal_state;

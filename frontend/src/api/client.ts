@@ -3,6 +3,7 @@
  * Talks to NestJS via the FastAPI proxy: <BACKEND>/api/v2/…
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { showGlobalToast } from '@/src/components/Toast';
 
 const BASE = (process.env.EXPO_PUBLIC_BACKEND_URL || 'https://flutter-pharmacy.preview.emergentagent.com').replace(/\/$/, '');
 export const API_BASE = `${BASE}/api/v2`;
@@ -37,7 +38,9 @@ async function request<T = any>(method: string, path: string, body?: any, opts: 
   try {
     res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
   } catch (e: any) {
-    throw new ApiError('network', e?.message || 'Network error', 0);
+    const err = new ApiError('network', e?.message || 'Network error', 0);
+    if (!opts.silent) { try { showGlobalToast('فشل الاتصال بالخادم', 'error'); } catch {} }
+    throw err;
   }
   const text = await res.text();
   let data: any = null;
@@ -46,7 +49,9 @@ async function request<T = any>(method: string, path: string, body?: any, opts: 
   }
   if (!res.ok) {
     const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
-    throw new ApiError('api', Array.isArray(msg) ? msg.join(', ') : String(msg), res.status, data);
+    const finalMsg = Array.isArray(msg) ? msg.join(', ') : String(msg);
+    if (!opts.silent && res.status >= 500) { try { showGlobalToast(finalMsg, 'error'); } catch {} }
+    throw new ApiError('api', finalMsg, res.status, data);
   }
   return data as T;
 }

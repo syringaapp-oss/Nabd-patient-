@@ -8,6 +8,7 @@ import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
+import { showGlobalToast } from '@/src/components/Toast';
 
 export default function Login() {
   const router = useRouter();
@@ -19,18 +20,45 @@ export default function Login() {
   const [err, setErr] = useState('');
 
   const onSubmit = async () => {
+    if (!phone.trim() || !password.trim()) {
+      setErr('الرجاء إدخال رقم الجوال وكلمة المرور');
+      try { showGlobalToast('بيانات الدخول ناقصة', 'error'); } catch {}
+      return;
+    }
     setErr(''); setBusy(true);
     try {
-      await login(phone.trim(), password);
-      router.replace('/(tabs)');
+      // eslint-disable-next-line no-console
+      console.log('[login] submitting…', { phone: phone.trim() });
+      const user: any = await login(phone.trim(), password);
+      // eslint-disable-next-line no-console
+      console.log('[login] success role=', user?.role);
+      try { showGlobalToast('تم تسجيل الدخول', 'success'); } catch {}
+      const role = (user?.role || 'patient').toLowerCase();
+      if (role === 'admin') router.replace('/admin/command-center' as any);
+      else if (role === 'doctor' || role === 'lab' || role === 'radiology' || role === 'home_care' || role === 'provider') router.replace('/(provider)/jobs' as any);
+      else if (role === 'pharmacy' || role === 'hospital') router.replace('/(provider)/jobs' as any);
+      else if (role === 'delivery') router.replace('/driver' as any);
+      else router.replace('/(tabs)' as any);
     } catch (e: any) {
-      setErr(e?.message || t('auth.invalid_credentials'));
+      // eslint-disable-next-line no-console
+      console.warn('[login] failed:', e?.status, e?.message);
+      const msg = e?.status === 401 ? 'بيانات الدخول غير صحيحة' : (e?.message || t('auth.invalid_credentials'));
+      setErr(msg);
+      try { showGlobalToast(msg, 'error'); } catch {}
     } finally { setBusy(false); }
   };
   const onGuest = async () => {
     setErr(''); setBusy(true);
-    try { await guestLogin(); router.replace('/(tabs)'); }
-    catch (e: any) { setErr(e?.message || t('common.error')); }
+    try {
+      await guestLogin();
+      try { showGlobalToast('دخول كزائر', 'success'); } catch {}
+      router.replace('/(tabs)');
+    }
+    catch (e: any) {
+      const msg = e?.message || t('common.error');
+      setErr(msg);
+      try { showGlobalToast(msg, 'error'); } catch {}
+    }
     finally { setBusy(false); }
   };
 

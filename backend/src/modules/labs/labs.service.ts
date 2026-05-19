@@ -61,6 +61,11 @@ export class LabsService {
     if (!pmAllowed[svcCtx]?.includes(paymentMethod)) {
       throw new BadRequestException(`payment_method_${paymentMethod}_not_allowed_for_${svcCtx}`);
     }
+    // Phase Stabilization: explicit provider selection is mandatory for patient bookings.
+    // Admin/system roles may create without provider_account_id (e.g. seeding, manual ops).
+    if (!data.provider_account_id && user.role !== 'admin' && user.role !== 'system') {
+      throw new BadRequestException('provider_account_id_required');
+    }
     const documents: any[] = Array.isArray(data.documents) ? data.documents.map((d: any) => ({ ...d, uploaded_at: new Date() })) : [];
     // Home rule: insurance + home requires uploaded doctor_request OR preauth
     if (data.location_type === 'home' && paymentMethod === 'insurance') {
