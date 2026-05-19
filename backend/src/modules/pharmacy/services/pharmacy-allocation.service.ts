@@ -7,6 +7,7 @@ import { PharmacyInventoryItem } from '../../provider/schemas/capabilities.schem
 import { SmartSplitService } from './smart-split.service';
 import { PharmacyNotificationService } from './pharmacy-notification.service';
 import { EventBusService } from '../../events/event-bus.service';
+import { WorkflowEngineService } from '../../workflow-engine/workflow-engine.module';
 
 function assertProvider(u: any) { if (!u || u.role !== 'provider') throw new ForbiddenException('provider_scope_required'); }
 
@@ -19,6 +20,7 @@ export class PharmacyAllocationService {
     private split: SmartSplitService,
     private notif: PharmacyNotificationService,
     private bus: EventBusService,
+    private engine: WorkflowEngineService,
   ) {}
 
   async listForProvider(user: any, status?: string) {
@@ -205,27 +207,26 @@ export class PharmacyAllocationService {
     const allDelivered = allocs.length > 0 && allocs.every(a => [PharmacyAllocationState.DELIVERED, PharmacyAllocationState.CANCELLED, PharmacyAllocationState.REJECTED].includes(a.status as any));
     const anyOut = allocs.some(a => a.status === PharmacyAllocationState.OUT_FOR_DELIVERY);
     const anyPreparing = allocs.some(a => [PharmacyAllocationState.PREPARING, PharmacyAllocationState.READY_FOR_PICKUP].includes(a.status as any));
-    if (allDelivered) {
-      if (order.status !== PharmacyOrderState.DELIVERED && order.status !== PharmacyOrderState.COMPLETED) {
-        order.status = PharmacyOrderState.DELIVERED;
-        order.timeline.push({ ts: new Date(), event: 'all_allocations_delivered' });
-        this.bus.emit({ type: 'order.completed', entity_type: 'order', entity_id: order.id, patient_account_id: order.patient_account_id, reason_code: 'all_allocations_delivered', actor_role: 'system', meta: { allocations: allocs.length } }).catch(() => null);
-      }
-    } else if (anyOut) {
-      if (order.status !== PharmacyOrderState.OUT_FOR_DELIVERY) {
-        order.status = PharmacyOrderState.OUT_FOR_DELIVERY;
-        order.timeline.push({ ts: new Date(), event: 'first_out_for_delivery' });
-      }
-    } else if (anyPreparing) {
-      if (order.status !== PharmacyOrderState.IN_FULFILLMENT) {
-        order.status = PharmacyOrderState.IN_FULFILLMENT;
-        order.timeline.push({ ts: new Date(), event: 'fulfillment_started' });
-      }
-    } else if (allConfirmed && order.status === PharmacyOrderState.FULLY_ALLOCATED) {
-      order.status = PharmacyOrderState.CONFIRMED;
-      order.timeline.push({ ts: new Date(), event: 'all_allocations_confirmed' });
-    }
-    await order.save();
+    let nextStatus: PharmacyOrderState | null = null;
+    let event = '';
+    if (allDelivered && order.status !== PharmacyOrderState.DELIVERED && order.status !== PharmacyOrderState.COMPLETED) { nextStatus = PharmacyOrderState.DELIVERED; event = 'all_allocations_delivered'; }
+    else if (anyOut && order.status !== PharmacyOrderState.OUT_FOR_DELIVERY) { nextStatus = PharmacyOrderState.OUT_FOR_DELIVERY; event = 'first_out_for_delivery'; }
+    else if (anyPreparing && order.status !== PharmacyOrderState.IN_FULFILLMENT) { nextStatus = PharmacyOrderState.IN_FULFILLMENT; event = 'fulfillment_started'; }
+    else if (allConfirmed && order.status === PharmacyOrderState.FULLY_ALLOCATED) { nextStatus = PharmacyOrderState.CONFIRMED; event = 'all_allocations_confirmed'; }
+    if (!nextStatus) return;
+    await this.engine.transition({
+      kind: 'pharmacy', entity_id: order.id, from_domain: order.status, to_domain: nextStatus,
+      actor_role: 'system', patient_account_id: order.patient_account_id, reason: event,
+      mutate: async () => {
+        order.status = nextStatus!;
+        order.timeline.push({ ts: new Date(), event });
+        if (nextStatus === PharmacyOrderState.DELIVERED) {
+          this.bus.emit({ type: 'order.completed', entity_type: 'order', entity_id: order.id, patient_account_id: order.patient_account_id, reason_code: 'all_allocations_delivered', actor_role: 'system', meta: { allocations: allocs.length } }).catch(() => null);
+        }
+        await order.save();
+        return order.toObject();
+      },
+    }).catch(() => null);
   }
 
   /** Sweep expired pending_review allocations. Returns counts. */

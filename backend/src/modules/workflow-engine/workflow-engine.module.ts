@@ -35,16 +35,25 @@ import { EventBusService } from '../events/event-bus.service';
  * ────────────────────────────────────────────────────────────────────── */
 export const STATE_MAP: Record<ServiceDomain, Record<string, ServiceState>> = {
   pharmacy: {
+    DRAFT: ServiceState.REQUESTED,
     CREATED: ServiceState.REQUESTED,
     VALIDATED: ServiceState.REQUESTED,
     BROADCAST: ServiceState.MATCHING,
+    BROADCASTING: ServiceState.MATCHING,
     PHARMACY_BROADCAST: ServiceState.MATCHING,
+    AWAITING_FULL_ACCEPTANCE: ServiceState.MATCHING,
+    READY_FOR_SPLIT: ServiceState.MATCHING,
+    ALLOCATING: ServiceState.MATCHING,
     ESCALATED_TO_ADMIN: ServiceState.MATCHING,
+    FULLY_ALLOCATED: ServiceState.ASSIGNED,
     PHARMACY_RECEIVED: ServiceState.ASSIGNED,
     ACCEPTED: ServiceState.CONFIRMED,
     PHARMACY_ACCEPTED: ServiceState.CONFIRMED,
+    CONFIRMED: ServiceState.CONFIRMED,
+    PARTIALLY_CONFIRMED: ServiceState.CONFIRMED,
     REJECTED: ServiceState.CANCELLED,
     PARTIALLY_FULFILLED: ServiceState.IN_PROGRESS,
+    IN_FULFILLMENT: ServiceState.IN_PROGRESS,
     PREPARING: ServiceState.IN_PROGRESS,
     PHARMACY_PROCESSING: ServiceState.IN_PROGRESS,
     READY_FOR_PICKUP: ServiceState.IN_PROGRESS,
@@ -53,6 +62,7 @@ export const STATE_MAP: Record<ServiceDomain, Record<string, ServiceState>> = {
     OUT_FOR_DELIVERY: ServiceState.IN_PROGRESS,
     DELIVERED: ServiceState.COMPLETED,
     COMPLETED: ServiceState.COMPLETED,
+    EXPIRED: ServiceState.CANCELLED,
     CANCELLED: ServiceState.CANCELLED,
   },
   lab: {
@@ -86,8 +96,10 @@ export const STATE_MAP: Record<ServiceDomain, Record<string, ServiceState>> = {
     BROADCASTING: ServiceState.MATCHING,
     OFFERED: ServiceState.MATCHING,
     ASSIGNED: ServiceState.ASSIGNED,
+    PROVIDER_ASSIGNED: ServiceState.ASSIGNED,
     NURSE_CONFIRMED: ServiceState.CONFIRMED,
     CONFIRMED: ServiceState.CONFIRMED,
+    EN_ROUTE: ServiceState.IN_PROGRESS,
     ON_THE_WAY: ServiceState.IN_PROGRESS,
     IN_PROGRESS: ServiceState.IN_PROGRESS,
     COMPLETED: ServiceState.COMPLETED,
@@ -225,6 +237,26 @@ export class WorkflowEngineService {
       } as any).catch(() => null);
       throw err;
     }
+  }
+
+  /**
+   * Alias for `apply()` to match the unified `engine.transition()` contract used
+   * by domain services. Identical semantics — validates universal lifecycle,
+   * runs the mutation, emits `service.*`, and writes `service.rollback` on failure.
+   */
+  async transition<T>(args: {
+    kind: ServiceDomain;
+    entity_id: string;
+    from_domain: string;
+    to_domain: string;
+    actor_account_id?: string;
+    actor_role?: string;
+    reason?: string;
+    patient_account_id?: string;
+    meta?: any;
+    mutate: () => Promise<T>;
+  }): Promise<T> {
+    return this.apply(args);
   }
 
   /**

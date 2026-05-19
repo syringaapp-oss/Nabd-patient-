@@ -7,6 +7,7 @@ import { SmartSplitService } from './smart-split.service';
 import { PharmacyNotificationService } from './pharmacy-notification.service';
 import { PharmacyBroadcastService } from './pharmacy-broadcast.service';
 import { EventBusService } from '../../events/event-bus.service';
+import { WorkflowEngineService } from '../../workflow-engine/workflow-engine.module';
 
 function assertPatient(u: any) { if (!u || u.role !== 'patient') throw new ForbiddenException('patient_scope_required'); }
 
@@ -19,6 +20,7 @@ export class PharmacyOrderService {
     private notif: PharmacyNotificationService,
     private broadcast: PharmacyBroadcastService,
     private bus: EventBusService,
+    private engine: WorkflowEngineService,
   ) {}
 
   async create(user: any, body: any) {
@@ -47,6 +49,7 @@ export class PharmacyOrderService {
       timeline: [{ ts: new Date(), event: 'created' }],
     });
     this.bus.emit({ type: 'order.created', entity_type: 'order', entity_id: order.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: 'patient_intake', meta: { items: items.length } }).catch(() => null);
+    await this.engine.announceCreated({ kind: 'pharmacy', entity_id: order.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, meta: { items: items.length, intake_source: 'broadcast' } });
     return order.toObject();
   }
 
@@ -116,14 +119,19 @@ export class PharmacyOrderService {
         throw new BadRequestException(`cannot_submit_from_${order.status}`);
       }
     }
-    order.status = PharmacyOrderState.READY_FOR_SPLIT;
-    order.timeline.push({ ts: new Date(), event: 'submitted_by_patient' });
-    await order.save();
-
-    // Phase 2A-rework: NEW workflow — start broadcast (3km→5km→7km) first.
-    // Smart Split is now the FALLBACK after broadcast rounds fail.
-    await this.broadcast.start(order);
-    return this.detail(user, order.id);
+    return await this.engine.transition({
+      kind: 'pharmacy', entity_id: order.id, from_domain: order.status, to_domain: PharmacyOrderState.READY_FOR_SPLIT,
+      actor_account_id: user.id, actor_role: 'patient', patient_account_id: order.patient_account_id, reason: 'patient_submitted',
+      mutate: async () => {
+        order.status = PharmacyOrderState.READY_FOR_SPLIT;
+        order.timeline.push({ ts: new Date(), event: 'submitted_by_patient' });
+        await order.save();
+        // Phase 2A-rework: NEW workflow — start broadcast (3km→5km→7km) first.
+        // Smart Split is now the FALLBACK after broadcast rounds fail.
+        await this.broadcast.start(order);
+        return this.detail(user, order.id);
+      },
+    });
   }
 
   async cancel(user: any, id: string, reason: string) {
@@ -134,23 +142,29 @@ export class PharmacyOrderService {
     if ([PharmacyOrderState.DELIVERED, PharmacyOrderState.COMPLETED, PharmacyOrderState.CANCELLED].includes(order.status)) {
       throw new BadRequestException(`cannot_cancel_in_${order.status}`);
     }
-    order.status = PharmacyOrderState.CANCELLED;
-    order.cancellation_reason = reason || 'patient_requested';
-    order.timeline.push({ ts: new Date(), event: 'cancelled_by_patient', meta: { reason } });
-    await order.save();
-    // Release any open allocations + restock
-    const openAllocs = await this.allocs.find({ order_id: id });
-    for (const a of openAllocs) {
-      if (![PharmacyAllocationState.DELIVERED, PharmacyAllocationState.CANCELLED, PharmacyAllocationState.REJECTED].includes(a.status as any)) {
-        await this.split.releaseStockForAllocation(a);
-        a.status = PharmacyAllocationState.CANCELLED;
-        a.cancellation_reason = 'order_cancelled_by_patient';
-        a.timeline.push({ ts: new Date(), event: 'cancelled_by_patient' });
-        await a.save();
-      }
-    }
-    this.bus.emit({ type: 'order.cancelled', entity_type: 'order', entity_id: id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: reason || 'patient_requested', meta: { released_allocations: openAllocs.length } }).catch(() => null);
-    return { ok: true };
+    return await this.engine.transition({
+      kind: 'pharmacy', entity_id: order.id, from_domain: order.status, to_domain: PharmacyOrderState.CANCELLED,
+      actor_account_id: user.id, actor_role: 'patient', patient_account_id: order.patient_account_id, reason: reason || 'patient_requested',
+      mutate: async () => {
+        order.status = PharmacyOrderState.CANCELLED;
+        order.cancellation_reason = reason || 'patient_requested';
+        order.timeline.push({ ts: new Date(), event: 'cancelled_by_patient', meta: { reason } });
+        await order.save();
+        // Release any open allocations + restock
+        const openAllocs = await this.allocs.find({ order_id: id });
+        for (const a of openAllocs) {
+          if (![PharmacyAllocationState.DELIVERED, PharmacyAllocationState.CANCELLED, PharmacyAllocationState.REJECTED].includes(a.status as any)) {
+            await this.split.releaseStockForAllocation(a);
+            a.status = PharmacyAllocationState.CANCELLED;
+            a.cancellation_reason = 'order_cancelled_by_patient';
+            a.timeline.push({ ts: new Date(), event: 'cancelled_by_patient' });
+            await a.save();
+          }
+        }
+        this.bus.emit({ type: 'order.cancelled', entity_type: 'order', entity_id: id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: reason || 'patient_requested', meta: { released_allocations: openAllocs.length } }).catch(() => null);
+        return { ok: true };
+      },
+    });
   }
 }
 

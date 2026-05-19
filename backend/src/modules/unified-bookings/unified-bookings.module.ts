@@ -9,6 +9,7 @@ import { HomeCareBooking, HomeCareBookingSchema, HomeCareBookingState } from '..
 import { Appointment, AppointmentSchema, APPT_STATES } from '../../schemas/appointment.schema';
 import { OrderState, ServiceState, ServiceDomain } from '../../common/enums';
 import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-profile.schema';
+import { PharmacyOrderSchema } from '../pharmacy/schemas/pharmacy.schema';
 import { EventBusService } from '../events/event-bus.service';
 import { LabsService } from '../labs/labs.service';
 import { RadiologyOpsService } from '../radiology/radiology.service';
@@ -28,6 +29,7 @@ import { WorkflowEngineModule, WorkflowEngineService, toUniversal } from '../wor
 export class UnifiedBookingsService {
   constructor(
     @InjectModel('Order') private orders: Model<OrderDocument>,
+    @InjectModel('PharmacyOrder') private pharmacyOrders: Model<any>,
     @InjectModel('LabBooking') private labs: Model<LabBooking>,
     @InjectModel('RadiologyBooking') private rads: Model<RadiologyBooking>,
     @InjectModel('HomeCareBooking') private home: Model<HomeCareBooking>,
@@ -51,8 +53,9 @@ export class UnifiedBookingsService {
 
   /** Unified timeline across pharmacy + lab + radiology + nursing + consultation. */
   async myTimeline(user: any, filter: { state?: string; kind?: string } = {}) {
-    const [orders, labs, rads, home, appts] = await Promise.all([
+    const [orders, pharmOrders, labs, rads, home, appts] = await Promise.all([
       this.orders.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
+      this.pharmacyOrders.find({ patient_account_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
       this.labs.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
       this.rads.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
       this.home.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
@@ -81,6 +84,7 @@ export class UnifiedBookingsService {
     };
     const merged = [
       ...orders.map(o => unify('pharmacy', o.state, o)),
+      ...pharmOrders.map((o: any) => unify('pharmacy', o.status, { ...o, total: o.totals?.total })),
       ...labs.map(l => unify('lab', l.state, l)),
       ...rads.map(r => unify('radiology', r.state, r)),
       ...home.map(h => unify('nursing', h.state, h)),
@@ -171,8 +175,15 @@ export class UnifiedBookingsService {
     });
   }
 
-  /** Nursing radius fallback: 3km → 5km → 10km expansion until matches found. */
-  async nursingRadiusBroadcast(user: any, body: { service_keys: string[]; city?: string; insurance?: string; location?: { lat: number; lng: number } }) {
+  /**
+   * Nursing radius fallback broadcast — 3km→5km→10km expansion.
+   * If `auto_book=true` and at least one provider matched, creates a real
+   * HomeCareBooking via the home-care service so the engine's lifecycle takes
+   * over immediately (REQUESTED → MATCHING → ASSIGNED on top match).
+   */
+  async nursingRadiusBroadcast(user: any, body: { service_keys: string[]; service_id?: string; scheduled_at?: string; address?: any; city?: string; insurance?: string; location?: { lat: number; lng: number }; auto_book?: boolean }) {
+    let chosen: any = null;
+    let radiusUsed = 10;
     for (const radius of [3, 5, 10]) {
       const list = await this.engine.rankProviders({
         kind: 'nursing', service_keys: body.service_keys, insurance: body.insurance,
@@ -181,9 +192,35 @@ export class UnifiedBookingsService {
       const filtered = body.location
         ? list.filter((p: any) => p.distance_km == null || p.distance_km <= radius)
         : list;
-      if (filtered.length > 0) return { radius_used: radius, providers: filtered };
+      if (filtered.length > 0) { chosen = filtered; radiusUsed = radius; break; }
     }
-    return { radius_used: 10, providers: [] };
+    if (!chosen || chosen.length === 0) return { radius_used: 10, providers: [], booking: null };
+    if (!body.auto_book || !body.service_id) return { radius_used: radiusUsed, providers: chosen, booking: null };
+    // Auto-book on the top-ranked provider; engine drives REQUESTED→ASSIGNED.
+    const booking: any = await this.homeSvc.book(user, {
+      service_id: body.service_id,
+      scheduled_at: body.scheduled_at,
+      address: body.address,
+      contact: { name: user.full_name, phone: user.phone },
+      payment_method: 'cash',
+      sessions_count: 1,
+    });
+    await this.engine.transition({
+      kind: 'nursing', entity_id: booking.id, from_domain: booking.state, to_domain: HomeCareBookingState.PROVIDER_ASSIGNED,
+      actor_role: 'system', patient_account_id: user.id, reason: 'radius_match',
+      mutate: async () => {
+        const b = await this.home.findOne({ id: booking.id });
+        if (b) {
+          b.state = HomeCareBookingState.PROVIDER_ASSIGNED;
+          (b as any).provider_account_id = chosen[0].account_id || chosen[0].provider_account_id;
+          b.state_history.push({ from: booking.state, to: HomeCareBookingState.PROVIDER_ASSIGNED, by_user_id: 'system', at: new Date() });
+          await b.save();
+          return b.toObject();
+        }
+        return booking;
+      },
+    }).catch(() => null);
+    return { radius_used: radiusUsed, providers: chosen, booking };
   }
 
   /**
@@ -287,6 +324,7 @@ import { OrdersModule } from '../orders/orders.module';
   imports: [
     MongooseModule.forFeature([
       { name: 'Order', schema: OrderSchema },
+      { name: 'PharmacyOrder', schema: PharmacyOrderSchema },
       { name: 'LabBooking', schema: LabBookingSchema },
       { name: 'RadiologyBooking', schema: RadiologyBookingSchema },
       { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
