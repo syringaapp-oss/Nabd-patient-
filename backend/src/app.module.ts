@@ -43,6 +43,11 @@ import { WorkflowEngineModule } from './modules/workflow-engine/workflow-engine.
 import { BookingFlowModule } from './modules/booking-flow/booking-flow.module';
 import { ProviderJobsModule } from './modules/provider-jobs/provider-jobs.module';
 import { AdminCommandCenterModule } from './modules/admin-command-center/admin-command-center.module';
+import { BusinessRulesModule } from './modules/business-rules/business-rules.module';
+import { ConsistencyModule } from './modules/consistency/consistency.module';
+import { EventReliabilityModule } from './modules/event-reliability/event-reliability.module';
+import { OperationsSafetyModule } from './modules/operations-safety/operations-safety.module';
+import { LegacyModule } from './modules/legacy/legacy.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -96,6 +101,11 @@ import { JwtAuthGuard } from './common/auth.guard';
     BookingFlowModule,
     ProviderJobsModule,
     AdminCommandCenterModule,
+    BusinessRulesModule,
+    ConsistencyModule,
+    EventReliabilityModule,
+    OperationsSafetyModule,
+    LegacyModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

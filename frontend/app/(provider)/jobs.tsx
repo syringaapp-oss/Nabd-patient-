@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
-import { api } from '../../src/api/client';
-import { t, tError } from '../../src/utils/i18n';
+import { api } from '@/src/api/client';
+import { t, tError } from '@/src/i18n';
 
 const STATE_COLORS: Record<string, string> = {
   REQUESTED: '#6b7280', MATCHING: '#f59e0b', ASSIGNED: '#3b82f6',

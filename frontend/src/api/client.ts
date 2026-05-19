@@ -418,4 +418,31 @@ export const api = {
     universal: (kind: string, state: string) => request('GET', `/workflow/universal?kind=${kind}&state=${state}`),
     match: (body: any) => request('POST', '/workflow/match', body),
   },
+  /** Production-hardening surfaces. */
+  businessRules: {
+    validate: (ctx: any) => request('POST', '/business-rules/validate', ctx),
+  },
+  consistency: {
+    audit: () => request('GET', '/consistency/audit'),
+    reconcile: () => request('POST', '/consistency/reconcile'),
+    fixOrphans: (dryRun = true) => request('POST', `/consistency/fix-orphans?dry_run=${dryRun}`),
+  },
+  eventsReliability: {
+    status: () => request('GET', '/events/status'),
+    retryFailed: () => request('POST', '/events/retry-failed'),
+    replay: (eventId: string) => request('POST', `/events/replay/${eventId}`),
+  },
+  ops: {
+    sla: () => request('GET', '/ops/sla'),
+    escalate: (body: any) => request('POST', '/ops/escalate', body),
+    fallback: (body: any) => request('POST', '/ops/fallback', body),
+    penalties: (filter: any = {}) => {
+      const q = new URLSearchParams(filter);
+      return request('GET', `/ops/penalties${q.toString() ? '?' + q : ''}`);
+    },
+  },
+  legacy: {
+    report: () => request('GET', '/legacy/report'),
+    usageMap: () => request('GET', '/legacy/usage-map'),
+  },
 };
