@@ -182,9 +182,9 @@ export default function ProviderDashboard() {
               <Text style={styles.quickIcon}>💰</Text>
               <Text style={styles.quickLabel}>المحفظة</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={onRefresh} activeOpacity={0.85} style={styles.quickAction}>
-              <RefreshCw color={Theme.primary} size={20} />
-              <Text style={styles.quickLabel}>تحديث</Text>
+            <TouchableOpacity onPress={() => router.push('/(provider)/settings' as any)} activeOpacity={0.85} style={styles.quickAction}>
+              <Text style={styles.quickIcon}>⚙️</Text>
+              <Text style={styles.quickLabel}>الإعدادات</Text>
             </TouchableOpacity>
           </View>
         )}

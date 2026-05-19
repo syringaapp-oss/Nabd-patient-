@@ -500,6 +500,23 @@ export const api = {
     messages: (kind: string, bookingId: string) => request('GET', `/chat/threads/${kind}/${bookingId}/messages`),
     send: (kind: string, bookingId: string, body: { body?: string; attachment_url?: string; attachment_mime?: string; kind?: string }) => request('POST', `/chat/threads/${kind}/${bookingId}/messages`, body),
   },
+  /** Hospital / Clinic multi-staff CRUD. */
+  hospitalStaff: {
+    list: () => request('GET', '/hospital/staff'),
+    create: (body: { full_name: string; phone: string; email?: string; password: string; staff_role: string; department?: string; permissions?: string[] }) => request('POST', '/hospital/staff', body),
+    update: (id: string, body: any) => request('PATCH', `/hospital/staff/${id}`, body),
+    suspend: (id: string, suspended: boolean) => request('POST', `/hospital/staff/${id}/suspend`, { suspended }),
+    resetPassword: (id: string, password: string) => request('POST', `/hospital/staff/${id}/reset-password`, { password }),
+    remove: (id: string) => request('DELETE', `/hospital/staff/${id}`),
+  },
+  /** Pharmacy per-item operations. */
+  pharmacyItems: {
+    orderDetail: (id: string) => request('GET', `/pharmacy/orders/${id}`),
+    markUnavailable: (id: string, idx: number) => request('POST', `/pharmacy/orders/${id}/items/${idx}/unavailable`),
+    restore: (id: string, idx: number) => request('POST', `/pharmacy/orders/${id}/items/${idx}/restore`),
+    setQty: (id: string, idx: number, qty: number) => request('POST', `/pharmacy/orders/${id}/items/${idx}/qty`, { qty }),
+    substitute: (id: string, idx: number, body: { name_ar: string; name_en?: string; qty?: number; price?: number; note?: string }) => request('POST', `/pharmacy/orders/${id}/items/${idx}/substitute`, body),
+  },
   /** Pharmacy operations (inventory + queue). */
   pharmacyOps: {
     incoming: () => request('GET', '/pharmacy/orders/incoming'),

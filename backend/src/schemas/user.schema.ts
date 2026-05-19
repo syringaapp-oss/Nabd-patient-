@@ -20,6 +20,13 @@ export class User {
   @Prop({ default: 'ar' }) preferred_lang: string;
   @Prop({ default: [] }) device_tokens: string[]; // OneSignal player IDs
   @Prop() last_login_at?: Date;
+  // --- staff / sub-user fields (hospital/clinic) ---
+  @Prop({ index: true }) parent_provider_account_id?: string;
+  @Prop() department?: string;
+  @Prop({ type: [String], default: [] }) permissions?: string[];
+  @Prop({ type: Object }) schedule?: any;
+  @Prop({ default: false }) suspended?: boolean;
+  @Prop({ default: false }) verified?: boolean;
 }
 export type UserDocument = User & Document;
 export const UserSchema = SchemaFactory.createForClass(User);

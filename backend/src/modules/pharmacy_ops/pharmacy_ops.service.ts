@@ -78,4 +78,71 @@ export class PharmacyOpsService {
     }
     return this.updateStock(pharmacy, medId!, body.stock_qty, true);
   }
+
+  // ============ Per-item Operations ============
+  async orderDetail(pharmacy: any, id: string) {
+    const o = await this.orderModel.findOne({ id, pharmacy_id: pharmacy.id }, { _id: 0, __v: 0 }).lean();
+    if (!o) throw new NotFoundException('order_not_found');
+    return o;
+  }
+  private async loadOrderForEdit(pharmacy: any, id: string) {
+    const o = await this.orderModel.findOne({ id, pharmacy_id: pharmacy.id });
+    if (!o) throw new NotFoundException('order_not_found');
+    return o;
+  }
+  async markItemUnavailable(pharmacy: any, id: string, idx: number) {
+    const o = await this.loadOrderForEdit(pharmacy, id);
+    if (!o.items[idx]) throw new NotFoundException('item_not_found');
+    o.items[idx].unavailable = true;
+    o.markModified('items');
+    await o.save();
+    this.events.emit('order.item.updated', { order_id: id, idx, change: 'unavailable' });
+    return o.toObject();
+  }
+  async restoreItem(pharmacy: any, id: string, idx: number) {
+    const o = await this.loadOrderForEdit(pharmacy, id);
+    if (!o.items[idx]) throw new NotFoundException('item_not_found');
+    o.items[idx].unavailable = false;
+    o.markModified('items');
+    await o.save();
+    this.events.emit('order.item.updated', { order_id: id, idx, change: 'restored' });
+    return o.toObject();
+  }
+  async updateItemQty(pharmacy: any, id: string, idx: number, qty: number) {
+    if (!Number.isFinite(qty) || qty < 1) throw new ForbiddenException('invalid_qty');
+    const o = await this.loadOrderForEdit(pharmacy, id);
+    if (!o.items[idx]) throw new NotFoundException('item_not_found');
+    o.items[idx].qty = qty;
+    // Recompute subtotal/total
+    o.subtotal = (o.items || []).filter((i: any) => !i.unavailable).reduce((s: number, i: any) => s + (i.price || 0) * (i.qty || 1), 0);
+    o.total = o.subtotal + (o.delivery_fee || 0);
+    o.markModified('items');
+    await o.save();
+    this.events.emit('order.item.updated', { order_id: id, idx, change: 'qty', qty });
+    return o.toObject();
+  }
+  async substituteItem(pharmacy: any, id: string, idx: number, body: { name_ar: string; name_en?: string; medicine_id?: string; qty?: number; price?: number; note?: string }) {
+    if (!body?.name_ar?.trim()) throw new ForbiddenException('name_required');
+    const o = await this.loadOrderForEdit(pharmacy, id);
+    if (!o.items[idx]) throw new NotFoundException('item_not_found');
+    const orig = o.items[idx];
+    o.items[idx] = {
+      medicine_id: body.medicine_id || orig.medicine_id,
+      name_ar: body.name_ar,
+      name_en: body.name_en || orig.name_en,
+      qty: body.qty || orig.qty,
+      price: body.price != null ? body.price : (orig.price || 0),
+      image: orig.image,
+      is_manual_entry: orig.is_manual_entry,
+      is_substitute: true,
+      substituted_from: orig.medicine_id,
+      unavailable: false,
+    } as any;
+    o.subtotal = (o.items || []).filter((i: any) => !i.unavailable).reduce((s: number, i: any) => s + (i.price || 0) * (i.qty || 1), 0);
+    o.total = o.subtotal + (o.delivery_fee || 0);
+    o.markModified('items');
+    await o.save();
+    this.events.emit('order.item.updated', { order_id: id, idx, change: 'substituted', note: body.note });
+    return o.toObject();
+  }
 }

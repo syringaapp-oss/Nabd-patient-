@@ -57,6 +57,7 @@ import { RealtimeSseModule } from './modules/realtime/realtime.sse';
 import { ProviderOpsModule } from './modules/provider-ops/provider-ops.module';
 import { PatientUxModule } from './modules/patient-ux/patient-ux.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { HospitalStaffModule } from './modules/hospital-staff/hospital-staff.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -124,6 +125,7 @@ import { JwtAuthGuard } from './common/auth.guard';
     ProviderOpsModule,
     PatientUxModule,
     ChatModule,
+    HospitalStaffModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

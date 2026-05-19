@@ -1,0 +1,187 @@
+/**
+ * Provider → Pharmacy Order Item Manager
+ * Full item-level operations: unavailable / restore / qty / substitute
+ * Backend: /api/v2/pharmacy/orders/:id/items/:idx/*
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, RefreshControl, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ChevronLeft, Pill, X, RotateCcw, Edit3, ArrowLeftRight, Plus, Minus, MessageCircle, MapPin, Phone, User as UserIcon } from 'lucide-react-native';
+import { ScreenGradient } from '@/src/components/ScreenGradient';
+import { GlassCard } from '@/src/components/GlassCard';
+import { Theme } from '@/src/theme';
+import { api } from '@/src/api/client';
+
+export default function PharmacyOrderItems() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [order, setOrder] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [editing, setEditing] = useState<{ idx: number; mode: 'qty' | 'sub' } | null>(null);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    try {
+      const o: any = await api.pharmacyItems.orderDetail(String(id));
+      setOrder(o);
+    } catch (e: any) {
+      Alert.alert('خطأ', e?.message || 'تعذر تحميل الطلب');
+    } finally { setLoading(false); setRefreshing(false); }
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const act = async (fn: () => Promise<any>) => {
+    if (busy) return; setBusy(true);
+    try { await fn(); await load(); } catch (e: any) { Alert.alert('خطأ', e?.message || 'فشل'); } finally { setBusy(false); }
+  };
+
+  if (loading) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={Theme.primary} size="large" /></View></ScreenGradient>;
+  if (!order) return null;
+
+  const items = order.items || [];
+  const availableCount = items.filter((i: any) => !i.unavailable).length;
+  const unavailableCount = items.length - availableCount;
+
+  return (
+    <ScreenGradient>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={[s.top, { paddingTop: insets.top + 8 }]}>
+        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn}><ChevronLeft color={Theme.text} size={20} /></TouchableOpacity>
+        <Text style={s.title}>إدارة الأصناف</Text>
+        <TouchableOpacity onPress={() => router.push(`/chat/pharmacy/${id}` as any)} style={[s.iconBtn, { backgroundColor: Theme.primary }]}><MessageCircle color="#fff" size={18} /></TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 30 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={Theme.primary} />}>
+        {/* Patient + address summary */}
+        <GlassCard style={{ padding: 14, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><UserIcon color={Theme.textMuted} size={14} /><Text style={s.info}>{order.patient_name || 'عميل'}</Text></View>
+          {order.patient_phone && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Phone color={Theme.textMuted} size={14} /><Text style={s.info}>{order.patient_phone}</Text></View>}
+          {order.delivery_address && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><MapPin color={Theme.textMuted} size={14} /><Text style={s.info} numberOfLines={2}>{[order.delivery_address.city, order.delivery_address.district, order.delivery_address.address].filter(Boolean).join(' · ')}</Text></View>}
+          <View style={s.sep} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>طريقة الدفع</Text><Text style={s.val}>{order.payment_method}</Text></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>حالة الدفع</Text><Text style={s.val}>{order.payment_status}</Text></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>الإجمالي</Text><Text style={[s.val, { color: Theme.primary, fontWeight: '900', fontSize: 15 }]}>{order.total || 0} SAR</Text></View>
+        </GlassCard>
+
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <GlassCard style={{ flex: 1, padding: 10, alignItems: 'center' }}><Text style={[s.bigNum, { color: Theme.success }]}>{availableCount}</Text><Text style={s.lbl}>متاح</Text></GlassCard>
+          <GlassCard style={{ flex: 1, padding: 10, alignItems: 'center' }}><Text style={[s.bigNum, { color: Theme.danger }]}>{unavailableCount}</Text><Text style={s.lbl}>غير متوفر</Text></GlassCard>
+          <GlassCard style={{ flex: 1, padding: 10, alignItems: 'center' }}><Text style={[s.bigNum, { color: Theme.primary }]}>{items.length}</Text><Text style={s.lbl}>إجمالي</Text></GlassCard>
+        </View>
+
+        <Text style={s.section}>الأصناف</Text>
+        {items.map((it: any, idx: number) => (
+          <GlassCard key={idx} style={[s.item, it.unavailable && { opacity: 0.55 }]}>
+            <View style={s.icon}><Pill color={Theme.primary} size={18} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.name}>{it.name_ar}{it.is_substitute ? <Text style={{ color: Theme.warning, fontSize: 10 }}>  (بديل)</Text> : null}</Text>
+              {it.name_en ? <Text style={s.sub}>{it.name_en}</Text> : null}
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, alignItems: 'center' }}>
+                <Text style={s.price}>{(it.price || 0) * (it.qty || 1)} SAR</Text>
+                <Text style={s.qtyTxt}>× {it.qty}</Text>
+                {it.unavailable && <View style={s.badRed}><Text style={s.badRedTxt}>غير متوفر</Text></View>}
+              </View>
+            </View>
+            <View style={{ gap: 6, alignItems: 'flex-end' }}>
+              {it.unavailable ? (
+                <TouchableOpacity disabled={busy} onPress={() => act(() => api.pharmacyItems.restore(String(id), idx))} style={[s.actMini, { backgroundColor: Theme.successSoft }]}><RotateCcw color={Theme.success} size={14} /></TouchableOpacity>
+              ) : (<>
+                <TouchableOpacity disabled={busy} onPress={() => setEditing({ idx, mode: 'qty' })} style={[s.actMini, { backgroundColor: Theme.primarySoft }]}><Edit3 color={Theme.primary} size={14} /></TouchableOpacity>
+                <TouchableOpacity disabled={busy} onPress={() => setEditing({ idx, mode: 'sub' })} style={[s.actMini, { backgroundColor: 'rgba(245,158,11,0.15)' }]}><ArrowLeftRight color={Theme.warning} size={14} /></TouchableOpacity>
+                <TouchableOpacity disabled={busy} onPress={() => Alert.alert('تأكيد', 'تعليم الصنف كغير متوفر؟', [{ text: 'إلغاء' }, { text: 'تأكيد', style: 'destructive', onPress: () => act(() => api.pharmacyItems.markUnavailable(String(id), idx)) }])} style={[s.actMini, { backgroundColor: Theme.dangerSoft }]}><X color={Theme.danger} size={14} /></TouchableOpacity>
+              </>)}
+            </View>
+          </GlassCard>
+        ))}
+        <View style={{ height: 24 }} />
+      </ScrollView>
+
+      {editing?.mode === 'qty' && (<QtyModal onClose={() => setEditing(null)} current={items[editing.idx]?.qty || 1} onSave={async (q) => { await act(() => api.pharmacyItems.setQty(String(id), editing!.idx, q)); setEditing(null); }} />)}
+      {editing?.mode === 'sub' && (<SubstituteModal onClose={() => setEditing(null)} current={items[editing.idx]} onSave={async (b) => { await act(() => api.pharmacyItems.substitute(String(id), editing!.idx, b)); setEditing(null); }} />)}
+    </ScreenGradient>
+  );
+}
+
+function QtyModal({ current, onClose, onSave }: { current: number; onClose: () => void; onSave: (q: number) => void | Promise<void> }) {
+  const [q, setQ] = useState(current);
+  return (
+    <Modal transparent visible animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={ms.ov}>
+        <View style={ms.card}>
+          <Text style={ms.title}>تعديل الكمية</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, marginVertical: 14 }}>
+            <TouchableOpacity onPress={() => setQ(Math.max(1, q - 1))} style={ms.qBtn}><Minus color={Theme.text} size={20} /></TouchableOpacity>
+            <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 32, minWidth: 60, textAlign: 'center' }}>{q}</Text>
+            <TouchableOpacity onPress={() => setQ(q + 1)} style={ms.qBtn}><Plus color={Theme.text} size={20} /></TouchableOpacity>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity onPress={onClose} style={[ms.btn, { backgroundColor: Theme.bgSoft }]}><Text style={{ color: Theme.textMuted, fontWeight: '900' }}>إلغاء</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => onSave(q)} style={[ms.btn, { backgroundColor: Theme.primary, flex: 1.5 }]}><Text style={{ color: '#fff', fontWeight: '900' }}>حفظ</Text></TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+function SubstituteModal({ current, onClose, onSave }: { current: any; onClose: () => void; onSave: (b: any) => void | Promise<void> }) {
+  const [name_ar, setN] = useState('');
+  const [price, setP] = useState(String(current?.price || ''));
+  const [qty, setQ] = useState(String(current?.qty || 1));
+  const [note, setNote] = useState('');
+  return (
+    <Modal transparent visible animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={ms.ov}>
+        <View style={ms.card}>
+          <Text style={ms.title}>اقتراح بديل</Text>
+          <Text style={ms.lbl}>البديل المقترح *</Text>
+          <TextInput value={name_ar} onChangeText={setN} placeholder="اسم البديل" placeholderTextColor={Theme.textSubtle} style={ms.input} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}><Text style={ms.lbl}>السعر</Text><TextInput value={price} onChangeText={setP} keyboardType="decimal-pad" placeholder="15" placeholderTextColor={Theme.textSubtle} style={ms.input} /></View>
+            <View style={{ flex: 1 }}><Text style={ms.lbl}>الكمية</Text><TextInput value={qty} onChangeText={setQ} keyboardType="number-pad" placeholder="1" placeholderTextColor={Theme.textSubtle} style={ms.input} /></View>
+          </View>
+          <Text style={ms.lbl}>ملاحظة</Text>
+          <TextInput value={note} onChangeText={setNote} placeholder="سبب الاستبدال" placeholderTextColor={Theme.textSubtle} style={[ms.input, { height: 60 }]} multiline />
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            <TouchableOpacity onPress={onClose} style={[ms.btn, { backgroundColor: Theme.bgSoft }]}><Text style={{ color: Theme.textMuted, fontWeight: '900' }}>إلغاء</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => { if (!name_ar.trim()) { Alert.alert('خطأ', 'اسم البديل إجباري'); return; } onSave({ name_ar: name_ar.trim(), price: parseFloat(price) || 0, qty: parseInt(qty, 10) || 1, note: note.trim() || undefined }); }} style={[ms.btn, { backgroundColor: Theme.warning, flex: 1.5 }]}><Text style={{ color: '#fff', fontWeight: '900' }}>إرسال البديل</Text></TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingBottom: 8 },
+  iconBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.borderSoft },
+  title: { flex: 1, color: Theme.text, fontWeight: '900', fontSize: 17 },
+  info: { color: Theme.text, fontSize: 12, flex: 1 },
+  sep: { height: 1, backgroundColor: Theme.borderSoft, marginVertical: 6 },
+  lbl: { color: Theme.textMuted, fontSize: 11 },
+  val: { color: Theme.text, fontSize: 12, fontWeight: '700' },
+  bigNum: { fontSize: 22, fontWeight: '900' },
+  section: { color: Theme.text, fontWeight: '900', fontSize: 14, marginTop: 16, marginBottom: 8 },
+  item: { padding: 12, marginBottom: 8, flexDirection: 'row', gap: 10, alignItems: 'flex-start' } as any,
+  icon: { width: 38, height: 38, borderRadius: 10, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  name: { color: Theme.text, fontWeight: '900', fontSize: 13 },
+  sub: { color: Theme.textMuted, fontSize: 10, marginTop: 2 },
+  price: { color: Theme.primary, fontWeight: '900', fontSize: 12 },
+  qtyTxt: { color: Theme.textMuted, fontSize: 11 },
+  badRed: { backgroundColor: Theme.dangerSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  badRedTxt: { color: Theme.danger, fontSize: 9, fontWeight: '900' },
+  actMini: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+});
+const ms = StyleSheet.create({
+  ov: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  card: { backgroundColor: Theme.surface, padding: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 32 },
+  title: { color: Theme.text, fontSize: 16, fontWeight: '900', marginBottom: 6 },
+  lbl: { color: Theme.textMuted, fontSize: 11, marginTop: 8, marginBottom: 4 },
+  input: { backgroundColor: Theme.bgSoft, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: Theme.text, fontSize: 14, borderWidth: 1, borderColor: Theme.borderSoft },
+  btn: { flex: 1, padding: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  qBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Theme.bgSoft, alignItems: 'center', justifyContent: 'center' },
+});

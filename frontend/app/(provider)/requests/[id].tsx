@@ -145,7 +145,7 @@ export default function RequestDetail() {
 
         {/* PAYLOAD (type-specific) */}
         <Text style={styles.section}>تفاصيل الطلب</Text>
-        <PayloadView type={req.type} payload={req.payload} />
+        <PayloadView type={req.type} payload={req.payload} id={String(id)} />
 
         {/* TIMELINE */}
         {req.timeline && req.timeline.length > 0 && (<>
@@ -235,7 +235,8 @@ function InfoRow({ icon: Icon, label, value }: any) {
   );
 }
 
-function PayloadView({ type, payload }: { type: string; payload: any }) {
+function PayloadView({ type, payload, id }: { type: string; payload: any; id?: string }) {
+  const router = useRouter();
   if (!payload) return null;
   if (type === 'pharmacy') {
     return (
@@ -250,6 +251,11 @@ function PayloadView({ type, payload }: { type: string; payload: any }) {
           <View style={styles.dividerSoft} />
           <InfoRow icon={MapPin} label="عنوان التوصيل" value={[payload.delivery_address.city, payload.delivery_address.district, payload.delivery_address.street].filter(Boolean).join(' · ')} />
         </>)}
+        {id && (
+          <TouchableOpacity onPress={() => router.push(`/(provider)/pharmacy/items/${id}` as any)} style={[styles.itemRow, { marginTop: 10, backgroundColor: Theme.primary, borderRadius: 12, justifyContent: 'center', paddingVertical: 12 }]}>
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>إدارة الأصناف وعرض الاستبدالات</Text>
+          </TouchableOpacity>
+        )}
       </GlassCard>
     );
   }
