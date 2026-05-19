@@ -183,6 +183,11 @@ export default function MyBookingsTimeline() {
                     <Text style={{ color: Theme.textMuted, fontSize: 11 }}>{new Date(it.scheduled_at).toLocaleString('ar-SA')}</Text>
                   </View>
                 )}
+                  {it.kind === 'pharmacy' && it.basket_review_status === 'submitted_for_patient_approval' && (
+                    <TouchableOpacity onPress={() => router.push(`/pharmacy/basket-review/${it.id}` as any)} style={[styles.actBtn, { backgroundColor: Theme.warning, marginTop: 6 }]}>
+                      <Text style={[styles.actTxt, { color: '#fff' }]}>راجع السلة قبل الدفع</Text>
+                    </TouchableOpacity>
+                  )}
                 {(it.can_cancel || it.can_reschedule) && (
                   <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
                     {it.can_reschedule && (

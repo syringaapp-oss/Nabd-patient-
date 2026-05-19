@@ -295,4 +295,30 @@ export class OrdersService {
       delivery_address: o.delivery_address,
     });
   }
+
+  // ============ Basket Review (patient side) ============
+  async patientApproveBasket(patient: any, id: string) {
+    const o = await this.orderModel.findOne({ id, patient_id: patient.id });
+    if (!o) throw new NotFoundException('order_not_found');
+    if ((o as any).basket_review_status !== 'submitted_for_patient_approval') throw new ForbiddenException('not_submitted');
+    (o as any).basket_review_status = 'patient_approved';
+    (o as any).basket_decided_at = new Date();
+    await o.save();
+    this.events.emit('order.basket.approved', { order_id: id, by: patient.id });
+    return o.toObject();
+  }
+
+  async patientRejectBasket(patient: any, id: string, reason?: string) {
+    const o = await this.orderModel.findOne({ id, patient_id: patient.id });
+    if (!o) throw new NotFoundException('order_not_found');
+    if ((o as any).basket_review_status !== 'submitted_for_patient_approval') throw new ForbiddenException('not_submitted');
+    (o as any).basket_review_status = 'patient_rejected';
+    (o as any).basket_decided_at = new Date();
+    o.state = OrderState.CANCELLED;
+    (o as any).cancel_reason = reason || 'patient_rejected_basket';
+    (o as any).cancelled_at = new Date();
+    await o.save();
+    this.events.emit('order.basket.rejected', { order_id: id, by: patient.id, reason });
+    return o.toObject();
+  }
 }

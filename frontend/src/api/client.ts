@@ -516,6 +516,10 @@ export const api = {
     restore: (id: string, idx: number) => request('POST', `/pharmacy/orders/${id}/items/${idx}/restore`),
     setQty: (id: string, idx: number, qty: number) => request('POST', `/pharmacy/orders/${id}/items/${idx}/qty`, { qty }),
     substitute: (id: string, idx: number, body: { name_ar: string; name_en?: string; qty?: number; price?: number; note?: string }) => request('POST', `/pharmacy/orders/${id}/items/${idx}/substitute`, body),
+    submitBasket: (id: string, note?: string) => request('POST', `/pharmacy/orders/${id}/submit-basket`, { note }),
+    approveBasket: (id: string) => request('POST', `/orders/${id}/approve-basket`),
+    rejectBasket: (id: string, reason?: string) => request('POST', `/orders/${id}/reject-basket`, { reason }),
+    getOrder: (id: string) => request('GET', `/orders/${id}`),
   },
   /** Pharmacy operations (inventory + queue). */
   pharmacyOps: {

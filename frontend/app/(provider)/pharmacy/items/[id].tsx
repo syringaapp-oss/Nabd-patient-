@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, RefreshControl, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, Pill, X, RotateCcw, Edit3, ArrowLeftRight, Plus, Minus, MessageCircle, MapPin, Phone, User as UserIcon } from 'lucide-react-native';
+import { ChevronLeft, Pill, X, RotateCcw, Edit3, ArrowLeftRight, Plus, Minus, MessageCircle, MapPin, Phone, User as UserIcon, Send } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -38,6 +38,13 @@ export default function PharmacyOrderItems() {
   const act = async (fn: () => Promise<any>) => {
     if (busy) return; setBusy(true);
     try { await fn(); await load(); } catch (e: any) { Alert.alert('خطأ', e?.message || 'فشل'); } finally { setBusy(false); }
+  };
+
+  const submitBasket = () => {
+    Alert.alert('إرسال السلة للموافقة', 'سيتم إرسال السلة النهائية إلى العميل للموافقة قبل إتمام الدفع. متابعة؟', [
+      { text: 'تراجع' },
+      { text: 'إرسال', onPress: () => act(() => api.pharmacyItems.submitBasket(String(id))) },
+    ]);
   };
 
   if (loading) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={Theme.primary} size="large" /></View></ScreenGradient>;
@@ -98,8 +105,23 @@ export default function PharmacyOrderItems() {
             </View>
           </GlassCard>
         ))}
-        <View style={{ height: 24 }} />
+        <View style={{ height: 80 }} />
       </ScrollView>
+
+      {/* Submit basket sticky footer */}
+      {order.basket_review_status !== 'patient_approved' && order.basket_review_status !== 'patient_rejected' && (
+        <View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, backgroundColor: Theme.surface, borderTopWidth: 1, borderTopColor: Theme.borderSoft, paddingBottom: Math.max(insets.bottom, 12) }]}>
+          {order.basket_review_status === 'submitted_for_patient_approval' ? (
+            <View style={{ alignItems: 'center', padding: 10, backgroundColor: Theme.warningSoft, borderRadius: 12 }}>
+              <Text style={{ color: Theme.warning, fontWeight: '900', fontSize: 12 }}>بانتظار موافقة العميل على السلة</Text>
+            </View>
+          ) : (
+            <TouchableOpacity onPress={submitBasket} disabled={busy} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 14, backgroundColor: Theme.primary }}>
+              {busy ? <ActivityIndicator color="#fff" /> : <><Send color="#fff" size={16} /><Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 }}>إرسال السلة للموافقة</Text></>}
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {editing?.mode === 'qty' && (<QtyModal onClose={() => setEditing(null)} current={items[editing.idx]?.qty || 1} onSave={async (q) => { await act(() => api.pharmacyItems.setQty(String(id), editing!.idx, q)); setEditing(null); }} />)}
       {editing?.mode === 'sub' && (<SubstituteModal onClose={() => setEditing(null)} current={items[editing.idx]} onSave={async (b) => { await act(() => api.pharmacyItems.substitute(String(id), editing!.idx, b)); setEditing(null); }} />)}

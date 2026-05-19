@@ -29,6 +29,16 @@ export class OrdersController {
     return this.svc.cancel(id, user, body?.reason || 'patient-cancel');
   }
 
+  // Patient: approve/reject pharmacy basket review
+  @Post(':id/approve-basket')
+  approveBasket(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.svc.patientApproveBasket(user, id);
+  }
+  @Post(':id/reject-basket')
+  rejectBasket(@Param('id') id: string, @CurrentUser() user: any, @Body() body: any) {
+    return this.svc.patientRejectBasket(user, id, body?.reason);
+  }
+
   @Get(':id')
   one(@Param('id') id: string) {
     return this.svc.getById(id);

@@ -145,4 +145,51 @@ export class PharmacyOpsService {
     this.events.emit('order.item.updated', { order_id: id, idx, change: 'substituted', note: body.note });
     return o.toObject();
   }
+
+  /** Provider finalizes basket and sends for patient approval (pre-payment). */
+  async submitBasket(pharmacy: any, id: string, note?: string) {
+    const o = await this.loadOrderForEdit(pharmacy, id);
+    if (o.basket_review_status === 'submitted_for_patient_approval') return o.toObject();
+    if (!o.pre_review_items || (o.pre_review_items as any[]).length === 0) {
+      o.pre_review_items = JSON.parse(JSON.stringify(o.items || []));
+      o.pre_review_total = o.total || 0;
+    }
+    o.subtotal = (o.items || []).filter((i: any) => !i.unavailable).reduce((s: number, i: any) => s + (i.price || 0) * (i.qty || 1), 0);
+    o.total = o.subtotal + (o.delivery_fee || 0);
+    o.basket_review_status = 'submitted_for_patient_approval';
+    o.basket_submitted_at = new Date();
+    if (note) o.pharmacy_basket_note = note;
+    o.markModified('items');
+    o.markModified('pre_review_items');
+    await o.save();
+    this.events.emit('order.basket.submitted', { order_id: id, by: pharmacy.id });
+    return o.toObject();
+  }
+
+  /** Patient approves the pharmacy's basket. Enables payment. */
+  async patientApproveBasket(patient: any, id: string) {
+    const o = await this.orderModel.findOne({ id, patient_id: patient.id });
+    if (!o) throw new NotFoundException('order_not_found');
+    if (o.basket_review_status !== 'submitted_for_patient_approval') throw new ForbiddenException('not_submitted');
+    o.basket_review_status = 'patient_approved';
+    o.basket_decided_at = new Date();
+    await o.save();
+    this.events.emit('order.basket.approved', { order_id: id, by: patient.id });
+    return o.toObject();
+  }
+
+  /** Patient rejects basket changes (entire order is cancelled). */
+  async patientRejectBasket(patient: any, id: string, reason?: string) {
+    const o = await this.orderModel.findOne({ id, patient_id: patient.id });
+    if (!o) throw new NotFoundException('order_not_found');
+    if (o.basket_review_status !== 'submitted_for_patient_approval') throw new ForbiddenException('not_submitted');
+    o.basket_review_status = 'patient_rejected';
+    o.basket_decided_at = new Date();
+    o.state = 'cancelled' as any;
+    (o as any).cancel_reason = reason || 'patient_rejected_basket';
+    (o as any).cancelled_at = new Date();
+    await o.save();
+    this.events.emit('order.basket.rejected', { order_id: id, by: patient.id, reason });
+    return o.toObject();
+  }
 }

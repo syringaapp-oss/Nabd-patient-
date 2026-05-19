@@ -64,6 +64,14 @@ export class Order {
   @Prop({ default: false }) is_split: boolean;
   @Prop() parent_order_id?: string;
   @Prop({ type: [String], default: [] }) sub_order_ids: string[];
+  // ============ BASKET REVIEW (pre-payment) ============
+  @Prop({ type: String, enum: ['none', 'pending_pharmacy_review', 'submitted_for_patient_approval', 'patient_approved', 'patient_rejected'], default: 'none', index: true })
+  basket_review_status: string;
+  @Prop({ type: [OrderItemSchema], default: [] }) pre_review_items: OrderItem[];
+  @Prop({ default: 0 }) pre_review_total: number;
+  @Prop() basket_submitted_at?: Date;
+  @Prop() basket_decided_at?: Date;
+  @Prop() pharmacy_basket_note?: string;
 }
 export type OrderDocument = Order & Document;
 export const OrderSchema = SchemaFactory.createForClass(Order);
