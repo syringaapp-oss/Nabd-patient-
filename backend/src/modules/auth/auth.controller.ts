@@ -32,8 +32,10 @@ export class AuthController {
 
   @Public()
   @Post('login')
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto.phone, dto.password);
+  login(@Body() dto: any) {
+    // Accept email OR phone as a single identifier; backwards-compatible with old { phone }.
+    const id = dto?.identifier || dto?.email || dto?.phone || '';
+    return this.auth.login(id, dto?.password);
   }
 
   @Public()

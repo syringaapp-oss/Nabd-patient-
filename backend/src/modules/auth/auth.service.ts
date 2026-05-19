@@ -57,8 +57,11 @@ export class AuthService {
     return { user: this.publicUser(u), token: this.signToken(u) };
   }
 
-  async login(phone: string, password: string) {
-    const u = await this.userModel.findOne({ phone });
+  async login(identifier: string, password: string) {
+    // Accept email OR phone (single identifier)
+    const isEmail = !!identifier && identifier.includes('@');
+    const query = isEmail ? { email: identifier.trim().toLowerCase() } : { phone: identifier };
+    const u = await this.userModel.findOne(query);
     if (!u || !u.password_hash) throw new UnauthorizedException('Invalid credentials');
     const ok = await bcrypt.compare(password, u.password_hash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');

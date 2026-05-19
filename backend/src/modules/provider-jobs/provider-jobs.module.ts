@@ -52,9 +52,37 @@ export class ProviderJobsService {
     return null;
   }
 
+  /** Map an authenticated user.role + provider profile capabilities → allowed domains. */
+  private async allowedKindsFor(user: any): Promise<Set<ServiceDomain>> {
+    const all: ServiceDomain[] = ['pharmacy', 'lab', 'radiology', 'nursing', 'consultation'];
+    if (user.role === 'admin' || user.role === 'provider') return new Set(all);
+    const byRole: Record<string, ServiceDomain[]> = {
+      pharmacy: ['pharmacy'],
+      lab: ['lab'],
+      radiology: ['radiology'],
+      doctor: ['consultation'],
+      home_care: ['nursing'],
+      hospital: ['lab', 'radiology', 'consultation'],
+      clinic: ['consultation'],
+    };
+    const base = byRole[user.role] || [];
+    // Provider profile may declare an explicit `capabilities` array that overrides defaults.
+    try {
+      const profile: any = await this.providers.findOne({ user_id: user.id }, { capabilities: 1, _id: 0 }).lean();
+      const caps: string[] | undefined = profile?.capabilities;
+      if (Array.isArray(caps) && caps.length) {
+        const map: Record<string, ServiceDomain> = { lab: 'lab', labs: 'lab', radiology: 'radiology', pharmacy: 'pharmacy', consultation: 'consultation', doctor: 'consultation', nursing: 'nursing', home_care: 'nursing' };
+        const fromCaps = caps.map(c => map[c]).filter(Boolean) as ServiceDomain[];
+        if (fromCaps.length) return new Set(fromCaps);
+      }
+    } catch {}
+    return new Set(base);
+  }
+
   /** Unified provider job inbox across ALL 5 service domains. */
   async queue(user: any, status: JobStatus = 'incoming', kindFilter?: string) {
     const providerId = user.id;
+    const allowedKinds = await this.allowedKindsFor(user);
     const filters: Record<string, string[]> = {
       incoming: ['ASSIGNED'].flatMap(u => ['pharmacy', 'lab', 'radiology', 'nursing', 'consultation'].map(k => `${k}:${u}`)),
       active: ['CONFIRMED', 'IN_PROGRESS'].flatMap(u => ['pharmacy', 'lab', 'radiology', 'nursing', 'consultation'].map(k => `${k}:${u}`)),
@@ -70,7 +98,7 @@ export class ProviderJobsService {
     const universalsToDomainStates = (kind: ServiceDomain): string[] =>
       wantUniversals.flatMap(u => domainStatesFor(kind, u));
 
-    const kindAllowed = (k: string) => !kindFilter || this.kindAliases[kindFilter] === k;
+    const kindAllowed = (k: string) => allowedKinds.has(k as ServiceDomain) && (!kindFilter || this.kindAliases[kindFilter] === k);
 
     const [ordersJobs, labsJobs, radsJobs, homeJobs, apptsJobs] = await Promise.all([
       kindAllowed('pharmacy')
@@ -197,6 +225,10 @@ export class ProviderJobsService {
 export class ProviderJobsController {
   constructor(private svc: ProviderJobsService) {}
   @Get('queue') queue(@CurrentUser() u: any, @Query() q: any) { return this.svc.queue(u, (q.status as any) || 'incoming', q.kind); }
+  @Get('my-capabilities') async myCaps(@CurrentUser() u: any) {
+    const set = await (this.svc as any).allowedKindsFor(u);
+    return { role: u.role, capabilities: Array.from(set) };
+  }
   @Post(':type/:id/accept') accept(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Body() b: any) { return this.svc.accept(u, t, id, b?.reason); }
   @Post(':type/:id/reject') reject(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Body() b: any) { return this.svc.reject(u, t, id, b?.reason); }
   @Post(':type/:id/start') start(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Body() b: any) { return this.svc.start(u, t, id, b?.reason); }

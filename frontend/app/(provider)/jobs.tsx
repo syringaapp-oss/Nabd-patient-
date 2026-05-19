@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Alert, Linking } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { api } from '@/src/api/client';
@@ -15,6 +14,9 @@ const STATE_LABELS_AR: Record<string, string> = {
 };
 const KIND_LABELS: Record<string, string> = {
   pharmacy: 'صيدلية', lab: 'تحاليل', radiology: 'أشعة', nursing: 'رعاية', consultation: 'استشارة',
+};
+const CAP_LABEL_AR: Record<string, string> = {
+  lab: 'مختبر طبي', radiology: 'مركز أشعة', pharmacy: 'صيدلية', consultation: 'طبيب استشارات', nursing: 'رعاية منزلية',
 };
 const PAY_STATUS_LABELS: Record<string, { label: string; color: string }> = {
   paid: { label: 'مدفوع', color: '#16a34a' },
@@ -39,6 +41,11 @@ export default function ProviderJobs() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [caps, setCaps] = useState<{ role: string; capabilities: string[] } | null>(null);
+
+  useEffect(() => {
+    api.providerJobs.myCapabilities().then((r: any) => setCaps(r)).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     try { const list = await api.providerJobs.queue(tab, kindFilter || undefined); setJobs(Array.isArray(list) ? list : []); }
@@ -67,6 +74,15 @@ export default function ProviderJobs() {
   return (
     <SafeAreaView style={s.root}>
       <Stack.Screen options={{ title: 'مهامي' }} />
+      {/* Capability label (scoped provider type) */}
+      {caps && (
+        <View style={s.capBar}>
+          <Text style={s.capLabel}>
+            {caps.role === 'admin' ? 'إدارة — جميع الأنواع' : caps.capabilities.length > 1 ? `مزوّد متعدد القدرات (${caps.capabilities.length})` : (CAP_LABEL_AR[caps.capabilities[0]] || caps.role)}
+          </Text>
+          <Text style={s.capSub}>{caps.capabilities.map(c => KIND_LABELS[c] || c).join(' • ')}</Text>
+        </View>
+      )}
       <View style={s.tabs}>
         {(['incoming', 'active', 'completed'] as const).map(k => (
           <TouchableOpacity key={k} style={[s.tab, tab === k && s.tabActive]} onPress={() => setTab(k)}>
@@ -228,4 +244,7 @@ const s = StyleSheet.create({
   btnText: { color: '#fff', fontWeight: '700' },
   opBtn: { marginTop: 8, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
   opBtnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  capBar: { paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#eef2ff', borderBottomWidth: 1, borderColor: '#c7d2fe' },
+  capLabel: { fontSize: 13, color: '#3730a3', fontWeight: '900' },
+  capSub: { fontSize: 11, color: '#4f46e5', marginTop: 2 },
 });

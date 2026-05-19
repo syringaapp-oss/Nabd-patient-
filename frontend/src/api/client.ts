@@ -412,6 +412,7 @@ export const api = {
     reject: (type: string, id: string, reason?: string) => request('POST', `/provider/jobs/${type}/${id}/reject`, { reason }),
     start: (type: string, id: string, reason?: string) => request('POST', `/provider/jobs/${type}/${id}/start`, { reason }),
     complete: (type: string, id: string, reason?: string) => request('POST', `/provider/jobs/${type}/${id}/complete`, { reason }),
+    myCapabilities: () => request('GET', '/provider/jobs/my-capabilities'),
   },
   /** Admin Command Center — single aggregated dashboard. */
   adminCommandCenter: {

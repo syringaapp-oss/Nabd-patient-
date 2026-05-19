@@ -73,13 +73,14 @@ export default function Login() {
           </View>
           <GlassCard style={{ padding: 22 }}>
             <Text style={styles.title}>{t('auth.login')}</Text>
-            <Text style={styles.label}>{t('auth.phone')}</Text>
+            <Text style={styles.label}>البريد الإلكتروني أو رقم الجوال</Text>
             <TextInput
               style={[styles.input, { textAlign: 'left' }]}
               value={phone}
               onChangeText={setPhone}
-              keyboardType="phone-pad"
-              placeholder="+966 ..."
+              keyboardType="email-address"
+              autoCapitalize="none"
+              placeholder="email@example.com أو +966..."
               placeholderTextColor={Theme.textSubtle}
             />
             <Text style={styles.label}>{t('auth.password')}</Text>
@@ -93,13 +94,16 @@ export default function Login() {
             />
             {!!err && <Text style={styles.err}>{err}</Text>}
             <View style={{ marginTop: 18 }}>
-              <PrimaryButton title={t('auth.login')} onPress={onSubmit} loading={busy} />
+              <PrimaryButton title={busy ? 'جاري الدخول…' : t('auth.login')} onPress={onSubmit} loading={busy} />
             </View>
             <View style={{ marginTop: 10 }}>
               <PrimaryButton title={t('auth.guest')} variant="mute" onPress={onGuest} loading={busy} />
             </View>
             <TouchableOpacity onPress={() => router.push('/auth/register')} style={{ marginTop: 18 }}>
               <Text style={styles.linkText}>{t('auth.no_account')} <Text style={{ color: Theme.accent, fontWeight: '800' }}>{t('auth.register')}</Text></Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/role-select' as any)} style={{ marginTop: 14 }}>
+              <Text style={[styles.linkText, { fontSize: 11, color: Theme.textMuted }]}>أنا مزوّد خدمة أو مسؤول؟ <Text style={{ color: Theme.accent, fontWeight: '800' }}>تبديل الوضع</Text></Text>
             </TouchableOpacity>
           </GlassCard>
         </ScrollView>
