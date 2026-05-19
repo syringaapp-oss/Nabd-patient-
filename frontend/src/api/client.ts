@@ -453,4 +453,38 @@ export const api = {
     attachments: (type: string, id: string) => request('GET', `/booking/flow/attachments/${type}/${id}`),
     addAttachment: (type: string, id: string, body: { name: string; mime: string; base64: string; purpose?: string }) => request('POST', `/booking/flow/attachments/${type}/${id}`, body),
   },
+  /** Real payment gateway adapters. */
+  payments: {
+    intent: (type: string, id: string) => request('POST', `/payments/intent/${type}/${id}`),
+    verify: (txn: string) => request('POST', `/payments/verify/${txn}`),
+    retry: (type: string, id: string) => request('POST', `/payments/retry/${type}/${id}`),
+    refund: (txn: string, body: { amount?: number; reason?: string }) => request('POST', `/payments/refund/${txn}`, body),
+    list: (type: string, id: string) => request('GET', `/payments/booking/${type}/${id}`),
+  },
+  /** Slot locks (collision prevention 5-minute TTL). */
+  slotLocks: {
+    reserve: (body: { provider_id: string; booking_kind: string; slot_start: string; slot_end?: string }) => request('POST', '/slot-locks/reserve', body),
+    confirm: (id: string, booking_id: string) => request('POST', `/slot-locks/${id}/confirm`, { booking_id }),
+    release: (id: string) => request('POST', `/slot-locks/${id}/release`, {}),
+    mine: () => request('GET', '/slot-locks/mine'),
+  },
+  /** Push notifications. */
+  push: {
+    register: (body: { token: string; provider?: string; platform?: string; device_id?: string }) => request('POST', '/push/register', body),
+    unregister: (token: string) => request('POST', '/push/unregister', { token }),
+    test: () => request('POST', '/push/test', {}),
+  },
+  /** Provider operations (availability calendar). */
+  providerOps: {
+    availability: () => request('GET', '/provider/ops/availability'),
+    updateAvailability: (body: any) => request('POST', '/provider/ops/availability', body),
+    toggleInstant: () => request('POST', '/provider/ops/availability/toggle-instant', {}),
+  },
+  /** Patient UX (reviews, refunds, rebook). */
+  patientUx: {
+    rate: (body: { booking_kind: string; booking_id: string; rating: number; comment?: string; aspects?: any }) => request('POST', '/patient-ux/review', body),
+    requestRefund: (body: { booking_kind: string; booking_id: string; reason: string; amount?: number }) => request('POST', '/patient-ux/refund', body),
+    myRefunds: () => request('GET', '/patient-ux/refund/mine'),
+    rebook: (body: { booking_kind: string; booking_id: string; scheduled_at: string }) => request('POST', '/patient-ux/rebook', body),
+  },
 };

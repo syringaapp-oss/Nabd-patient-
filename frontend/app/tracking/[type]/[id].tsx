@@ -6,6 +6,7 @@ import { api } from '@/src/api/client';
 import { t, tError } from '@/src/i18n';
 import { InvoiceCard } from '@/src/components/InvoiceCard';
 import { DocsUploader } from '@/src/components/DocsUploader';
+import { useRealtimeBooking } from '@/src/utils/realtime';
 
 const STATE_COLORS: Record<string, string> = {
   REQUESTED: '#6b7280', MATCHING: '#f59e0b', ASSIGNED: '#3b82f6',
@@ -47,6 +48,9 @@ export default function Tracking() {
     } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
     finally { setLoading(false); setRefreshing(false); }
   }, [type, id]);
+
+  // Realtime subscription (SSE on web, polling fallback on native)
+  const { connected } = useRealtimeBooking(type, id, load, 12000);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
