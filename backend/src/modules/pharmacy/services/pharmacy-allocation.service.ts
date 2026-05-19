@@ -221,7 +221,7 @@ export class PharmacyAllocationService {
         order.status = nextStatus!;
         order.timeline.push({ ts: new Date(), event });
         if (nextStatus === PharmacyOrderState.DELIVERED) {
-          this.bus.emit({ type: 'order.completed', entity_type: 'order', entity_id: order.id, patient_account_id: order.patient_account_id, reason_code: 'all_allocations_delivered', actor_role: 'system', meta: { allocations: allocs.length } }).catch(() => null);
+          this.bus.emit({ type: 'pharmacy.all_allocations_delivered', entity_type: 'order', entity_id: order.id, patient_account_id: order.patient_account_id, reason_code: 'all_allocations_delivered', actor_role: 'system', meta: { allocations: allocs.length } }).catch(() => null);
         }
         await order.save();
         return order.toObject();

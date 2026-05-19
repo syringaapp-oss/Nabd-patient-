@@ -2,20 +2,21 @@ import { Module, Controller, Get, Post, Param, Query, Body, UseGuards, Injectabl
 import { InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JwtAuthGuard, Roles } from '../../common/auth.guard';
-import { UserRole, OrderState } from '../../common/enums';
+import { UserRole, ServiceState } from '../../common/enums';
 import { Order, OrderDocument, OrderSchema } from '../../schemas/order.schema';
-import { LabBookingSchema, LabBooking, LabBookingState } from '../../schemas/lab.schema';
-import { RadiologyBookingSchema, RadiologyBooking, RadiologyBookingState } from '../../schemas/radiology.schema';
+import { LabBookingSchema, LabBooking } from '../../schemas/lab.schema';
+import { RadiologyBookingSchema, RadiologyBooking } from '../../schemas/radiology.schema';
+import { HomeCareBooking, HomeCareBookingSchema } from '../../schemas/home-care.schema';
+import { Appointment, AppointmentSchema } from '../../schemas/appointment.schema';
 import { User, UserDocument, UserSchema } from '../../schemas/user.schema';
 import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-profile.schema';
 import { SystemEvent, SystemEventSchema } from '../events/system-event.schema';
+import { toUniversal, domainStatesFor, WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
 
 /**
- * Admin Governance "God Mode" — read-mostly endpoints for full visibility:
- *  - Provider performance scoring
- *  - Patient 360 profile
- *  - Entity-level audit trace
- *  - Global system health summary
+ * Admin Governance — ALL queries derive from the universal lifecycle.
+ * Every booking flavor (pharmacy, lab, radiology, nursing, consultation) is
+ * normalized via `toUniversal()` before counting/scoring.
  */
 @Injectable()
 export class AdminGovernanceService {
@@ -23,88 +24,97 @@ export class AdminGovernanceService {
     @InjectModel('Order') private orders: Model<OrderDocument>,
     @InjectModel('LabBooking') private labs: Model<LabBooking>,
     @InjectModel('RadiologyBooking') private rads: Model<RadiologyBooking>,
+    @InjectModel('HomeCareBooking') private home: Model<HomeCareBooking>,
+    @InjectModel(Appointment.name) private appts: Model<any>,
     @InjectModel('User') private users: Model<UserDocument>,
     @InjectModel('ProviderProfile') private providers: Model<any>,
     @InjectModel('SystemEvent') private events: Model<any>,
   ) {}
 
-  /** Aggregated provider performance scoring. */
+  // ---- internal helpers --------------------------------------------------
+  private scoreBucket(items: Array<{ kind: any; state: string; createdAt?: Date; state_history?: any[]; scheduled_at?: Date }>) {
+    let total = items.length, completed = 0, cancelled = 0, accepted = 0, delayed = 0;
+    let sum_response_min = 0, response_count = 0;
+    for (const it of items) {
+      const us = toUniversal(it.kind, it.state);
+      if (us === ServiceState.COMPLETED) completed++;
+      if (us === ServiceState.CANCELLED) cancelled++;
+      const acceptedEvt = (it.state_history || []).find((s: any) => [ServiceState.ASSIGNED, ServiceState.CONFIRMED].includes(toUniversal(it.kind, s.to)));
+      if (acceptedEvt) {
+        accepted++;
+        const ms = new Date(acceptedEvt.at).getTime() - new Date(it.createdAt as any).getTime();
+        sum_response_min += ms / 60000; response_count++;
+      }
+      if (it.scheduled_at) {
+        const lastComplete = (it.state_history || []).slice().reverse().find((s: any) => toUniversal(it.kind, s.to) === ServiceState.COMPLETED);
+        if (lastComplete && new Date(lastComplete.at).getTime() > new Date(it.scheduled_at).getTime() + 60 * 60000) delayed++;
+      }
+    }
+    const acceptance_rate = total > 0 ? Math.round((accepted / total) * 100) : 0;
+    const completion_rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+    const cancellation_rate = total > 0 ? Math.round((cancelled / total) * 100) : 0;
+    const delay_rate = total > 0 ? Math.round((delayed / total) * 100) : 0;
+    const avg_response_min = response_count > 0 ? Math.round(sum_response_min / response_count) : 0;
+    const score = Math.round(completion_rate * 0.5 + acceptance_rate * 0.2 + Math.max(0, 100 - avg_response_min) * 0.2 + Math.max(0, 100 - delay_rate * 5) * 0.1);
+    return { total, accepted, completed, cancelled, delayed, acceptance_rate, completion_rate, cancellation_rate, delay_rate, avg_response_min, score };
+  }
+
+  /** Engine-driven provider performance for ALL provider types. */
   async providersPerformance(filter: { type?: string; limit?: number } = {}) {
     const q: any = { status: { $ne: 'suspended' } };
     if (filter.type) q.type = filter.type;
     const profiles = await this.providers.find(q, { _id: 0, __v: 0, license_documents: 0 }).limit(Math.min(filter.limit || 100, 200)).lean();
+    const since = new Date(Date.now() - 60 * 86400000);
     const out: any[] = [];
     for (const p of profiles) {
-      // Aggregate over last 60 days
-      const since = new Date(Date.now() - 60 * 86400000);
-      const baseFilter: any = {
-        createdAt: { $gte: since },
-      };
-      let total = 0, accepted = 0, completed = 0, cancelled = 0, delayed = 0, sum_response_min = 0, response_count = 0;
+      let items: any[] = [];
+      let kind: any = 'pharmacy';
       if (p.type === 'pharmacy') {
-        const userId = p.user_id;
-        const orders: any[] = await this.orders.find({ ...baseFilter, pharmacy_id: userId }, { state: 1, state_history: 1, createdAt: 1 }).lean();
-        total = orders.length;
-        for (const o of orders) {
-          if (o.state === OrderState.DELIVERED) completed++;
-          if (o.state === OrderState.CANCELLED) cancelled++;
-          const accepted_event = (o.state_history || []).find((s: any) => String(s.to).toUpperCase().includes('ACCEPT'));
-          if (accepted_event) {
-            accepted++;
-            const ms = new Date(accepted_event.at).getTime() - new Date(o.createdAt as any).getTime();
-            sum_response_min += ms / 60000; response_count++;
-          }
-        }
-      } else if (p.type === 'lab' || p.type === 'radiology') {
-        const Model: any = p.type === 'lab' ? this.labs : this.rads;
-        const bookings: any[] = await Model.find({ ...baseFilter, provider_account_id: p.user_id }, { state: 1, state_history: 1, scheduled_at: 1, createdAt: 1 }).lean();
-        total = bookings.length;
-        for (const b of bookings) {
-          if (b.state === LabBookingState.REPORTED || b.state === RadiologyBookingState.REPORT_PUBLISHED) completed++;
-          if (b.state === LabBookingState.CANCELLED || b.state === RadiologyBookingState.CANCELLED) cancelled++;
-          const confirmed = (b.state_history || []).find((s: any) => s.to === LabBookingState.CONFIRMED || s.to === RadiologyBookingState.CONFIRMED);
-          if (confirmed) {
-            accepted++;
-            const ms = new Date(confirmed.at).getTime() - new Date(b.createdAt as any).getTime();
-            sum_response_min += ms / 60000; response_count++;
-          }
-          // Delayed = completed but after scheduled_at + 60min
-          if (b.scheduled_at) {
-            const lastComplete = (b.state_history || []).slice().reverse().find((s: any) => ['REPORTED', 'REPORT_PUBLISHED', 'COMPLETED'].includes(s.to));
-            if (lastComplete && new Date(lastComplete.at).getTime() > new Date(b.scheduled_at).getTime() + 60 * 60000) delayed++;
-          }
-        }
+        kind = 'pharmacy';
+        items = await this.orders.find({ pharmacy_id: p.user_id, createdAt: { $gte: since } }, { state: 1, state_history: 1, createdAt: 1, scheduled_at: 1 }).lean();
+      } else if (p.type === 'lab') {
+        kind = 'lab';
+        items = await this.labs.find({ provider_account_id: p.user_id, createdAt: { $gte: since } }, { state: 1, state_history: 1, createdAt: 1, scheduled_at: 1 }).lean();
+      } else if (p.type === 'radiology') {
+        kind = 'radiology';
+        items = await this.rads.find({ provider_account_id: p.user_id, createdAt: { $gte: since } }, { state: 1, state_history: 1, createdAt: 1, scheduled_at: 1 }).lean();
+      } else if (p.type === 'home_care') {
+        kind = 'nursing';
+        items = await this.home.find({ provider_account_id: p.user_id, createdAt: { $gte: since } }, { state: 1, state_history: 1, createdAt: 1, scheduled_at: 1 }).lean();
+      } else if (p.type === 'doctor' || p.type === 'clinic' || p.type === 'hospital') {
+        kind = 'consultation';
+        const itemsAppt: any[] = await this.appts.find({ $or: [{ doctor_id: p.id }, { doctor_user_id: p.user_id }, { provider_account_id: p.user_id }], createdAt: { $gte: since } }, { status: 1, state_history: 1, createdAt: 1, slot_start: 1 }).lean();
+        items = itemsAppt.map((a: any) => ({ ...a, state: a.status, scheduled_at: a.slot_start }));
       }
-      const acceptance_rate = total > 0 ? Math.round((accepted / total) * 100) : 0;
-      const completion_rate = total > 0 ? Math.round((completed / total) * 100) : 0;
-      const cancellation_rate = total > 0 ? Math.round((cancelled / total) * 100) : 0;
-      const delay_rate = total > 0 ? Math.round((delayed / total) * 100) : 0;
-      const avg_response_min = response_count > 0 ? Math.round(sum_response_min / response_count) : 0;
-      // Composite score: completion 50%, acceptance 20%, response speed 20%, low delay 10%
-      const score = Math.round(completion_rate * 0.5 + acceptance_rate * 0.2 + Math.max(0, 100 - avg_response_min) * 0.2 + Math.max(0, 100 - delay_rate * 5) * 0.1);
+      const itemsWithKind = items.map(i => ({ ...i, kind }));
+      const m = this.scoreBucket(itemsWithKind as any);
       out.push({
         provider_id: p.id, user_id: p.user_id, name_ar: p.name_ar, type: p.type, city: p.city,
-        rating: p.rating || 0, total_60d: total, accepted, completed, cancelled, delayed,
-        acceptance_rate, completion_rate, cancellation_rate, delay_rate, avg_response_min, score,
+        rating: p.rating || 0, total_60d: m.total, ...m,
       });
     }
     return out.sort((a, b) => b.score - a.score);
   }
 
-  /** Patient 360 view. */
+  /** Patient 360 — universal-state aware across ALL 5 service kinds. */
   async patientProfile(patient_id: string) {
     const user = await this.users.findOne({ id: patient_id }, { password_hash: 0, _id: 0, __v: 0 }).lean();
     if (!user) return { error: 'not_found' };
     const since = new Date(Date.now() - 365 * 86400000);
-    const [orders, labs, rads, recentEvents] = await Promise.all([
+    const [orders, labs, rads, home, appts, recentEvents] = await Promise.all([
       this.orders.find({ patient_id, createdAt: { $gte: since } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(200).lean(),
       this.labs.find({ patient_id, createdAt: { $gte: since } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100).lean(),
       this.rads.find({ patient_id, createdAt: { $gte: since } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100).lean(),
+      this.home.find({ patient_id, createdAt: { $gte: since } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100).lean(),
+      this.appts.find({ patient_id, createdAt: { $gte: since } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100).lean(),
       this.events.find({ actor_account_id: patient_id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100).lean(),
     ]);
-    const activeOrders = orders.filter(o => ![OrderState.DELIVERED, OrderState.CANCELLED].includes(o.state));
-    const activeLabs = labs.filter(b => ![LabBookingState.REPORTED, LabBookingState.CANCELLED].includes(b.state));
-    const activeRads = rads.filter(b => ![RadiologyBookingState.REPORT_PUBLISHED, RadiologyBookingState.CANCELLED].includes(b.state));
+    const isActive = (kind: any, st: string) => ![ServiceState.COMPLETED, ServiceState.CANCELLED].includes(toUniversal(kind, st));
+    const activeOrders = orders.filter(o => isActive('pharmacy', o.state));
+    const activeLabs = labs.filter(b => isActive('lab', b.state));
+    const activeRads = rads.filter(b => isActive('radiology', b.state));
+    const activeHome = home.filter(b => isActive('nursing', b.state));
+    const activeAppts = appts.filter((a: any) => isActive('consultation', a.status));
     const ins_usage = {
       orders_using_insurance: orders.filter(o => (o as any).payment_method === 'insurance').length,
       labs_using_insurance: labs.filter(b => b.payment_method === 'insurance').length,
@@ -119,15 +129,33 @@ export class AdminGovernanceService {
         total_orders: orders.length, active_orders: activeOrders.length,
         total_labs: labs.length, active_labs: activeLabs.length,
         total_rads: rads.length, active_rads: activeRads.length,
-        spend_estimate: orders.reduce((s, o) => s + ((o as any).total || 0), 0) + labs.reduce((s, b) => s + (b.total || 0), 0) + rads.reduce((s, b) => s + (b.total || 0), 0),
+        total_nursing: home.length, active_nursing: activeHome.length,
+        total_consultation: appts.length, active_consultation: activeAppts.length,
+        spend_estimate: orders.reduce((s, o) => s + ((o as any).total || 0), 0)
+          + labs.reduce((s, b) => s + (b.total || 0), 0)
+          + rads.reduce((s, b) => s + (b.total || 0), 0)
+          + home.reduce((s, b: any) => s + (b.total || 0), 0)
+          + appts.reduce((s: number, a: any) => s + (a.price || 0), 0),
       }, insurance_usage: ins_usage,
-      active: { orders: activeOrders.slice(0, 10), labs: activeLabs.slice(0, 10), rads: activeRads.slice(0, 10) },
-      history: { orders: orders.slice(0, 50), labs: labs.slice(0, 30), rads: rads.slice(0, 30) },
+      active: {
+        orders: activeOrders.slice(0, 10),
+        labs: activeLabs.slice(0, 10),
+        rads: activeRads.slice(0, 10),
+        nursing: activeHome.slice(0, 10),
+        consultation: activeAppts.slice(0, 10),
+      },
+      history: {
+        orders: orders.slice(0, 50),
+        labs: labs.slice(0, 30),
+        rads: rads.slice(0, 30),
+        nursing: home.slice(0, 30),
+        consultation: appts.slice(0, 30),
+      },
       recent_events: recentEvents,
     };
   }
 
-  /** Full trace for any entity (events + state_history). */
+  /** Full trace — supports 5 entity types. */
   async entityTrace(entity_type: string, entity_id: string) {
     const events = await this.events.find({ entity_type, entity_id }, { _id: 0, __v: 0 }).sort({ createdAt: 1 }).lean();
     let entity: any = null;
@@ -141,26 +169,43 @@ export class AdminGovernanceService {
     } else if (entity_type === 'radiology_booking') {
       entity = await this.rads.findOne({ id: entity_id }, { _id: 0, __v: 0 }).lean();
       state_history = entity?.state_history || [];
+    } else if (entity_type === 'nursing_booking') {
+      entity = await this.home.findOne({ id: entity_id }, { _id: 0, __v: 0 }).lean();
+      state_history = entity?.state_history || [];
+    } else if (entity_type === 'appointment') {
+      entity = await this.appts.findOne({ id: entity_id }, { _id: 0, __v: 0 }).lean();
+      state_history = entity?.state_history || [];
     }
     return { entity, events, state_history };
   }
 
-  /** Global ops summary used by /admin index. */
+  /** Global summary — uses engine universal states across ALL 5 domains. */
   async globalSummary() {
+    const activePharmacy = domainStatesFor('pharmacy', ServiceState.CANCELLED).concat(domainStatesFor('pharmacy', ServiceState.COMPLETED));
+    const activeLab = domainStatesFor('lab', ServiceState.CANCELLED).concat(domainStatesFor('lab', ServiceState.COMPLETED));
+    const activeRad = domainStatesFor('radiology', ServiceState.CANCELLED).concat(domainStatesFor('radiology', ServiceState.COMPLETED));
+    const activeNur = domainStatesFor('nursing', ServiceState.CANCELLED).concat(domainStatesFor('nursing', ServiceState.COMPLETED));
+    const activeCon = domainStatesFor('consultation', ServiceState.CANCELLED).concat(domainStatesFor('consultation', ServiceState.COMPLETED));
     const [
       ordersTotal, ordersActive,
       labsTotal, labsActive,
       radsTotal, radsActive,
+      homeTotal, homeActive,
+      apptsTotal, apptsActive,
       providersTotal, providersActive,
       patientsTotal,
       eventsLast24h,
     ] = await Promise.all([
       this.orders.estimatedDocumentCount(),
-      this.orders.countDocuments({ state: { $nin: [OrderState.DELIVERED, OrderState.CANCELLED] } }),
+      this.orders.countDocuments({ state: { $nin: activePharmacy } }),
       this.labs.estimatedDocumentCount(),
-      this.labs.countDocuments({ state: { $nin: [LabBookingState.REPORTED, LabBookingState.CANCELLED] } }),
+      this.labs.countDocuments({ state: { $nin: activeLab } }),
       this.rads.estimatedDocumentCount(),
-      this.rads.countDocuments({ state: { $nin: [RadiologyBookingState.REPORT_PUBLISHED, RadiologyBookingState.CANCELLED] } }),
+      this.rads.countDocuments({ state: { $nin: activeRad } }),
+      this.home.estimatedDocumentCount(),
+      this.home.countDocuments({ state: { $nin: activeNur } }),
+      this.appts.estimatedDocumentCount(),
+      this.appts.countDocuments({ status: { $nin: activeCon } }),
       this.providers.estimatedDocumentCount(),
       this.providers.countDocuments({ status: 'active' }),
       this.users.countDocuments({ role: 'patient' }),
@@ -170,6 +215,8 @@ export class AdminGovernanceService {
       orders: { total: ordersTotal, active: ordersActive },
       labs: { total: labsTotal, active: labsActive },
       radiology: { total: radsTotal, active: radsActive },
+      nursing: { total: homeTotal, active: homeActive },
+      consultation: { total: apptsTotal, active: apptsActive },
       providers: { total: providersTotal, active: providersActive },
       patients: { total: patientsTotal },
       events_last_24h: eventsLast24h,
@@ -190,14 +237,19 @@ export class AdminGovernanceController {
 }
 
 @Module({
-  imports: [MongooseModule.forFeature([
-    { name: 'Order', schema: OrderSchema },
-    { name: 'LabBooking', schema: LabBookingSchema },
-    { name: 'RadiologyBooking', schema: RadiologyBookingSchema },
-    { name: 'User', schema: UserSchema },
-    { name: 'ProviderProfile', schema: ProviderProfileSchema },
-    { name: 'SystemEvent', schema: SystemEventSchema },
-  ])],
+  imports: [
+    WorkflowEngineModule,
+    MongooseModule.forFeature([
+      { name: 'Order', schema: OrderSchema },
+      { name: 'LabBooking', schema: LabBookingSchema },
+      { name: 'RadiologyBooking', schema: RadiologyBookingSchema },
+      { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
+      { name: Appointment.name, schema: AppointmentSchema },
+      { name: 'User', schema: UserSchema },
+      { name: 'ProviderProfile', schema: ProviderProfileSchema },
+      { name: 'SystemEvent', schema: SystemEventSchema },
+    ]),
+  ],
   controllers: [AdminGovernanceController],
   providers: [AdminGovernanceService],
   exports: [AdminGovernanceService],

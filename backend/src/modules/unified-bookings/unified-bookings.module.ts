@@ -293,9 +293,19 @@ export class UnifiedBookingsService {
         results.push({ kind: g.kind, ok: false, error: e?.message || e?.response?.message || 'failed' });
       }
     }
-    // Atomic-ish: only clear lines that succeeded
+    // Atomic-ish rollback: if ANY group failed, cancel all bookings created
+    // earlier in this run so the patient never ends up with a half-cart state.
+    const anyFailed = results.some(r => !r.ok);
+    if (anyFailed) {
+      for (const r of results) {
+        if (!r.ok || !r.id) continue;
+        try { await this.cancelBooking({ id: user.id, role: 'system' }, r.kind, r.id, 'checkout_rollback'); r.rolled_back = true; } catch { /* ignore */ }
+      }
+      return { results, remaining_cart: await this.cart.get(user), rolled_back: true };
+    }
+    // All groups succeeded — clear those cart lines.
     for (const r of results) if (r.ok) await this.cart.clear(user, r.kind);
-    return { results, remaining_cart: await this.cart.get(user) };
+    return { results, remaining_cart: await this.cart.get(user), rolled_back: false };
   }
 }
 

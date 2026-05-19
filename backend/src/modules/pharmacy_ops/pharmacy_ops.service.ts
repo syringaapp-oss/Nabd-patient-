@@ -3,12 +3,19 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Order, OrderDocument } from '../../schemas/order.schema';
 import { OrdersService } from '../orders/orders.service';
-import { OrderState, UserRole } from '../../common/enums';
+import { UserRole } from '../../common/enums';
+import { ServiceState } from '../../common/enums';
 import { PharmacyInventory, PharmacyInventoryDocument } from '../../schemas/inventory.schema';
 import { Medicine, MedicineDocument } from '../../schemas/medicine.schema';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EVENTS } from '../../common/events';
+import { domainStatesFor } from '../workflow-engine/workflow-engine.module';
 
+/**
+ * Pharmacy inbox — reads via universal lifecycle ONLY.
+ * Queries the underlying `Order` collection but filters by the set of
+ * domain states whose universal mapping matches the requested bucket.
+ */
 @Injectable()
 export class PharmacyOpsService {
   constructor(
@@ -19,18 +26,24 @@ export class PharmacyOpsService {
     private events: EventEmitter2,
   ) {}
 
-  // ============ Order Queue ============
+  private statesFor(universal: ServiceState): string[] {
+    return domainStatesFor('pharmacy', universal);
+  }
+
+  // ============ Order Queue (engine-state driven) ============
   async incoming(pharmacy: any) {
-    return this.orderModel.find({ pharmacy_id: pharmacy.id, state: OrderState.PHARMACY_RECEIVED }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
+    return this.orderModel.find({ pharmacy_id: pharmacy.id, state: { $in: this.statesFor(ServiceState.ASSIGNED) } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
   }
   async preparing(pharmacy: any) {
-    return this.orderModel.find({ pharmacy_id: pharmacy.id, state: { $in: [OrderState.ACCEPTED, OrderState.PREPARING] } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
+    return this.orderModel.find({ pharmacy_id: pharmacy.id, state: { $in: [...this.statesFor(ServiceState.CONFIRMED), ...this.statesFor(ServiceState.IN_PROGRESS)] } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
   }
   async ready(pharmacy: any) {
-    return this.orderModel.find({ pharmacy_id: pharmacy.id, state: OrderState.READY_FOR_DISPATCH }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
+    // "Ready" maps to IN_PROGRESS bucket but specifically items ready for handoff.
+    // We narrow to states explicitly representing ready-for-pickup/dispatch.
+    return this.orderModel.find({ pharmacy_id: pharmacy.id, state: { $in: ['READY_FOR_DISPATCH', 'READY_FOR_PICKUP'] } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
   }
   async completed(pharmacy: any) {
-    return this.orderModel.find({ pharmacy_id: pharmacy.id, state: OrderState.DELIVERED }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
+    return this.orderModel.find({ pharmacy_id: pharmacy.id, state: { $in: this.statesFor(ServiceState.COMPLETED) } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
   }
 
   // ============ Inventory ============
@@ -53,7 +66,6 @@ export class PharmacyOpsService {
   async addMedicineToInventory(pharmacy: any, body: { medicine_id?: string; name_ar?: string; name_en?: string; active_ingredient?: string; price: number; stock_qty: number; category?: string; requires_prescription?: boolean }) {
     let medId = body.medicine_id;
     if (!medId) {
-      // Manual add — medicine goes to admin review queue (verified=false)
       if (!body.name_ar) throw new ForbiddenException('name_ar required for new medicine');
       const m = await this.medModel.create({
         name_ar: body.name_ar, name_en: body.name_en, active_ingredient: body.active_ingredient,

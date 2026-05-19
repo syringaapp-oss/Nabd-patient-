@@ -125,6 +125,17 @@ export function toUniversal(kind: ServiceDomain, domainState: string): ServiceSt
   return STATE_MAP[kind]?.[String(domainState).toUpperCase()] || ServiceState.REQUESTED;
 }
 
+/**
+ * Reverse lookup — given a universal state, returns all domain-specific
+ * state values for that kind whose universal mapping equals the target.
+ * Used by inboxes/dashboards to query domain collections by universal state
+ * without hard-coding domain enums.
+ */
+export function domainStatesFor(kind: ServiceDomain, universal: ServiceState): string[] {
+  const m = STATE_MAP[kind] || {};
+  return Object.keys(m).filter(k => m[k] === universal);
+}
+
 /* ──────────────────────────────────────────────────────────────────────
  *   THE RUNTIME ENGINE
  * ────────────────────────────────────────────────────────────────────── */

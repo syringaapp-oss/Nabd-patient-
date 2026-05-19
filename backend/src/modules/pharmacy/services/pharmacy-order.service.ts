@@ -48,7 +48,6 @@ export class PharmacyOrderService {
       totals: { subtotal: 0, delivery_fee: 0, total: 0, currency: 'SAR' },
       timeline: [{ ts: new Date(), event: 'created' }],
     });
-    this.bus.emit({ type: 'order.created', entity_type: 'order', entity_id: order.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: 'patient_intake', meta: { items: items.length } }).catch(() => null);
     await this.engine.announceCreated({ kind: 'pharmacy', entity_id: order.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, meta: { items: items.length, intake_source: 'broadcast' } });
     return order.toObject();
   }
@@ -161,7 +160,7 @@ export class PharmacyOrderService {
             await a.save();
           }
         }
-        this.bus.emit({ type: 'order.cancelled', entity_type: 'order', entity_id: id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: reason || 'patient_requested', meta: { released_allocations: openAllocs.length } }).catch(() => null);
+        this.bus.emit({ type: 'pharmacy.allocations_released', entity_type: 'order', entity_id: id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: reason || 'patient_requested', meta: { released_allocations: openAllocs.length } }).catch(() => null);
         return { ok: true };
       },
     });
