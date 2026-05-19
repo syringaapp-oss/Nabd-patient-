@@ -62,6 +62,7 @@ export default function AdminOverview() {
             <NavCard icon={Heart} color={Theme.danger} label="صحة النظام" sub="العالقون + أدوات الإصلاح" onPress={() => router.push('/admin/health' as any)} />
             <NavCard icon={Shield} color={Theme.danger} label="صلاحيات الإدارة" sub="إلغاء قسري · إكمال · اعتماد تأمين · تعليق مزود" onPress={() => router.push('/admin/authority' as any)} />
             <NavCard icon={Activity} color={Theme.success} label="أداء المزودين" sub="درجة · قبول · إكمال · تأخر · استجابة" onPress={() => router.push('/admin/providers-performance' as any)} />
+            <NavCard icon={Shield} color={Theme.primary} label="اعتماد المزودين" sub="موافقة · رفض · إيقاف · سيرة المزودين" onPress={() => router.push('/admin/providers' as any)} />
             <NavCard icon={Heart} color={Theme.accent} label="ملف المريض 360" sub="طلبات نشطة · سجل · تأمين · إنفاق" onPress={() => router.push('/admin/patient' as any)} />
 
             <Text style={styles.section}>آخر 5 أحداث</Text>

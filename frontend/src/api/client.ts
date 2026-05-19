@@ -121,6 +121,20 @@ export const api = {
       return request('GET', `/providers${q.toString() ? '?' + q : ''}`);
     },
     one: (id: string) => request('GET', `/providers/${id}`),
+    admin: {
+      all: (params?: { type?: string; status?: string; search?: string }) => {
+        const q = new URLSearchParams();
+        if (params?.type) q.set('type', params.type);
+        if (params?.status) q.set('status', params.status);
+        if (params?.search) q.set('search', params.search);
+        return request('GET', `/providers/admin/all${q.toString() ? '?' + q : ''}`);
+      },
+      pending: () => request('GET', '/providers/admin/pending'),
+      approve: (id: string) => request('POST', `/providers/${id}/approve`),
+      reject: (id: string, reason: string) => request('POST', `/providers/${id}/reject`, { reason }),
+      suspend: (id: string, reason: string) => request('POST', `/providers/${id}/suspend`, { reason }),
+      seed: () => request('POST', '/providers/admin/seed-demo'),
+    },
   },
   orders: {
     mine: () => request('GET', '/orders/mine'),
