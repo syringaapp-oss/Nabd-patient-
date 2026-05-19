@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, ArrowLeft, Check, X, Play, Clock, User, Phone, MapPin, FileText, AlertCircle, PauseCircle, CheckCircle2 } from 'lucide-react-native';
+import { ArrowRight, ArrowLeft, Check, X, Play, Clock, User, Phone, MapPin, FileText, AlertCircle, PauseCircle, CheckCircle2, MessageCircle } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -91,7 +91,9 @@ export default function RequestDetail() {
       <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}><ArrowRight color={Theme.text} size={18} /></TouchableOpacity>
         <Text style={styles.topTitle}>تفاصيل الطلب</Text>
-        <View style={{ width: 40 }} />
+        <TouchableOpacity onPress={() => router.push(`/chat/${req?.type === 'doctor' ? 'consultation' : req?.type}/${id}` as any)} style={[styles.iconBtn, { backgroundColor: Theme.primary }]}>
+          <MessageCircle color="#fff" size={18} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 140 }}>

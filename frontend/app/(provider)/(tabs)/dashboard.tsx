@@ -163,15 +163,31 @@ export default function ProviderDashboard() {
             <Text style={styles.quickIcon}>📅</Text>
             <Text style={styles.quickLabel}>الجدول</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={onRefresh} activeOpacity={0.85} style={styles.quickAction}>
-            <RefreshCw color={Theme.primary} size={20} />
-            <Text style={styles.quickLabel}>تحديث</Text>
+          <TouchableOpacity onPress={() => router.push('/(provider)/chat' as any)} activeOpacity={0.85} style={styles.quickAction}>
+            <Text style={styles.quickIcon}>💬</Text>
+            <Text style={styles.quickLabel}>المحادثات</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={runSeed} disabled={busy} activeOpacity={0.85} style={styles.quickAction}>
-            <Database color={Theme.accent} size={20} />
-            <Text style={styles.quickLabel}>بيانات تجريبية</Text>
+          <TouchableOpacity onPress={() => router.push('/(provider)/analytics' as any)} activeOpacity={0.85} style={styles.quickAction}>
+            <Text style={styles.quickIcon}>📊</Text>
+            <Text style={styles.quickLabel}>التحليلات</Text>
           </TouchableOpacity>
         </View>
+        {account?.provider_type === 'pharmacy' && (
+          <View style={styles.quickRow}>
+            <TouchableOpacity onPress={() => router.push('/(provider)/inventory' as any)} activeOpacity={0.85} style={styles.quickAction}>
+              <Text style={styles.quickIcon}>📦</Text>
+              <Text style={styles.quickLabel}>المخزون</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/(provider)/wallet' as any)} activeOpacity={0.85} style={styles.quickAction}>
+              <Text style={styles.quickIcon}>💰</Text>
+              <Text style={styles.quickLabel}>المحفظة</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onRefresh} activeOpacity={0.85} style={styles.quickAction}>
+              <RefreshCw color={Theme.primary} size={20} />
+              <Text style={styles.quickLabel}>تحديث</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
       </ScrollView>
     </ScreenGradient>

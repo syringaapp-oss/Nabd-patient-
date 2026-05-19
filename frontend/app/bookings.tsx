@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, TextInput, Platform } from 'react-native';
 import { useRouter, Stack, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, Pill, FlaskConical, Scan, Stethoscope, Heart, Clock, CheckCircle2, X, RotateCcw, Calendar, Search } from 'lucide-react-native';
+import { ChevronLeft, Pill, FlaskConical, Scan, Stethoscope, Heart, Clock, CheckCircle2, X, RotateCcw, Calendar, Search, MessageCircle } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -197,6 +197,10 @@ export default function MyBookingsTimeline() {
                         <Text style={[styles.actTxt, { color: Theme.danger }]}>إلغاء</Text>
                       </TouchableOpacity>
                     )}
+                    <TouchableOpacity onPress={(e: any) => { e?.stopPropagation?.(); router.push(`/chat/${it.kind}/${it.id}` as any); }} style={[styles.actBtn, { backgroundColor: Theme.bgSoft }]}>
+                      <MessageCircle color={Theme.text} size={12} />
+                      <Text style={[styles.actTxt, { color: Theme.text }]}>محادثة</Text>
+                    </TouchableOpacity>
                   </View>
                 )}
               </GlassCard>

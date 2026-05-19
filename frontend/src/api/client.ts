@@ -493,4 +493,26 @@ export const api = {
     myRefunds: () => request('GET', '/patient-ux/refund/mine'),
     rebook: (body: { booking_kind: string; booking_id: string; scheduled_at: string }) => request('POST', '/patient-ux/rebook', body),
   },
+  /** Chat (booking-scoped patient↔provider). */
+  chat: {
+    myThreads: () => request('GET', '/chat/threads'),
+    thread: (kind: string, bookingId: string) => request('GET', `/chat/threads/${kind}/${bookingId}`),
+    messages: (kind: string, bookingId: string) => request('GET', `/chat/threads/${kind}/${bookingId}/messages`),
+    send: (kind: string, bookingId: string, body: { body?: string; attachment_url?: string; attachment_mime?: string; kind?: string }) => request('POST', `/chat/threads/${kind}/${bookingId}/messages`, body),
+  },
+  /** Pharmacy operations (inventory + queue). */
+  pharmacyOps: {
+    incoming: () => request('GET', '/pharmacy/orders/incoming'),
+    preparing: () => request('GET', '/pharmacy/orders/preparing'),
+    ready: () => request('GET', '/pharmacy/orders/ready'),
+    completed: () => request('GET', '/pharmacy/orders/completed'),
+    accept: (id: string) => request('POST', `/pharmacy/orders/${id}/accept`),
+    reject: (id: string, reason?: string) => request('POST', `/pharmacy/orders/${id}/reject`, { reason }),
+    markPreparing: (id: string) => request('POST', `/pharmacy/orders/${id}/preparing`),
+    markReady: (id: string) => request('POST', `/pharmacy/orders/${id}/ready`),
+    partial: (id: string, unavailable_medicine_ids: string[]) => request('POST', `/pharmacy/orders/${id}/partial`, { unavailable_medicine_ids }),
+    inventory: () => request('GET', '/pharmacy/inventory'),
+    setStock: (medicine_id: string, stock_qty: number, is_available = true) => request('POST', '/pharmacy/inventory/stock', { medicine_id, stock_qty, is_available }),
+    addMedicine: (body: { name_ar: string; name_en?: string; active_ingredient?: string; price: number; stock_qty: number; category?: string; requires_prescription?: boolean }) => request('POST', '/pharmacy/inventory/add', body),
+  },
 };
