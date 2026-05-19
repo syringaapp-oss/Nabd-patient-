@@ -21,6 +21,8 @@ export type RuleContext = {
   provider?: { id?: string; user_id?: string; type?: string; accepted_insurance?: string[]; capabilities?: string[] };
   scheduled_at?: string | Date;
   location?: { lat?: number; lng?: number; city?: string };
+  payment_method?: 'cash' | 'card' | 'insurance';
+  service_context?: 'home_visit' | 'online_consultation' | 'in_clinic' | 'pharmacy_delivery';
 };
 
 export type RuleResult = {
@@ -111,6 +113,24 @@ export class BusinessRulesService {
     r.surge_multiplier = surge; r.final_price = finalPrice;
   }
 
+  // ─── PAYMENT METHOD RULES (Nabd Payment Policy) ─────────────────
+  private validatePaymentMethod(ctx: RuleContext, r: RuleResult) {
+    if (!ctx.payment_method) return;
+    const sc = ctx.service_context;
+    if (!sc) return;
+    const allowed: Record<NonNullable<RuleContext['service_context']>, Array<'cash'|'card'|'insurance'>> = {
+      home_visit: ['card', 'insurance'],
+      online_consultation: ['card'],
+      in_clinic: ['cash', 'card', 'insurance'],
+      pharmacy_delivery: ['cash', 'card', 'insurance'],
+    };
+    const allowedList = allowed[sc] || ['cash', 'card', 'insurance'];
+    if (!allowedList.includes(ctx.payment_method)) {
+      r.errors.push(`payment_method_${ctx.payment_method}_not_allowed_for_${sc}`);
+      r.ok = false;
+    }
+  }
+
   /** Single entry-point — every domain calls this before booking/transition. */
   async validate(ctx: RuleContext): Promise<RuleResult> {
     const r: RuleResult = { ok: true, errors: [], warnings: [], meta: {} };
@@ -130,6 +150,7 @@ export class BusinessRulesService {
     this.validateProviderAcceptance(ctx, r);
     this.validateInsurance(ctx, r);
     this.validateEligibility(ctx, r);
+    this.validatePaymentMethod(ctx, r);
     this.computePricing(ctx, r);
     return r;
   }

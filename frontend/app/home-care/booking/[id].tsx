@@ -6,6 +6,7 @@ import { X, Calendar, Clock, MapPin, CheckCircle2, Minus, Plus, Crosshair } from
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
+import { BookingPaymentSection, isBookingBlocked, type BookingPaymentValue } from '@/src/components/BookingPaymentSection';
 import DateTimePickerField from '@/src/components/DateTimePickerField';
 import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
@@ -26,6 +27,7 @@ export default function HomeCareBooking() {
   const [geo, setGeo] = useState<Geo | null>(deliveryProfile?.lat && deliveryProfile?.lng ? { lat: deliveryProfile.lat, lng: deliveryProfile.lng, city: deliveryProfile.city } : null);
   const [sessions, setSessions] = useState(1);
   const [notes, setNotes] = useState('');
+  const [pay, setPay] = useState<BookingPaymentValue>({ payment_method: 'card', documents: [] });
   const [booking, setBooking] = useState(false);
   const { pick, loading: gpsLoading } = useGps();
 
@@ -48,6 +50,7 @@ export default function HomeCareBooking() {
     if (!name.trim()) { Alert.alert(t('cart.guest.name')); return; }
     if (!phone.trim()) { Alert.alert(t('cart.guest.phone')); return; }
     if (!address.trim()) { Alert.alert(t('cart.needs_location')); return; }
+    if (isBookingBlocked(pay, true)) { Alert.alert('مستندات مطلوبة', 'الحجز المنزلي بالتأمين يحتاج طلب طبيب أو اعتماد تأمين'); return; }
     setBooking(true);
     try {
       const res: any = await api.homeCare.book({
@@ -63,7 +66,10 @@ export default function HomeCareBooking() {
         contact: { name, phone },
         sessions_count: sessions,
         notes,
-        payment_method: 'cash',
+        payment_method: pay.payment_method,
+        insurance_provider: pay.insurance_provider,
+        insurance_member_id: pay.insurance_member_id,
+        documents: pay.documents,
       });
       const newId = res?.id || res?.booking?.id;
       if (newId) {
@@ -137,6 +143,10 @@ export default function HomeCareBooking() {
               </TouchableOpacity>
             </View>
             <TextInput value={notes} onChangeText={setNotes} placeholder={t('health.add.notes')} placeholderTextColor={Theme.textSubtle} multiline style={[styles.fieldInput, { textAlign: isRTL() ? 'right' : 'left', marginTop: 8, minHeight: 60 }]} />
+          </GlassCard>
+
+          <GlassCard style={{ padding: 14, marginTop: 12 }}>
+            <BookingPaymentSection isHome={true} value={pay} onChange={setPay} serviceContext="home_visit" />
           </GlassCard>
         </ScrollView>
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 14 }]}>

@@ -74,6 +74,9 @@ export class Appointment {
   // Financials
   @Prop({ required: true }) price: number;
   @Prop({ default: 'pending' }) payment_status: 'pending' | 'paid' | 'refunded';
+  @Prop({ enum: ['cash', 'card', 'insurance'], default: 'card' }) payment_method?: string;
+  @Prop() insurance_provider?: string;
+  @Prop() insurance_member_id?: string;
 
   // Patient inputs
   @Prop() patient_notes?: string;

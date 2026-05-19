@@ -68,7 +68,15 @@ export class RadiologyOpsService implements OnModuleInit {
     if (!data.scheduled_at) throw new BadRequestException('scheduled_at required');
     const services = await this.svcModel.find({ id: { $in: data.items.map((x: any) => x.service_id) } });
     if (!services.length) throw new BadRequestException('no valid services');
-    const paymentMethod = data.payment_method === 'insurance' ? 'insurance' : 'cash';
+    const paymentMethod = ['cash', 'card', 'insurance'].includes(data.payment_method) ? data.payment_method : 'cash';
+    const svcCtx = data.location_type === 'home' ? 'home_visit' : 'in_clinic';
+    const pmAllowed: Record<string, string[]> = {
+      home_visit: ['card', 'insurance'],
+      in_clinic: ['cash', 'card', 'insurance'],
+    };
+    if (!pmAllowed[svcCtx]?.includes(paymentMethod)) {
+      throw new BadRequestException(`payment_method_${paymentMethod}_not_allowed_for_${svcCtx}`);
+    }
     const documents: any[] = Array.isArray(data.documents) ? data.documents.map((d: any) => ({ ...d, uploaded_at: new Date() })) : [];
     if (data.location_type === 'home' && paymentMethod === 'insurance') {
       const hasProof = documents.some(d => d.kind === 'doctor_request' || d.kind === 'preauth');

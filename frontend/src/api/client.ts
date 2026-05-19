@@ -449,7 +449,7 @@ export const api = {
   bookingOps: {
     invoice: (type: string, id: string) => request('GET', `/booking/flow/invoice/${type}/${id}`),
     payment: (type: string, id: string) => request('GET', `/booking/flow/payment/${type}/${id}`),
-    markPayment: (type: string, id: string, body: { status: string; transaction_id?: string }) => request('POST', `/booking/flow/payment/${type}/${id}/mark`, body),
+    markPayment: (type: string, id: string, body: { status?: string; transaction_id?: string; insurance_status?: 'pending' | 'verified' | 'rejected' }) => request('POST', `/booking/flow/payment/${type}/${id}/mark`, body),
     attachments: (type: string, id: string) => request('GET', `/booking/flow/attachments/${type}/${id}`),
     addAttachment: (type: string, id: string, body: { name: string; mime: string; base64: string; purpose?: string }) => request('POST', `/booking/flow/attachments/${type}/${id}`, body),
   },

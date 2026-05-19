@@ -180,7 +180,7 @@ export default function RadiologyBooking() {
         </GlassCard>
 
         <GlassCard style={{ padding: 14, marginTop: 12 } as any}>
-          <BookingPaymentSection isHome={loc === 'home'} value={pay} onChange={setPay} />
+          <BookingPaymentSection isHome={loc === 'home'} value={pay} onChange={setPay} serviceContext={loc === 'home' ? 'home_visit' : 'in_clinic'} />
         </GlassCard>
       </ScrollView>
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 14 }]}>

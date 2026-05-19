@@ -52,6 +52,15 @@ export default function ProviderJobs() {
     catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
   };
 
+  const markCashReceived = async (kind: string, id: string) => {
+    try { await api.bookingOps.markPayment(kind, id, { status: 'paid' }); await load(); }
+    catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+  };
+  const markInsuranceVerified = async (kind: string, id: string) => {
+    try { await api.bookingOps.markPayment(kind, id, { insurance_status: 'verified' }); await load(); }
+    catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+  };
+
   const dial = (phone?: string | null) => { if (!phone) return; Linking.openURL(`tel:${phone}`).catch(() => {}); };
   const counts = jobs.reduce((acc, j) => { acc[j.kind] = (acc[j.kind] || 0) + 1; return acc; }, {} as Record<string, number>);
 
@@ -162,6 +171,18 @@ export default function ProviderJobs() {
                     <Text style={s.btnText}>تفاصيل</Text>
                   </TouchableOpacity>
                 </View>
+
+                {/* Payment operational actions */}
+                {(j.payment_method === 'cash' && j.payment_status !== 'paid' && tab === 'active') && (
+                  <TouchableOpacity style={[s.opBtn, { backgroundColor: '#16a34a' }]} onPress={() => markCashReceived(j.kind, j.id)}>
+                    <Text style={s.opBtnText}>💵 تأكيد استلام المبلغ نقداً</Text>
+                  </TouchableOpacity>
+                )}
+                {(j.payment_method === 'insurance' && j.insurance_status !== 'approved' && j.insurance_status !== 'verified') && (
+                  <TouchableOpacity style={[s.opBtn, { backgroundColor: '#0ea5e9' }]} onPress={() => markInsuranceVerified(j.kind, j.id)}>
+                    <Text style={s.opBtnText}>🏥 تأكيد اعتماد التأمين</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             );
           })}
@@ -205,4 +226,6 @@ const s = StyleSheet.create({
   btnDanger: { backgroundColor: '#ef4444' },
   btnNeutral: { backgroundColor: '#6b7280' },
   btnText: { color: '#fff', fontWeight: '700' },
+  opBtn: { marginTop: 8, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+  opBtnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
 });

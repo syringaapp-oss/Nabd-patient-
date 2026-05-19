@@ -72,7 +72,7 @@ export class LabBooking extends Document {
   @Prop({ default: [] }) reports: any[]; // [{name, url_base64, uploaded_at}]
   @Prop() technician_id?: string;
   @Prop() notes?: string;
-  @Prop({ enum: ['cash', 'insurance'], default: 'cash' }) payment_method: string;
+  @Prop({ enum: ['cash', 'card', 'insurance'], default: 'cash' }) payment_method: string;
   @Prop() insurance_provider?: string;
   @Prop() insurance_member_id?: string;
   @Prop({ enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' }) insurance_status: string;

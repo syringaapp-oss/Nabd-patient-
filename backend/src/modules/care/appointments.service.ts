@@ -32,9 +32,23 @@ export class AppointmentsService {
     patient_notes?: string;
     symptoms?: string[];
     visit_location?: { lat: number; lng: number; address: string };
+    payment_method?: 'cash' | 'card' | 'insurance';
+    insurance_provider?: string;
+    insurance_member_id?: string;
   }) {
     if (!body?.doctor_id || !body?.service_type || !body?.slot_start) {
       throw new BadRequestException('doctor_id, service_type, slot_start required');
+    }
+    // Enforce Nabd payment policy: online → card only; home → card/insurance; clinic → all
+    const pm = body.payment_method || (body.service_type === 'clinic' ? 'cash' : 'card');
+    const svcCtx = body.service_type === 'video' ? 'online_consultation' : body.service_type === 'home' ? 'home_visit' : 'in_clinic';
+    const allowed: Record<string, string[]> = {
+      online_consultation: ['card'],
+      home_visit: ['card', 'insurance'],
+      in_clinic: ['cash', 'card', 'insurance'],
+    };
+    if (!allowed[svcCtx].includes(pm)) {
+      throw new BadRequestException(`payment_method_${pm}_not_allowed_for_${svcCtx}`);
     }
     const doctor = await this.providerModel.findOne({ id: body.doctor_id, type: ProviderType.DOCTOR, status: ProviderStatus.ACTIVE });
     if (!doctor) throw new NotFoundException('doctor_not_found');
@@ -80,6 +94,9 @@ export class AppointmentsService {
         patient_notes: body.patient_notes,
         symptoms: body.symptoms || [],
         visit_location: body.visit_location,
+        payment_method: pm,
+        insurance_provider: body.insurance_provider,
+        insurance_member_id: body.insurance_member_id,
         state_history: [
           { state: APPT_STATES.PENDING, at: new Date(), by_user_id: user.id, by_role: user.role || UserRole.PATIENT, note: 'created' },
         ],

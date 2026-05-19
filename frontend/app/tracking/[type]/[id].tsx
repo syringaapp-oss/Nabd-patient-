@@ -144,7 +144,7 @@ export default function Tracking() {
           {(timeline?.events || []).length === 0 && <Text style={s.muted}>لا توجد أحداث بعد.</Text>}
         </View>
 
-        {invoice && <InvoiceCard invoice={invoice} payment={payment} />}
+        {invoice && <InvoiceCard invoice={invoice} payment={payment} bookingType={String(type)} bookingId={String(id)} onChanged={load} />}
 
         <DocsUploader bookingType={String(type)} bookingId={String(id)} purpose={status.type === 'pharmacy' ? 'prescription' : status.type === 'radiology' ? 'referral' : 'other'} title="المستندات والمرفقات" />
 

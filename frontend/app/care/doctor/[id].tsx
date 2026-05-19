@@ -13,6 +13,7 @@ import { Theme } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
 import { shareEntity } from '@/src/utils/share';
+import { getPaymentOptions, type PaymentMethod, type ServiceContext } from '@/src/utils/paymentRules';
 
 type ServiceType = 'clinic' | 'video' | 'home';
 
@@ -43,6 +44,7 @@ export default function DoctorProfile() {
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
   const [booking, setBooking] = useState(false);
   const [faqOpen, setFaqOpen] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
 
   // Initial load
   const load = async () => {
@@ -86,7 +88,7 @@ export default function DoctorProfile() {
     }
     setBooking(true);
     try {
-      const body: any = { doctor_id: doctor.id, service_type: serviceType, slot_start: pickedSlot };
+      const body: any = { doctor_id: doctor.id, service_type: serviceType, slot_start: pickedSlot, payment_method: paymentMethod };
       const created: any = await api.care.appointments.create(body);
       const apptId = created?.id || created?.appointment?.id;
       if (apptId) {
@@ -226,6 +228,41 @@ export default function DoctorProfile() {
             })}
           </View>
         )}
+
+        {/* PAYMENT METHOD (rule-driven by service type) */}
+        {!!serviceType && (() => {
+          const ctx: ServiceContext = serviceType === 'video' ? 'online_consultation' : serviceType === 'home' ? 'home_visit' : 'in_clinic';
+          const opts = getPaymentOptions(ctx, { acceptsInsurance: !!doctor.accepts_insurance });
+          // Auto-fallback when invalid
+          const valid = opts.find(o => o.method === paymentMethod)?.enabled;
+          if (!valid) {
+            const fb = opts.find(o => o.enabled)?.method;
+            if (fb && fb !== paymentMethod) setTimeout(() => setPaymentMethod(fb), 0);
+          }
+          const labels = { cash: 'نقدي', card: 'بطاقة', insurance: 'تأمين' } as const;
+          return (
+            <>
+              <Text style={styles.section}>طريقة الدفع</Text>
+              <GlassCard style={{ padding: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {opts.map(o => {
+                    const active = paymentMethod === o.method;
+                    return (
+                      <TouchableOpacity key={o.method} disabled={!o.enabled}
+                        onPress={() => setPaymentMethod(o.method)}
+                        style={{ flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: active ? Theme.primary : Theme.borderSoft, backgroundColor: active ? Theme.primarySoft : 'transparent', opacity: o.enabled ? 1 : 0.45 }}>
+                        <Text style={{ color: active ? Theme.primary : Theme.textMuted, fontSize: 12, fontWeight: '900' }}>{labels[o.method]}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                {opts.filter(o => !o.enabled && o.reason).map((o, i) => (
+                  <Text key={i} style={{ color: Theme.textMuted, fontSize: 10, marginTop: 6 }}>• {o.reason}</Text>
+                ))}
+              </GlassCard>
+            </>
+          );
+        })()}
 
         {/* ABOUT */}
         {!!doctor.bio && (<>

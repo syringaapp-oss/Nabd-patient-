@@ -1,23 +1,28 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, ActivityIndicator, Platform } from 'react-native';
-import { CreditCard, ShieldCheck, FileText, Upload, X, AlertCircle, Camera as CameraIcon, FileIcon } from 'lucide-react-native';
+import { CreditCard, ShieldCheck, FileText, Upload, X, AlertCircle, Camera as CameraIcon, FileIcon, Banknote, Lock } from 'lucide-react-native';
 import { Theme } from '@/src/theme';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import { getPaymentOptions, type ServiceContext, type PaymentMethod } from '@/src/utils/paymentRules';
 
 type DocKind = 'prescription' | 'doctor_request' | 'preauth' | 'previous_report';
 
 export interface BookingPaymentValue {
-  payment_method: 'cash' | 'insurance';
+  payment_method: PaymentMethod;
   insurance_provider?: string;
   insurance_member_id?: string;
   documents: Array<{ kind: DocKind; url_or_b64: string; filename?: string }>;
 }
 
 interface Props {
-  isHome: boolean; // when true and insurance, require doctor_request OR preauth
+  isHome: boolean; // legacy compat (true => home visit)
   value: BookingPaymentValue;
   onChange: (v: BookingPaymentValue) => void;
+  /** New: explicit service context for payment-rule enforcement. */
+  serviceContext?: ServiceContext;
+  /** Whether the chosen provider accepts insurance. */
+  acceptsInsurance?: boolean;
 }
 
 const KIND_LABEL: Record<DocKind, string> = {
@@ -33,10 +38,32 @@ const PROVIDERS = ['بوبا', 'التعاونية', 'ميدغلف', 'تأمين
  * Reusable payment + insurance + uploads section for labs/radiology booking screens.
  * Enforces home-rule client-side (warning banner). Backend re-validates.
  */
-export function BookingPaymentSection({ isHome, value, onChange }: Props) {
+export function BookingPaymentSection({ isHome, value, onChange, serviceContext, acceptsInsurance }: Props) {
   const [busy, setBusy] = useState<DocKind | ''>('');
   const hasProof = value.documents.some(d => d.kind === 'doctor_request' || d.kind === 'preauth');
   const blocked = isHome && value.payment_method === 'insurance' && !hasProof;
+  // Derive context if not explicitly passed
+  const ctx: ServiceContext = serviceContext || (isHome ? 'home_visit' : 'in_clinic');
+  const options = getPaymentOptions(ctx, { acceptsInsurance });
+  const isMethodAllowed = (m: PaymentMethod) => options.find(o => o.method === m)?.enabled !== false;
+  const methodReason = (m: PaymentMethod) => options.find(o => o.method === m)?.reason;
+
+  // Auto-fallback if current method became disabled (e.g. user toggled to home visit)
+  React.useEffect(() => {
+    if (!isMethodAllowed(value.payment_method)) {
+      const first = options.find(o => o.enabled);
+      if (first) onChange({ ...value, payment_method: first.method });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx, acceptsInsurance]);
+
+  const setMethod = (m: PaymentMethod) => {
+    if (!isMethodAllowed(m)) {
+      Alert.alert('غير متاح', methodReason(m) || 'هذه الطريقة غير متاحة لهذه الخدمة');
+      return;
+    }
+    onChange({ ...value, payment_method: m });
+  };
 
   const pick = async (kind: DocKind) => {
     setBusy(kind);
@@ -79,18 +106,40 @@ export function BookingPaymentSection({ isHome, value, onChange }: Props) {
 
   return (
     <View>
-      {/* Payment toggle */}
+      {/* Payment toggle (rule-driven 3 options) */}
       <Text style={styles.section}>طريقة الدفع</Text>
       <View style={styles.row}>
-        <TouchableOpacity onPress={() => onChange({ ...value, payment_method: 'cash' })} style={[styles.payBtn, value.payment_method === 'cash' && styles.payBtnActive]}>
-          <CreditCard color={value.payment_method === 'cash' ? Theme.primary : Theme.textMuted} size={16} />
-          <Text style={[styles.payTxt, value.payment_method === 'cash' && { color: Theme.primary }]}>دفع نقدي</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => onChange({ ...value, payment_method: 'insurance' })} style={[styles.payBtn, value.payment_method === 'insurance' && styles.payBtnActive]}>
-          <ShieldCheck color={value.payment_method === 'insurance' ? Theme.primary : Theme.textMuted} size={16} />
-          <Text style={[styles.payTxt, value.payment_method === 'insurance' && { color: Theme.primary }]}>تأمين طبي</Text>
-        </TouchableOpacity>
+        {(['cash', 'card', 'insurance'] as PaymentMethod[]).map((m) => {
+          const enabled = isMethodAllowed(m);
+          const active = value.payment_method === m;
+          const reason = methodReason(m);
+          const Icon = m === 'cash' ? Banknote : m === 'card' ? CreditCard : ShieldCheck;
+          const labelMap = { cash: 'نقدي', card: 'بطاقة', insurance: 'تأمين' } as const;
+          return (
+            <TouchableOpacity
+              key={m}
+              onPress={() => setMethod(m)}
+              disabled={!enabled}
+              style={[styles.payBtn, active && styles.payBtnActive, !enabled && styles.payBtnDisabled]}
+            >
+              {!enabled && <View style={styles.lockBadge}><Lock color="#fff" size={9} /></View>}
+              <Icon color={active ? Theme.primary : (enabled ? Theme.textMuted : Theme.textSubtle)} size={16} />
+              <Text style={[styles.payTxt, active && { color: Theme.primary }, !enabled && { color: Theme.textSubtle }]}>{labelMap[m]}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
+      {/* If any method is disabled, show short reasons */}
+      {options.filter(o => !o.enabled).map((o, i) => (
+        <Text key={i} style={styles.ruleHint}>• {o.reason}</Text>
+      ))}
+
+      {value.payment_method === 'card' && (
+        <View style={styles.cardNotice}>
+          <Lock color={Theme.primary} size={12} />
+          <Text style={styles.cardNoticeText}>سيتم توجيهك لبوابة الدفع الآمنة عند تأكيد الحجز.</Text>
+        </View>
+      )}
 
       {value.payment_method === 'insurance' && (
         <View style={{ marginTop: 12 }}>
@@ -148,6 +197,11 @@ const styles = StyleSheet.create({
   payBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: 10, borderWidth: 1.5, borderColor: Theme.borderSoft, backgroundColor: Theme.surface },
   payBtnActive: { borderColor: Theme.primary, backgroundColor: Theme.primarySoft },
   payTxt: { color: Theme.textMuted, fontWeight: '900', fontSize: 12 },
+  payBtnDisabled: { opacity: 0.45, backgroundColor: Theme.bgSoft, borderColor: Theme.borderSoft },
+  lockBadge: { position: 'absolute', top: 4, right: 4, width: 14, height: 14, borderRadius: 7, backgroundColor: '#6b7280', alignItems: 'center', justifyContent: 'center' },
+  ruleHint: { color: Theme.textMuted, fontSize: 10, marginTop: 4, lineHeight: 14 },
+  cardNotice: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 10, backgroundColor: Theme.primarySoft, borderRadius: 10, marginTop: 10 },
+  cardNoticeText: { color: Theme.primary, fontSize: 11, flex: 1, fontWeight: '700' },
   providerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   provBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: Theme.borderSoft, backgroundColor: Theme.bgSoft },
   provBtnActive: { backgroundColor: Theme.primary, borderColor: Theme.primary },

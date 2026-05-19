@@ -105,7 +105,7 @@ export class BookingOpsService {
   }
 
   /** Admin/provider marks payment status. */
-  async markPayment(user: any, type: string, id: string, body: { status: string; transaction_id?: string }) {
+  async markPayment(user: any, type: string, id: string, body: { status?: string; transaction_id?: string; insurance_status?: 'pending' | 'verified' | 'approved' | 'rejected' }) {
     if (!['admin', 'provider', 'pharmacy', 'lab', 'radiology', 'doctor'].includes(user.role)) {
       throw new BadRequestException('not_authorized');
     }
@@ -116,8 +116,18 @@ export class BookingOpsService {
       : kind === 'radiology' ? this.rads
       : kind === 'nursing' ? this.home
       : this.appts;
-    await Model.updateOne({ id }, { $set: { payment_status: body.status, transaction_id: body.transaction_id || null, paid_at: body.status === 'paid' ? new Date() : null } });
-    return { ok: true, status: body.status };
+    const set: any = {};
+    if (body.status) {
+      set.payment_status = body.status;
+      set.transaction_id = body.transaction_id || null;
+      set.paid_at = body.status === 'paid' ? new Date() : null;
+    }
+    if (body.insurance_status) {
+      // map 'verified' -> 'approved' for legacy schemas
+      set.insurance_status = body.insurance_status === 'verified' ? 'approved' : body.insurance_status;
+    }
+    await Model.updateOne({ id }, { $set: set });
+    return { ok: true, ...set };
   }
 
   async addAttachment(user: any, type: string, id: string, body: { name: string; mime: string; base64: string; purpose?: string }) {
