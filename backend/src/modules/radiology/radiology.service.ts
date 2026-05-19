@@ -7,6 +7,7 @@ import { RadiologyService, RadiologyBooking, RadiologyBookingState, RADIOLOGY_BO
 import { LabResult, LabResultType } from '../../schemas/lab-result.schema';
 import { RADIOLOGY_SEED } from './radiology.seed';
 import { EventBusService } from '../events/event-bus.service';
+import { WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 
 @Injectable()
 export class RadiologyOpsService implements OnModuleInit {
@@ -17,6 +18,7 @@ export class RadiologyOpsService implements OnModuleInit {
     @InjectModel('LabResult') private readonly resultModel: Model<LabResult>,
     private readonly events: EventEmitter2,
     private readonly bus: EventBusService,
+    private readonly engine: WorkflowEngineService,
   ) {}
 
   async onModuleInit() {
@@ -113,7 +115,7 @@ export class RadiologyOpsService implements OnModuleInit {
       documents,
     });
     this.events.emit('radiology.booking_created', { booking_id: booking.id, patient_id: user.id, tracking_id: booking.tracking_id });
-    this.bus.emit({ type: 'booking.created', entity_type: 'radiology_booking', entity_id: booking.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: paymentMethod, meta: { tracking_id: booking.tracking_id, items: items.length, total, location_type: booking.location_type } }).catch(() => null);
+    await this.engine.announceCreated({ kind: 'radiology', entity_id: booking.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, meta: { tracking_id: booking.tracking_id, items: items.length, total, location_type: booking.location_type, payment_method: paymentMethod } });
     if (paymentMethod === 'insurance') {
       this.bus.emit({ type: 'insurance.pending', entity_type: 'radiology_booking', entity_id: booking.id, patient_account_id: user.id, reason_code: data.insurance_provider || 'unknown_provider', meta: { docs: documents.length } }).catch(() => null);
     }
@@ -176,13 +178,18 @@ export class RadiologyOpsService implements OnModuleInit {
     if (!b) throw new NotFoundException();
     if (b.patient_id !== user.id && user.role !== 'admin') throw new NotFoundException();
     if ([RadiologyBookingState.REPORT_PUBLISHED, RadiologyBookingState.CANCELLED, RadiologyBookingState.COMPLETED].includes(b.state)) return b.toObject();
-    b.state_history.push({ from: b.state, to: RadiologyBookingState.CANCELLED, by_user_id: user.id, by_role: user.role, at: new Date() });
-    b.state = RadiologyBookingState.CANCELLED;
-    await b.save();
-    this.events.emit('radiology.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: b.state, tracking_id: b.tracking_id });
-    this.events.emit('radiology.booking_cancelled', { booking_id: b.id, patient_id: b.patient_id });
-    this.bus.emit({ type: 'booking.cancelled', entity_type: 'radiology_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id }).catch(() => null);
-    return b.toObject();
+    return await this.engine.apply({
+      kind: 'radiology', entity_id: b.id, from_domain: b.state, to_domain: RadiologyBookingState.CANCELLED,
+      actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason: 'user_cancelled',
+      mutate: async () => {
+        b.state_history.push({ from: b.state, to: RadiologyBookingState.CANCELLED, by_user_id: user.id, by_role: user.role, at: new Date() });
+        b.state = RadiologyBookingState.CANCELLED;
+        await b.save();
+        this.events.emit('radiology.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: b.state, tracking_id: b.tracking_id });
+        this.events.emit('radiology.booking_cancelled', { booking_id: b.id, patient_id: b.patient_id });
+        return b.toObject();
+      },
+    });
   }
 
   /** Provider/Admin only — transition booking through lifecycle */
@@ -192,13 +199,17 @@ export class RadiologyOpsService implements OnModuleInit {
     if (!b) throw new NotFoundException();
     const allowed = RADIOLOGY_BOOKING_TRANSITIONS[b.state] || [];
     if (!allowed.includes(to)) throw new BadRequestException(`invalid transition ${b.state} → ${to}`);
-    b.state_history.push({ from: b.state, to, by_user_id: user.id, by_role: user.role, at: new Date(), note });
-    b.state = to;
-    await b.save();
-    this.events.emit('radiology.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: to, tracking_id: b.tracking_id });
-    const tMap: Record<string, string> = { confirmed: 'booking.confirmed', report_published: 'booking.completed', cancelled: 'booking.cancelled' };
-    this.bus.emit({ type: tMap[String(to)] || 'booking.state_changed', entity_type: 'radiology_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason_code: note, meta: { state: to } }).catch(() => null);
-    return b.toObject();
+    return await this.engine.apply({
+      kind: 'radiology', entity_id: b.id, from_domain: b.state, to_domain: to,
+      actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason: note,
+      mutate: async () => {
+        b.state_history.push({ from: b.state, to, by_user_id: user.id, by_role: user.role, at: new Date(), note });
+        b.state = to;
+        await b.save();
+        this.events.emit('radiology.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: to, tracking_id: b.tracking_id });
+        return b.toObject();
+      },
+    });
   }
 
   /**

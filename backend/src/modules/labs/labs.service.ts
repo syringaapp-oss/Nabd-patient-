@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import { LabService, LabBooking, LabBookingState, LAB_BOOKING_TRANSITIONS } from '../../schemas/lab.schema';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EventBusService } from '../events/event-bus.service';
+import { WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 
 @Injectable()
 export class LabsService {
@@ -12,6 +13,7 @@ export class LabsService {
     @InjectModel('LabBooking') private readonly bkgModel: Model<LabBooking>,
     private readonly events: EventEmitter2,
     private readonly bus: EventBusService,
+    private readonly engine: WorkflowEngineService,
   ) {}
 
   async list(opts: { category?: string; search?: string; home_only?: boolean; packages_only?: boolean }) {
@@ -100,7 +102,7 @@ export class LabsService {
     });
     this.events.emit('lab.booking_created', { booking_id: booking.id, patient_id: user.id, tracking_id: booking.tracking_id });
     this.events.emit('lab.booking_state_changed', { booking_id: booking.id, patient_id: user.id, state: booking.state, tracking_id: booking.tracking_id });
-    this.bus.emit({ type: 'booking.created', entity_type: 'lab_booking', entity_id: booking.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, reason_code: paymentMethod, meta: { tracking_id: booking.tracking_id, items: items.length, total, location_type: booking.location_type } }).catch(() => null);
+    await this.engine.announceCreated({ kind: 'lab', entity_id: booking.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, meta: { tracking_id: booking.tracking_id, items: items.length, total, location_type: booking.location_type, payment_method: paymentMethod } });
     if (paymentMethod === 'insurance') {
       this.bus.emit({ type: 'insurance.pending', entity_type: 'lab_booking', entity_id: booking.id, patient_account_id: user.id, reason_code: data.insurance_provider || 'unknown_provider', meta: { docs: documents.length } }).catch(() => null);
     }
@@ -147,30 +149,38 @@ export class LabsService {
     if (!b) throw new NotFoundException();
     if (b.patient_id !== user.id && user.role !== 'admin') throw new NotFoundException();
     if ([LabBookingState.REPORTED, LabBookingState.CANCELLED].includes(b.state)) return b.toObject();
-    b.state_history.push({ from: b.state, to: LabBookingState.CANCELLED, by_user_id: user.id, by_role: user.role, at: new Date() });
-    b.state = LabBookingState.CANCELLED;
-    await b.save();
-    this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: b.state, tracking_id: b.tracking_id });
-    this.events.emit('lab.booking_cancelled', { booking_id: b.id, patient_id: b.patient_id });
-    this.bus.emit({ type: 'booking.cancelled', entity_type: 'lab_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason_code: 'user_cancelled' }).catch(() => null);
-    return b.toObject();
+    return await this.engine.apply({
+      kind: 'lab', entity_id: b.id, from_domain: b.state, to_domain: LabBookingState.CANCELLED,
+      actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason: 'user_cancelled',
+      mutate: async () => {
+        b.state_history.push({ from: b.state, to: LabBookingState.CANCELLED, by_user_id: user.id, by_role: user.role, at: new Date() });
+        b.state = LabBookingState.CANCELLED;
+        await b.save();
+        this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: b.state, tracking_id: b.tracking_id });
+        this.events.emit('lab.booking_cancelled', { booking_id: b.id, patient_id: b.patient_id });
+        return b.toObject();
+      },
+    });
   }
 
-  /** Provider/Admin only \u2014 transition lab booking through lifecycle. */
+  /** Provider/Admin only — transition lab booking through lifecycle. */
   async transition(id: string, to: LabBookingState, user: any, note?: string) {
     if (!['admin', 'lab', 'hospital'].includes(user.role)) throw new ForbiddenException('admin/lab only');
     const b = await this.bkgModel.findOne({ id });
     if (!b) throw new NotFoundException();
     const allowed = LAB_BOOKING_TRANSITIONS[b.state] || [];
-    if (!allowed.includes(to)) throw new BadRequestException(`invalid transition ${b.state} \u2192 ${to}`);
-    b.state_history.push({ from: b.state, to, by_user_id: user.id, by_role: user.role, at: new Date(), note });
-    b.state = to;
-    await b.save();
-    this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: to, tracking_id: b.tracking_id });
-    const typeMap: Record<string, string> = { confirmed: 'booking.confirmed', sample_collected: 'home_visit.assigned', reported: 'booking.completed', cancelled: 'booking.cancelled' };
-    const t = typeMap[String(to)] || 'booking.state_changed';
-    this.bus.emit({ type: t, entity_type: 'lab_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason_code: note, meta: { state: to } }).catch(() => null);
-    return b.toObject();
+    if (!allowed.includes(to)) throw new BadRequestException(`invalid transition ${b.state} → ${to}`);
+    return await this.engine.apply({
+      kind: 'lab', entity_id: b.id, from_domain: b.state, to_domain: to,
+      actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason: note,
+      mutate: async () => {
+        b.state_history.push({ from: b.state, to, by_user_id: user.id, by_role: user.role, at: new Date(), note });
+        b.state = to;
+        await b.save();
+        this.events.emit('lab.booking_state_changed', { booking_id: b.id, patient_id: b.patient_id, state: to, tracking_id: b.tracking_id });
+        return b.toObject();
+      },
+    });
   }
 
   /** Provider/Admin list bookings for inbox. */

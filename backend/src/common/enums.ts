@@ -221,6 +221,35 @@ export const EMERGENCY_TRANSITIONS: Record<EmergencyState, EmergencyState[]> = {
   [EmergencyState.CLOSED]: [],
 };
 
+/* ============================================================================
+ * UNIFIED SERVICE LIFECYCLE — single source of truth for ALL domains.
+ * Every booking (pharmacy / lab / radiology / nursing / consultation) flows
+ * through these 7 states. Domains keep their richer internal states for
+ * persistence backwards-compatibility, but the WorkflowRuntimeEngine maps
+ * them to ServiceState before validation and event emission.
+ * ============================================================================ */
+export enum ServiceState {
+  REQUESTED = 'REQUESTED',
+  MATCHING = 'MATCHING',
+  ASSIGNED = 'ASSIGNED',
+  CONFIRMED = 'CONFIRMED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+}
+
+export const UNIFIED_TRANSITIONS: Record<ServiceState, ServiceState[]> = {
+  [ServiceState.REQUESTED]: [ServiceState.MATCHING, ServiceState.ASSIGNED, ServiceState.CANCELLED],
+  [ServiceState.MATCHING]:  [ServiceState.ASSIGNED, ServiceState.REQUESTED, ServiceState.CANCELLED],
+  [ServiceState.ASSIGNED]:  [ServiceState.CONFIRMED, ServiceState.IN_PROGRESS, ServiceState.CANCELLED],
+  [ServiceState.CONFIRMED]: [ServiceState.IN_PROGRESS, ServiceState.CANCELLED],
+  [ServiceState.IN_PROGRESS]: [ServiceState.COMPLETED, ServiceState.CANCELLED],
+  [ServiceState.COMPLETED]: [],
+  [ServiceState.CANCELLED]: [],
+};
+
+export type ServiceDomain = 'pharmacy' | 'lab' | 'radiology' | 'nursing' | 'consultation';
+
 export const PRESCRIPTION_TRANSITIONS: Record<PrescriptionState, PrescriptionState[]> = {
   [PrescriptionState.CREATED_BY_DOCTOR]: [PrescriptionState.SENT_TO_PHARMACY, PrescriptionState.ARCHIVED],
   [PrescriptionState.SENT_TO_PHARMACY]: [

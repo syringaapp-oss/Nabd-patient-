@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { HomeCareService, HomeCareBooking, HomeCareBookingState } from '../../schemas/home-care.schema';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 
 @Injectable()
 export class HomeCareSvc {
@@ -10,6 +11,7 @@ export class HomeCareSvc {
     @InjectModel('HomeCareService') private readonly svcModel: Model<HomeCareService>,
     @InjectModel('HomeCareBooking') private readonly bkgModel: Model<HomeCareBooking>,
     private readonly events: EventEmitter2,
+    private readonly engine: WorkflowEngineService,
   ) {}
 
   async list(opts: { category?: string; search?: string; duration?: string }) {
@@ -63,6 +65,7 @@ export class HomeCareSvc {
       sessions_count: sessions,
     });
     this.events.emit('homecare.booking_created', { booking_id: booking.id, patient_id: user.id });
+    await this.engine.announceCreated({ kind: 'nursing', entity_id: booking.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, meta: { service_id: svc.id, total, sessions } });
     return booking.toObject();
   }
 
@@ -82,10 +85,33 @@ export class HomeCareSvc {
     if (!b) throw new NotFoundException();
     if (b.patient_id !== user.id && user.role !== 'admin') throw new NotFoundException();
     if ([HomeCareBookingState.COMPLETED, HomeCareBookingState.CANCELLED].includes(b.state)) return b.toObject();
-    b.state_history.push({ from: b.state, to: HomeCareBookingState.CANCELLED, by_user_id: user.id, at: new Date() });
-    b.state = HomeCareBookingState.CANCELLED;
-    await b.save();
-    this.events.emit('homecare.booking_cancelled', { booking_id: b.id });
-    return b.toObject();
+    return await this.engine.apply({
+      kind: 'nursing', entity_id: b.id, from_domain: b.state, to_domain: HomeCareBookingState.CANCELLED,
+      actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason: 'user_cancelled',
+      mutate: async () => {
+        b.state_history.push({ from: b.state, to: HomeCareBookingState.CANCELLED, by_user_id: user.id, at: new Date() });
+        b.state = HomeCareBookingState.CANCELLED;
+        await b.save();
+        this.events.emit('homecare.booking_cancelled', { booking_id: b.id });
+        return b.toObject();
+      },
+    });
+  }
+
+  /** Provider/Admin transition. */
+  async transition(id: string, to: HomeCareBookingState, user: any, note?: string) {
+    const b = await this.bkgModel.findOne({ id });
+    if (!b) throw new NotFoundException();
+    return await this.engine.apply({
+      kind: 'nursing', entity_id: b.id, from_domain: b.state, to_domain: to,
+      actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason: note,
+      mutate: async () => {
+        b.state_history.push({ from: b.state, to, by_user_id: user.id, at: new Date(), note });
+        b.state = to;
+        await b.save();
+        this.events.emit('homecare.booking_state_changed', { booking_id: b.id, state: to });
+        return b.toObject();
+      },
+    });
   }
 }

@@ -5,12 +5,16 @@ import { HomeCareController } from './home-care.controller';
 import { HomeCareSvc } from './home-care.service';
 import { HomeCareServiceSchema, HomeCareBookingSchema, HomeCareService as HomeCareServiceClass } from '../../schemas/home-care.schema';
 import { HOME_CARE_SEED } from './home-care.seed';
+import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
 
 @Module({
-  imports: [MongooseModule.forFeature([
-    { name: 'HomeCareService', schema: HomeCareServiceSchema },
-    { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
-  ])],
+  imports: [
+    WorkflowEngineModule,
+    MongooseModule.forFeature([
+      { name: 'HomeCareService', schema: HomeCareServiceSchema },
+      { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
+    ]),
+  ],
   controllers: [HomeCareController],
   providers: [HomeCareSvc],
   exports: [HomeCareSvc],

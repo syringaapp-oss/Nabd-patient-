@@ -1,123 +1,121 @@
 /**
- * UNIFIED SERVICE LIFECYCLE ENGINE
- *
- * Single source of truth for all service state transitions across:
- *   pharmacy, labs, radiology, nursing/home-care, consultation/doctor.
- *
- * Each domain module continues to own its persistence (no destructive
- * migration), but every transition is now funneled through `WorkflowEngineService`
- * which:
- *   - validates the transition against the global lifecycle graph
- *   - maps the domain-specific state to the universal lifecycle state
- *   - emits a normalized `service.*` event
- *   - records a state_history entry with actor + reason
- *   - applies rollback safety on failure
- *
- * Universal lifecycle (the contract every domain MUST follow):
- *   REQUESTED → MATCHING → ASSIGNED → CONFIRMED → IN_PROGRESS → COMPLETED
- *                                                  ↓
- *                                              CANCELLED  (terminal from any non-terminal state)
+ * ╔══════════════════════════════════════════════════════════════════════╗
+ * ║              UNIFIED WORKFLOW RUNTIME ENGINE                         ║
+ * ║              SINGLE SOURCE OF TRUTH FOR ALL DOMAINS                  ║
+ * ╠══════════════════════════════════════════════════════════════════════╣
+ * ║   Universal Lifecycle (the ONE law every domain follows):            ║
+ * ║                                                                      ║
+ * ║   REQUESTED → MATCHING → ASSIGNED → CONFIRMED → IN_PROGRESS          ║
+ * ║                                                  → COMPLETED         ║
+ * ║                                                  → CANCELLED         ║
+ * ║                                                                      ║
+ * ║   Domains (pharmacy, lab, radiology, nursing, consultation) own      ║
+ * ║   only their persistence + side-effects. Every state transition      ║
+ * ║   MUST be funneled through `WorkflowRuntimeEngine.apply(...)`.       ║
+ * ╚══════════════════════════════════════════════════════════════════════╝
  */
-import { Module, Injectable, BadRequestException, Controller, Get, UseGuards } from '@nestjs/common';
+import {
+  Module, Injectable, BadRequestException, Controller, Get, Post, Body, Query, UseGuards,
+} from '@nestjs/common';
 import { InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { JwtAuthGuard, Roles } from '../../common/auth.guard';
-import { UserRole } from '../../common/enums';
+import { JwtAuthGuard, Roles, Public } from '../../common/auth.guard';
+import {
+  UserRole, ProviderStatus,
+  ServiceState, ServiceDomain, UNIFIED_TRANSITIONS,
+} from '../../common/enums';
 import { Order, OrderDocument, OrderSchema } from '../../schemas/order.schema';
-import { LabBooking, LabBookingSchema, LabBookingState } from '../../schemas/lab.schema';
-import { RadiologyBooking, RadiologyBookingSchema, RadiologyBookingState } from '../../schemas/radiology.schema';
+import { LabBooking, LabBookingSchema } from '../../schemas/lab.schema';
+import { RadiologyBooking, RadiologyBookingSchema } from '../../schemas/radiology.schema';
 import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-profile.schema';
-import { ProviderStatus } from '../../common/enums';
 import { EventBusService } from '../events/event-bus.service';
 
-export type UniversalState =
-  | 'REQUESTED'
-  | 'MATCHING'
-  | 'ASSIGNED'
-  | 'CONFIRMED'
-  | 'IN_PROGRESS'
-  | 'COMPLETED'
-  | 'CANCELLED';
-
-export type DomainKind = 'pharmacy' | 'lab' | 'radiology' | 'nursing' | 'consultation';
-
-/** Allowed forward transitions in the universal lifecycle. */
-export const UNIVERSAL_TRANSITIONS: Record<UniversalState, UniversalState[]> = {
-  REQUESTED: ['MATCHING', 'ASSIGNED', 'CANCELLED'],
-  MATCHING: ['ASSIGNED', 'CANCELLED'],
-  ASSIGNED: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['IN_PROGRESS', 'CANCELLED'],
-  IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
-  COMPLETED: [],
-  CANCELLED: [],
-};
-
-/** Mapping of domain states → universal lifecycle state. */
-export const STATE_MAP: Record<DomainKind, Record<string, UniversalState>> = {
+/* ──────────────────────────────────────────────────────────────────────
+ *   DOMAIN-STATE → UNIVERSAL-STATE MAP (the ONLY place mapping exists)
+ * ────────────────────────────────────────────────────────────────────── */
+export const STATE_MAP: Record<ServiceDomain, Record<string, ServiceState>> = {
   pharmacy: {
-    CREATED: 'REQUESTED',
-    BROADCAST: 'MATCHING',
-    PHARMACY_BROADCAST: 'MATCHING',
-    PHARMACY_RECEIVED: 'ASSIGNED',
-    PHARMACY_ACCEPTED: 'CONFIRMED',
-    PHARMACY_PROCESSING: 'IN_PROGRESS',
-    READY_FOR_PICKUP: 'IN_PROGRESS',
-    OUT_FOR_DELIVERY: 'IN_PROGRESS',
-    DELIVERED: 'COMPLETED',
-    COMPLETED: 'COMPLETED',
-    CANCELLED: 'CANCELLED',
+    CREATED: ServiceState.REQUESTED,
+    VALIDATED: ServiceState.REQUESTED,
+    BROADCAST: ServiceState.MATCHING,
+    PHARMACY_BROADCAST: ServiceState.MATCHING,
+    ESCALATED_TO_ADMIN: ServiceState.MATCHING,
+    PHARMACY_RECEIVED: ServiceState.ASSIGNED,
+    ACCEPTED: ServiceState.CONFIRMED,
+    PHARMACY_ACCEPTED: ServiceState.CONFIRMED,
+    REJECTED: ServiceState.CANCELLED,
+    PARTIALLY_FULFILLED: ServiceState.IN_PROGRESS,
+    PREPARING: ServiceState.IN_PROGRESS,
+    PHARMACY_PROCESSING: ServiceState.IN_PROGRESS,
+    READY_FOR_PICKUP: ServiceState.IN_PROGRESS,
+    READY_FOR_DISPATCH: ServiceState.IN_PROGRESS,
+    ASSIGNED_TO_DELIVERY: ServiceState.IN_PROGRESS,
+    OUT_FOR_DELIVERY: ServiceState.IN_PROGRESS,
+    DELIVERED: ServiceState.COMPLETED,
+    COMPLETED: ServiceState.COMPLETED,
+    CANCELLED: ServiceState.CANCELLED,
   },
   lab: {
-    CREATED: 'REQUESTED',
-    PENDING_PAYMENT: 'REQUESTED',
-    CONFIRMED: 'CONFIRMED',
-    SCHEDULED: 'CONFIRMED',
-    SAMPLE_COLLECTED: 'IN_PROGRESS',
-    PROCESSING: 'IN_PROGRESS',
-    REPORTED: 'COMPLETED',
-    REPORT_READY: 'COMPLETED',
-    CANCELLED: 'CANCELLED',
+    CREATED: ServiceState.REQUESTED,
+    PENDING_PAYMENT: ServiceState.REQUESTED,
+    CONFIRMED: ServiceState.CONFIRMED,
+    SCHEDULED: ServiceState.CONFIRMED,
+    SAMPLE_COLLECTED: ServiceState.IN_PROGRESS,
+    PROCESSING: ServiceState.IN_PROGRESS,
+    IN_LAB: ServiceState.IN_PROGRESS,
+    RESULT_READY: ServiceState.IN_PROGRESS,
+    REPORTED: ServiceState.COMPLETED,
+    REPORT_READY: ServiceState.COMPLETED,
+    CANCELLED: ServiceState.CANCELLED,
   },
   radiology: {
-    CREATED: 'REQUESTED',
-    PENDING_PAYMENT: 'REQUESTED',
-    CONFIRMED: 'CONFIRMED',
-    SCHEDULED: 'CONFIRMED',
-    IN_PROGRESS: 'IN_PROGRESS',
-    IMAGING_DONE: 'IN_PROGRESS',
-    REPORT_PUBLISHED: 'COMPLETED',
-    COMPLETED: 'COMPLETED',
-    CANCELLED: 'CANCELLED',
+    PENDING: ServiceState.REQUESTED,
+    CREATED: ServiceState.REQUESTED,
+    PENDING_PAYMENT: ServiceState.REQUESTED,
+    CONFIRMED: ServiceState.CONFIRMED,
+    SCHEDULED: ServiceState.CONFIRMED,
+    IN_PROGRESS: ServiceState.IN_PROGRESS,
+    IMAGING_DONE: ServiceState.IN_PROGRESS,
+    REPORT_PUBLISHED: ServiceState.COMPLETED,
+    COMPLETED: ServiceState.COMPLETED,
+    CANCELLED: ServiceState.CANCELLED,
   },
   nursing: {
-    REQUESTED: 'REQUESTED',
-    BROADCASTING: 'MATCHING',
-    OFFERED: 'MATCHING',
-    ASSIGNED: 'ASSIGNED',
-    NURSE_CONFIRMED: 'CONFIRMED',
-    ON_THE_WAY: 'IN_PROGRESS',
-    IN_PROGRESS: 'IN_PROGRESS',
-    COMPLETED: 'COMPLETED',
-    CANCELLED: 'CANCELLED',
+    CREATED: ServiceState.REQUESTED,
+    REQUESTED: ServiceState.REQUESTED,
+    BROADCASTING: ServiceState.MATCHING,
+    OFFERED: ServiceState.MATCHING,
+    ASSIGNED: ServiceState.ASSIGNED,
+    NURSE_CONFIRMED: ServiceState.CONFIRMED,
+    CONFIRMED: ServiceState.CONFIRMED,
+    ON_THE_WAY: ServiceState.IN_PROGRESS,
+    IN_PROGRESS: ServiceState.IN_PROGRESS,
+    COMPLETED: ServiceState.COMPLETED,
+    CANCELLED: ServiceState.CANCELLED,
   },
   consultation: {
-    REQUESTED: 'REQUESTED',
-    PENDING: 'REQUESTED',
-    SCHEDULED: 'CONFIRMED',
-    CONFIRMED: 'CONFIRMED',
-    ASSIGNED: 'ASSIGNED',
-    IN_PROGRESS: 'IN_PROGRESS',
-    ONGOING: 'IN_PROGRESS',
-    COMPLETED: 'COMPLETED',
-    NO_SHOW: 'CANCELLED',
-    CANCELLED: 'CANCELLED',
+    PENDING: ServiceState.REQUESTED,
+    REQUESTED: ServiceState.REQUESTED,
+    RESCHEDULED: ServiceState.CONFIRMED,
+    SCHEDULED: ServiceState.CONFIRMED,
+    CONFIRMED: ServiceState.CONFIRMED,
+    ASSIGNED: ServiceState.ASSIGNED,
+    CHECKED_IN: ServiceState.IN_PROGRESS,
+    IN_PROGRESS: ServiceState.IN_PROGRESS,
+    ONGOING: ServiceState.IN_PROGRESS,
+    COMPLETED: ServiceState.COMPLETED,
+    NO_SHOW: ServiceState.CANCELLED,
+    CANCELLED: ServiceState.CANCELLED,
   },
 };
 
-export function toUniversal(kind: DomainKind, domainState: string): UniversalState {
-  return STATE_MAP[kind]?.[domainState] || 'REQUESTED';
+export function toUniversal(kind: ServiceDomain, domainState: string): ServiceState {
+  return STATE_MAP[kind]?.[String(domainState).toUpperCase()] || ServiceState.REQUESTED;
 }
 
+/* ──────────────────────────────────────────────────────────────────────
+ *   THE RUNTIME ENGINE
+ * ────────────────────────────────────────────────────────────────────── */
 @Injectable()
 export class WorkflowEngineService {
   constructor(
@@ -129,83 +127,85 @@ export class WorkflowEngineService {
   ) {}
 
   /**
-   * Validate a transition. Throws if invalid. Used by all domains BEFORE
-   * persisting their domain state mutation.
+   * Validate a transition under the universal lifecycle.
+   * Throws BadRequestException with a structured reason if invalid.
+   * Idempotent: from==to returns silently.
    */
-  validateTransition(kind: DomainKind, fromDomainState: string, toDomainState: string): { from: UniversalState; to: UniversalState } {
-    const from = toUniversal(kind, fromDomainState);
-    const to = toUniversal(kind, toDomainState);
-    if (from === to) return { from, to }; // idempotent
-    const allowed = UNIVERSAL_TRANSITIONS[from] || [];
+  validate(kind: ServiceDomain, fromDomain: string, toDomain: string): { from: ServiceState; to: ServiceState } {
+    const from = toUniversal(kind, fromDomain);
+    const to = toUniversal(kind, toDomain);
+    if (from === to) return { from, to };
+    const allowed = UNIFIED_TRANSITIONS[from] || [];
     if (!allowed.includes(to)) {
-      throw new BadRequestException(`invalid_transition: ${kind} ${fromDomainState}(${from}) → ${toDomainState}(${to})`);
+      throw new BadRequestException({
+        error: 'invalid_transition',
+        kind, from_domain: fromDomain, to_domain: toDomain,
+        from_universal: from, to_universal: to,
+        allowed_next: allowed,
+      });
     }
     return { from, to };
   }
 
-  /**
-   * Recorder for cross-domain consumers — emits the universal event AND
-   * writes to system_events. Caller still persists its own state_history.
-   */
-  async emitTransition(args: {
-    kind: DomainKind;
-    entity_id: string;
-    from_domain: string;
-    to_domain: string;
-    actor_account_id?: string;
-    actor_role?: string;
-    reason?: string;
-    meta?: any;
-  }) {
-    const { from, to } = this.validateTransition(args.kind, args.from_domain, args.to_domain);
-    const evtType = this.universalEvent(to);
-    await this.bus.emit({
-      type: evtType,
-      entity_type: this.entityType(args.kind),
-      entity_id: args.entity_id,
-      actor_account_id: args.actor_account_id,
-      actor_role: args.actor_role,
-      reason_code: args.reason,
-      meta: { kind: args.kind, from_universal: from, to_universal: to, from_domain: args.from_domain, to_domain: args.to_domain, ...args.meta },
-    } as any).catch(() => null);
-    return { from, to, event: evtType };
-  }
-
-  private universalEvent(to: UniversalState): string {
+  private universalEventType(to: ServiceState): string {
     return ({
-      REQUESTED: 'service.requested',
-      MATCHING: 'service.matched',
-      ASSIGNED: 'service.assigned',
-      CONFIRMED: 'service.confirmed',
-      IN_PROGRESS: 'service.started',
-      COMPLETED: 'service.completed',
-      CANCELLED: 'service.cancelled',
-    } as any)[to] as string;
+      [ServiceState.REQUESTED]: 'service.requested',
+      [ServiceState.MATCHING]: 'service.matched',
+      [ServiceState.ASSIGNED]: 'service.assigned',
+      [ServiceState.CONFIRMED]: 'service.confirmed',
+      [ServiceState.IN_PROGRESS]: 'service.started',
+      [ServiceState.COMPLETED]: 'service.completed',
+      [ServiceState.CANCELLED]: 'service.cancelled',
+    } as any)[to];
   }
 
-  private entityType(kind: DomainKind): string {
-    return ({ pharmacy: 'order', lab: 'lab_booking', radiology: 'radiology_booking', nursing: 'nursing_booking', consultation: 'appointment' } as any)[kind];
+  private entityType(kind: ServiceDomain): string {
+    return ({
+      pharmacy: 'order',
+      lab: 'lab_booking',
+      radiology: 'radiology_booking',
+      nursing: 'nursing_booking',
+      consultation: 'appointment',
+    } as any)[kind];
   }
 
   /**
-   * Generic transition wrapper with rollback safety. Performs the mutation
-   * inside a try/catch; if persistence fails, emits a `service.rollback`
-   * event so observers can react.
+   * THE ONE TRANSITION FUNCTION — validates, runs the mutation, emits the
+   * normalized `service.*` event, writes rollback event on failure.
+   * Every domain MUST use this for any non-creation state change.
    */
-  async transition<T>(args: {
-    kind: DomainKind;
+  async apply<T>(args: {
+    kind: ServiceDomain;
     entity_id: string;
     from_domain: string;
     to_domain: string;
     actor_account_id?: string;
     actor_role?: string;
     reason?: string;
+    patient_account_id?: string;
+    meta?: any;
     mutate: () => Promise<T>;
   }): Promise<T> {
-    const map = this.validateTransition(args.kind, args.from_domain, args.to_domain);
+    const map = this.validate(args.kind, args.from_domain, args.to_domain);
     try {
       const result = await args.mutate();
-      this.emitTransition(args).catch(() => null);
+      this.bus.emit({
+        type: this.universalEventType(map.to),
+        entity_type: this.entityType(args.kind),
+        entity_id: args.entity_id,
+        actor_account_id: args.actor_account_id,
+        actor_role: args.actor_role,
+        patient_account_id: args.patient_account_id,
+        reason_code: args.reason,
+        meta: {
+          kind: args.kind,
+          from_universal: map.from,
+          to_universal: map.to,
+          from_domain: args.from_domain,
+          to_domain: args.to_domain,
+          ...args.meta,
+        },
+      } as any).catch(() => null);
       return result;
     } catch (err: any) {
       await this.bus.emit({
@@ -214,18 +214,49 @@ export class WorkflowEngineService {
         entity_id: args.entity_id,
         actor_account_id: args.actor_account_id,
         actor_role: args.actor_role,
-        meta: { kind: args.kind, attempted_from: args.from_domain, attempted_to: args.to_domain, error: String(err?.message || err), universal_from: map.from, universal_to: map.to },
+        meta: {
+          kind: args.kind,
+          attempted_from: args.from_domain,
+          attempted_to: args.to_domain,
+          error: String(err?.message || err),
+          universal_from: map.from,
+          universal_to: map.to,
+        },
       } as any).catch(() => null);
       throw err;
     }
   }
 
   /**
-   * PROVIDER MATCHING ENGINE — composite scoring.
-   * score = capability_match*40 + insurance*20 + availability*25 + distance*15
+   * Birth event — domains call this once at creation time so every new
+   * booking carries the universal `service.requested` signal.
    */
+  async announceCreated(args: {
+    kind: ServiceDomain;
+    entity_id: string;
+    actor_account_id?: string;
+    actor_role?: string;
+    patient_account_id?: string;
+    meta?: any;
+  }) {
+    this.bus.emit({
+      type: 'service.requested',
+      entity_type: this.entityType(args.kind),
+      entity_id: args.entity_id,
+      actor_account_id: args.actor_account_id,
+      actor_role: args.actor_role,
+      patient_account_id: args.patient_account_id,
+      meta: { kind: args.kind, to_universal: ServiceState.REQUESTED, ...(args.meta || {}) },
+    } as any).catch(() => null);
+  }
+
+  /* ──────────────────────────────────────────────────────────────────
+   *   PROVIDER MATCHING ENGINE
+   *   composite score = capability_match*40 + insurance*20
+   *                   + availability*25 + distance*15
+   * ────────────────────────────────────────────────────────────────── */
   async rankProviders(criteria: {
-    kind: DomainKind;
+    kind: ServiceDomain;
     service_keys?: string[];
     service_ids?: string[];
     specialty?: string;
@@ -235,8 +266,9 @@ export class WorkflowEngineService {
     location?: { lat: number; lng: number };
     max_results?: number;
   }) {
-    const typeMap: Record<DomainKind, string | null> = {
-      pharmacy: 'pharmacy', lab: 'lab', radiology: 'radiology', nursing: 'home_care', consultation: 'doctor',
+    const typeMap: Record<ServiceDomain, string | null> = {
+      pharmacy: 'pharmacy', lab: 'lab', radiology: 'radiology',
+      nursing: 'home_care', consultation: 'doctor',
     };
     const ptype = typeMap[criteria.kind];
     const filter: any = { status: ProviderStatus.ACTIVE };
@@ -245,40 +277,66 @@ export class WorkflowEngineService {
     if (criteria.city) filter.city = criteria.city;
     if (criteria.insurance) filter.accepted_insurance = criteria.insurance;
 
-    const candidates: any[] = await this.providers.find(filter, { _id: 0, __v: 0, license_documents: 0 }).limit(120).lean();
+    const candidates: any[] = await this.providers
+      .find(filter, { _id: 0, __v: 0, license_documents: 0 })
+      .limit(120)
+      .lean();
 
     const scored = candidates.map((p: any) => {
-      // 1) Capability match (40)
-      let cap = 0; const totalCriteria = (criteria.service_keys?.length || 0) + (criteria.service_ids?.length || 0) + (criteria.specialty ? 1 : 0) || 1;
+      // 1) Capability match (max 40 pts)
+      const totalCriteria =
+        (criteria.service_keys?.length || 0) +
+        (criteria.service_ids?.length || 0) +
+        (criteria.specialty ? 1 : 0) || 1;
       let matched = 0;
       if (criteria.specialty) {
-        if (p.specialty?.toLowerCase().includes(criteria.specialty.toLowerCase())) matched++;
-        if ((p.sub_specialties || []).some((s: string) => s.toLowerCase().includes(criteria.specialty!.toLowerCase()))) matched++;
+        const sp = criteria.specialty.toLowerCase();
+        if (p.specialty?.toLowerCase().includes(sp)) matched++;
+        if ((p.sub_specialties || []).some((s: string) => s.toLowerCase().includes(sp))) matched++;
       }
       for (const k of criteria.service_keys || []) {
-        if ((p.nursing_services || []).some((ns: any) => ns.key === k)) matched++;
-        if ((p.test_categories || []).some((tc: string) => tc.toLowerCase().includes(k.toLowerCase()))) matched++;
-        if ((p.equipment_list || []).some((eq: string) => eq.toLowerCase().includes(k.toLowerCase()))) matched++;
+        const kl = k.toLowerCase();
+        if ((p.nursing_services || []).some((ns: any) => (ns.key || '').toLowerCase() === kl)) matched++;
+        if ((p.test_categories || []).some((tc: string) => tc.toLowerCase().includes(kl))) matched++;
+        if ((p.equipment_list || []).some((eq: string) => eq.toLowerCase().includes(kl))) matched++;
       }
-      cap = Math.min(40, (matched / totalCriteria) * 40);
+      const cap = Math.min(40, (matched / totalCriteria) * 40);
 
-      // 2) Insurance (20)
-      const ins = criteria.insurance && (p.accepted_insurance || []).includes(criteria.insurance) ? 20 : (p.accepts_insurance ? 8 : 0);
+      // 2) Insurance match (max 20 pts)
+      const ins = criteria.insurance && (p.accepted_insurance || []).includes(criteria.insurance)
+        ? 20
+        : (p.accepts_insurance ? 8 : 0);
 
-      // 3) Availability (25) — providers marked online + has working hours
-      const avail = (p.is_online !== false ? 15 : 5) + ((p.working_hours && Object.keys(p.working_hours).length) ? 10 : 0);
+      // 3) Availability (max 25 pts)
+      const avail = Math.min(
+        25,
+        (p.is_online !== false ? 15 : 5) +
+        ((p.working_hours && Object.keys(p.working_hours).length) ? 10 : 0),
+      );
 
-      // 4) Distance (15) — if location provided, use coverage_radius_km as inverse proximity proxy
+      // 4) Distance via Haversine (max 15 pts)
       let dist = 0;
+      let km: number | null = null;
       if (criteria.location && p.location?.lat && p.location?.lng) {
-        const km = haversine(criteria.location.lat, criteria.location.lng, p.location.lat, p.location.lng);
-        if (km <= (p.coverage_radius_km || 10)) dist = Math.max(0, 15 - km * 0.3);
+        km = haversine(criteria.location.lat, criteria.location.lng, p.location.lat, p.location.lng);
+        const radius = p.coverage_radius_km || 10;
+        if (km <= radius) dist = Math.max(0, 15 - km * (15 / Math.max(1, radius)));
       } else {
         dist = 7; // unknown distance default
       }
 
-      const score = Math.round(cap + ins + Math.min(25, avail) + dist);
-      return { ...p, _score: { total: score, capability: Math.round(cap), insurance: ins, availability: Math.min(25, avail), distance: Math.round(dist) } };
+      const total = Math.round(cap + ins + avail + dist);
+      return {
+        ...p,
+        distance_km: km !== null ? Math.round(km * 10) / 10 : null,
+        _score: {
+          total,
+          capability: Math.round(cap),
+          insurance: ins,
+          availability: avail,
+          distance: Math.round(dist),
+        },
+      };
     });
 
     scored.sort((a, b) => b._score.total - a._score.total);
@@ -286,13 +344,13 @@ export class WorkflowEngineService {
   }
 
   /**
-   * BOOKING ORCHESTRATOR — single entry point.
-   * Decides routing per kind + emits unified events. Caller still persists
-   * via the domain service of choice; orchestrator returns the matched
-   * provider + universal state stream.
+   * BOOKING ORCHESTRATOR — single entry-point used by the unified-bookings
+   * orchestrator. Emits REQUESTED + MATCHING events and returns ranked
+   * providers ready for ASSIGNED. The caller is responsible for persisting
+   * the domain entity once a provider is selected.
    */
   async orchestrate(args: {
-    kind: DomainKind;
+    kind: ServiceDomain;
     patient_account_id: string;
     service_keys?: string[];
     service_ids?: string[];
@@ -300,42 +358,98 @@ export class WorkflowEngineService {
     insurance?: string;
     home_visit?: boolean;
     city?: string;
+    location?: { lat: number; lng: number };
   }) {
-    // 1. REQUESTED event
     const trace_id = `${args.kind}-${args.patient_account_id.slice(0, 6)}-${Date.now()}`;
-    await this.bus.emit({ type: 'service.requested', entity_type: 'orchestration', entity_id: trace_id, actor_account_id: args.patient_account_id, actor_role: 'patient', meta: { ...args } } as any).catch(() => null);
+    await this.bus.emit({
+      type: 'service.requested',
+      entity_type: 'orchestration',
+      entity_id: trace_id,
+      actor_account_id: args.patient_account_id,
+      actor_role: 'patient',
+      meta: { ...args, to_universal: ServiceState.REQUESTED },
+    } as any).catch(() => null);
+    await this.bus.emit({
+      type: 'service.matched',
+      entity_type: 'orchestration',
+      entity_id: trace_id,
+      actor_role: 'system',
+      meta: { kind: args.kind, to_universal: ServiceState.MATCHING },
+    } as any).catch(() => null);
+    const ranked = await this.rankProviders(args);
+    return { trace_id, providers: ranked, universal_state: ServiceState.MATCHING };
+  }
 
-    // 2. MATCHING phase
-    await this.bus.emit({ type: 'service.matched', entity_type: 'orchestration', entity_id: trace_id, actor_role: 'system', meta: { kind: args.kind } } as any).catch(() => null);
-    const ranked = await this.rankProviders({ kind: args.kind, service_keys: args.service_keys, service_ids: args.service_ids, specialty: args.specialty, insurance: args.insurance, home_visit: args.home_visit, city: args.city });
-
-    return { trace_id, providers: ranked, universal_state: 'MATCHING' as UniversalState };
+  /**
+   * Convenience: turn a list of domain entities into a universal-state
+   * stream for timelines.
+   */
+  toUniversalView(kind: ServiceDomain, domainState: string): ServiceState {
+    return toUniversal(kind, domainState);
   }
 }
 
-/**
- * Read-only diagnostic controller (admin) — exposes the lifecycle graph and
- * state map so frontends/docs can render the universal contract.
- */
+/* ──────────────────────────────────────────────────────────────────────
+ *   PUBLIC ENGINE API
+ * ────────────────────────────────────────────────────────────────────── */
 @Controller('workflow')
-@UseGuards(JwtAuthGuard)
-@Roles(UserRole.ADMIN)
 export class WorkflowController {
   constructor(private engine: WorkflowEngineService) {}
-  @Get('lifecycle') lifecycle() {
+
+  /** Anyone can read the contract — used by docs + clients. */
+  @Public() @Get('lifecycle')
+  lifecycle() {
     return {
-      states: Object.keys(UNIVERSAL_TRANSITIONS),
-      transitions: UNIVERSAL_TRANSITIONS,
+      states: Object.values(ServiceState),
+      transitions: UNIFIED_TRANSITIONS,
       kind_state_map: STATE_MAP,
-      events: ['service.requested', 'service.matched', 'service.assigned', 'service.confirmed', 'service.started', 'service.completed', 'service.cancelled', 'service.rollback'],
+      events: [
+        'service.requested',
+        'service.matched',
+        'service.assigned',
+        'service.confirmed',
+        'service.started',
+        'service.completed',
+        'service.cancelled',
+        'service.rollback',
+      ],
     };
+  }
+
+  /** Project any domain state to the universal lifecycle. */
+  @Public() @Get('universal')
+  universal(@Query('kind') kind: ServiceDomain, @Query('state') state: string) {
+    return { kind, domain_state: state, universal_state: toUniversal(kind, state) };
+  }
+
+  /** Provider matching endpoint — frontends call this for smart match. */
+  @UseGuards(JwtAuthGuard) @Post('match')
+  match(@Body() b: any) {
+    return this.engine.rankProviders({
+      kind: b.kind,
+      service_keys: b.service_keys,
+      service_ids: b.service_ids,
+      specialty: b.specialty,
+      insurance: b.insurance,
+      home_visit: b.home_visit,
+      city: b.city,
+      location: b.location,
+      max_results: b.max_results,
+    });
+  }
+
+  /** Admin-only diagnostic — dump full state map for debugging. */
+  @UseGuards(JwtAuthGuard) @Roles(UserRole.ADMIN) @Get('debug/state-map')
+  debug() {
+    return STATE_MAP;
   }
 }
 
 function haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const toRad = (d: number) => (d * Math.PI) / 180;
   const R = 6371;
-  const dLat = toRad(lat2 - lat1); const dLon = toRad(lon2 - lon1);
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }

@@ -5,6 +5,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Appointment, AppointmentDocument, APPT_STATES, APPT_TRANSITIONS, ApptState, ServiceType } from '../../schemas/appointment.schema';
 import { ProviderProfile, ProviderProfileDocument } from '../../schemas/provider-profile.schema';
 import { UserRole, ProviderType, ProviderStatus } from '../../common/enums';
+import { WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 
 /**
  * Appointment lifecycle service.
@@ -19,6 +20,7 @@ export class AppointmentsService {
     @InjectModel(Appointment.name) private apptModel: Model<AppointmentDocument>,
     @InjectModel(ProviderProfile.name) private providerModel: Model<ProviderProfileDocument>,
     private events: EventEmitter2,
+    private engine: WorkflowEngineService,
   ) {}
 
   /** ===== Create ===== */
@@ -83,6 +85,7 @@ export class AppointmentsService {
       });
 
       // Auto-confirm for MVP (instant booking) — patient sees CONFIRMED immediately.
+      await this.engine.announceCreated({ kind: 'consultation', entity_id: appt.id, actor_account_id: user.id, actor_role: 'patient', patient_account_id: user.id, meta: { doctor_id: doctor.id, service_type: body.service_type, slot_start: slotStart, price } });
       await this.transition(appt.id, APPT_STATES.CONFIRMED, { id: 'system', role: 'system' }, 'auto-confirmed');
       const refreshed = await this.apptModel.findOne({ id: appt.id }, { _id: 0, __v: 0 });
       this.events.emit('appointment.created', { id: appt.id, patient_id: user.id, doctor_id: doctor.id });
@@ -130,13 +133,19 @@ export class AppointmentsService {
     if (!allowed.includes(to)) {
       throw new BadRequestException(`Invalid transition ${appt.status} → ${to}`);
     }
-    appt.status = to;
-    appt.state_history.push({ state: to, at: new Date(), by_user_id: actor.id, by_role: actor.role, note });
-    if (to === APPT_STATES.CONFIRMED) appt.confirmed_at = new Date();
-    if (to === APPT_STATES.COMPLETED) appt.completed_at = new Date();
-    await appt.save();
-    this.events.emit(`appointment.${to.toLowerCase()}`, { id, actor: actor.id });
-    return appt.toObject();
+    return await this.engine.apply({
+      kind: 'consultation', entity_id: appt.id, from_domain: appt.status, to_domain: to,
+      actor_account_id: actor.id, actor_role: actor.role, patient_account_id: appt.patient_id, reason: note,
+      mutate: async () => {
+        appt.status = to;
+        appt.state_history.push({ state: to, at: new Date(), by_user_id: actor.id, by_role: actor.role, note });
+        if (to === APPT_STATES.CONFIRMED) appt.confirmed_at = new Date();
+        if (to === APPT_STATES.COMPLETED) appt.completed_at = new Date();
+        await appt.save();
+        this.events.emit(`appointment.${to.toLowerCase()}`, { id, actor: actor.id });
+        return appt.toObject();
+      },
+    });
   }
 
   // High-level commands

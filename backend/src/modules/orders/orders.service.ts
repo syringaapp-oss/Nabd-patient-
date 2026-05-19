@@ -8,6 +8,7 @@ import { Delivery, DeliveryDocument } from '../../schemas/delivery.schema';
 import { OrderState, ORDER_TRANSITIONS, UserRole, DeliveryState } from '../../common/enums';
 import { EVENTS } from '../../common/events';
 import { DispatchService } from './dispatch.service';
+import { WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 
 @Injectable()
 export class OrdersService {
@@ -17,6 +18,7 @@ export class OrdersService {
     @InjectModel(Delivery.name) private delModel: Model<DeliveryDocument>,
     private events: EventEmitter2,
     private dispatchSvc: DispatchService,
+    private engine: WorkflowEngineService,
   ) {}
 
   // ============ CREATE ============
@@ -90,6 +92,7 @@ export class OrdersService {
     order.total = order.subtotal + delivery_fee;
     await order.save();
     this.events.emit(EVENTS.ORDER_CREATED, { order_id: order.id, patient_id: patient.id });
+    await this.engine.announceCreated({ kind: 'pharmacy', entity_id: order.id, actor_account_id: patient.id, actor_role: 'patient', patient_account_id: patient.id, meta: { pharmacy_id: result.selected_pharmacy_id, items: items.length, total: order.total } });
 
     // 4. If no dispatch possible -> escalate
     if (!result.ok) {
@@ -157,35 +160,40 @@ export class OrdersService {
       throw new BadRequestException(`Invalid transition ${order.state} → ${to}`);
     }
     const from = order.state;
-    order.state = to;
-    order.state_history.push({ from, to, by_user_id: by.id, by_role: by.role, reason, at: new Date() } as any);
-    if (to === OrderState.REJECTED) {
-      order.rejection_reason = reason; order.rejected_by = by.id;
-      this.events.emit(EVENTS.ORDER_REJECTED, { order_id: order.id });
-      order.escalated = true;
-      order.state_history.push({ from: to, to: OrderState.ESCALATED_TO_ADMIN, by_user_id: 'system', by_role: 'system', reason: 'auto-escalate-on-reject', at: new Date() } as any);
-      order.state = OrderState.ESCALATED_TO_ADMIN;
-      this.events.emit(EVENTS.ORDER_ESCALATED, { order_id: order.id });
-    }
-    if (to === OrderState.READY_FOR_DISPATCH) {
-      const existingDel = await this.delModel.findOne({ order_id: order.id });
-      if (!existingDel) await this.delModel.create({ order_id: order.id, pharmacy_id: order.pharmacy_id, state: DeliveryState.UNASSIGNED });
-      this.events.emit(EVENTS.ORDER_READY, { order_id: order.id });
-    }
-    if (to === OrderState.ASSIGNED_TO_DELIVERY) this.events.emit(EVENTS.ORDER_ASSIGNED, { order_id: order.id });
-    if (to === OrderState.OUT_FOR_DELIVERY) this.events.emit(EVENTS.ORDER_OUT_FOR_DELIVERY, { order_id: order.id });
-    if (to === OrderState.DELIVERED) this.events.emit(EVENTS.ORDER_DELIVERED, { order_id: order.id });
-    if (to === OrderState.CANCELLED) this.events.emit(EVENTS.ORDER_CANCELLED, { order_id: order.id });
-    if (to === OrderState.ACCEPTED) {
-      this.events.emit(EVENTS.ORDER_ACCEPTED, { order_id: order.id });
-      // Decrement inventory at pharmacy on accept
-      if (order.pharmacy_id) await this.dispatchSvc.deductStock(order.pharmacy_id, order.items.map((it: any) => ({ medicine_id: it.medicine_id, qty: it.qty })));
-    }
-    if (to === OrderState.PREPARING) this.events.emit(EVENTS.ORDER_PREPARING, { order_id: order.id });
-    if (to === OrderState.PARTIALLY_FULFILLED) this.events.emit(EVENTS.ORDER_PARTIAL, { order_id: order.id });
-    if (to === OrderState.PHARMACY_RECEIVED) this.events.emit(EVENTS.ORDER_RECEIVED_BY_PHARMACY, { order_id: order.id });
-    await order.save();
-    return order.toObject();
+    return await this.engine.apply({
+      kind: 'pharmacy', entity_id: order.id, from_domain: from, to_domain: to,
+      actor_account_id: by.id, actor_role: by.role, patient_account_id: order.patient_id, reason,
+      mutate: async () => {
+        order.state = to;
+        order.state_history.push({ from, to, by_user_id: by.id, by_role: by.role, reason, at: new Date() } as any);
+        if (to === OrderState.REJECTED) {
+          order.rejection_reason = reason; order.rejected_by = by.id;
+          this.events.emit(EVENTS.ORDER_REJECTED, { order_id: order.id });
+          order.escalated = true;
+          order.state_history.push({ from: to, to: OrderState.ESCALATED_TO_ADMIN, by_user_id: 'system', by_role: 'system', reason: 'auto-escalate-on-reject', at: new Date() } as any);
+          order.state = OrderState.ESCALATED_TO_ADMIN;
+          this.events.emit(EVENTS.ORDER_ESCALATED, { order_id: order.id });
+        }
+        if (to === OrderState.READY_FOR_DISPATCH) {
+          const existingDel = await this.delModel.findOne({ order_id: order.id });
+          if (!existingDel) await this.delModel.create({ order_id: order.id, pharmacy_id: order.pharmacy_id, state: DeliveryState.UNASSIGNED });
+          this.events.emit(EVENTS.ORDER_READY, { order_id: order.id });
+        }
+        if (to === OrderState.ASSIGNED_TO_DELIVERY) this.events.emit(EVENTS.ORDER_ASSIGNED, { order_id: order.id });
+        if (to === OrderState.OUT_FOR_DELIVERY) this.events.emit(EVENTS.ORDER_OUT_FOR_DELIVERY, { order_id: order.id });
+        if (to === OrderState.DELIVERED) this.events.emit(EVENTS.ORDER_DELIVERED, { order_id: order.id });
+        if (to === OrderState.CANCELLED) this.events.emit(EVENTS.ORDER_CANCELLED, { order_id: order.id });
+        if (to === OrderState.ACCEPTED) {
+          this.events.emit(EVENTS.ORDER_ACCEPTED, { order_id: order.id });
+          if (order.pharmacy_id) await this.dispatchSvc.deductStock(order.pharmacy_id, order.items.map((it: any) => ({ medicine_id: it.medicine_id, qty: it.qty })));
+        }
+        if (to === OrderState.PREPARING) this.events.emit(EVENTS.ORDER_PREPARING, { order_id: order.id });
+        if (to === OrderState.PARTIALLY_FULFILLED) this.events.emit(EVENTS.ORDER_PARTIAL, { order_id: order.id });
+        if (to === OrderState.PHARMACY_RECEIVED) this.events.emit(EVENTS.ORDER_RECEIVED_BY_PHARMACY, { order_id: order.id });
+        await order.save();
+        return order.toObject();
+      },
+    });
   }
 
   // ============ QUERIES ============
