@@ -71,4 +71,11 @@ export class ProvidersController {
   suspend(@Param('id') id: string, @CurrentUser() admin: any, @Body() body: { reason?: string }) {
     return this.svc.suspend(id, admin, body?.reason || '');
   }
+
+  /** Admin: seed sample lab/radiology/home_care/hospital providers (idempotent — skips existing). */
+  @Post('admin/seed-demo')
+  @Roles(UserRole.ADMIN)
+  seedDemo() {
+    return this.svc.seedDemoProviders();
+  }
 }

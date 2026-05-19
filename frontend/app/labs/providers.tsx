@@ -37,9 +37,11 @@ export default function LabsProvidersScreen() {
 
   const filtered = useMemo(() => {
     return providers.filter((p: any) => {
-      if (loc === 'home' && p.home_visit === false) return false;
-      if (pay === 'insurance' && Array.isArray(p.accepted_insurance) && p.accepted_insurance.length === 0) return false;
-      if (pay === 'insurance' && insurance && Array.isArray(p.accepted_insurance) && !p.accepted_insurance.includes(insurance)) return false;
+      const homeOk = p.home_visit_supported === true || p.home_visit === true;
+      if (loc === 'home' && !homeOk) return false;
+      const ins = Array.isArray(p.accepted_insurance) ? p.accepted_insurance : [];
+      if (pay === 'insurance' && ins.length === 0 && !p.accepts_insurance) return false;
+      if (pay === 'insurance' && insurance && ins.length > 0 && !ins.includes(insurance)) return false;
       return true;
     });
   }, [providers, loc, pay, insurance]);
@@ -112,14 +114,17 @@ export default function LabsProvidersScreen() {
                     {!!p.city && (
                       <View style={s.miniBadge}><MapPin color={Theme.textMuted} size={11} /><Text style={s.miniBadgeTxt}>{p.city}</Text></View>
                     )}
-                    {p.home_visit && (
-                      <View style={[s.miniBadge, { backgroundColor: Theme.successSoft }]}><Text style={[s.miniBadgeTxt, { color: Theme.success }]}>خدمة منزلية</Text></View>
+                    {(p.home_visit_supported || p.home_visit) && (
+                      <View style={[s.miniBadge, { backgroundColor: Theme.successSoft }]}><Home color={Theme.success} size={11} /><Text style={[s.miniBadgeTxt, { color: Theme.success }]}>خدمة منزلية</Text></View>
                     )}
                     {!!p.accepted_insurance?.length && (
                       <View style={[s.miniBadge, { backgroundColor: Theme.primarySoft }]}><Shield color={Theme.primary} size={11} /><Text style={[s.miniBadgeTxt, { color: Theme.primary }]}>{p.accepted_insurance.length} شركة تأمين</Text></View>
                     )}
+                    {!!p.reviews_count && (
+                      <Text style={[s.muted, { fontSize: 10 }]}>({p.reviews_count} تقييم)</Text>
+                    )}
                   </View>
-                  {!!p.address && <Text style={s.muted} numberOfLines={1}>{p.address}</Text>}
+                  {!!(p.address || p.district) && <Text style={s.muted} numberOfLines={1}>{p.district || p.address}</Text>}
                 </View>
                 <CheckCircle2 color={Theme.primary} size={22} />
               </TouchableOpacity>
