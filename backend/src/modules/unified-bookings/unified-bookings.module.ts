@@ -12,6 +12,7 @@ import { EventBusService } from '../events/event-bus.service';
 import { LabsService } from '../labs/labs.service';
 import { RadiologyOpsService } from '../radiology/radiology.service';
 import { CartService } from '../cart/cart.module';
+import { WorkflowEngineModule, WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 
 /**
  * UNIFIED BOOKING ORCHESTRATOR
@@ -33,6 +34,7 @@ export class UnifiedBookingsService {
     private labsSvc: LabsService,
     private radSvc: RadiologyOpsService,
     private cart: CartService,
+    private engine: WorkflowEngineService,
   ) {}
 
   private universalState(domain: string, state: string): 'created' | 'assigned' | 'in_progress' | 'completed' | 'cancelled' {
@@ -84,35 +86,51 @@ export class UnifiedBookingsService {
   }
 
   async cancelBooking(user: any, kind: string, id: string, reason: string) {
+    const domainKind: any = kind === 'pharmacy' ? 'pharmacy' : kind === 'lab' ? 'lab' : kind === 'radiology' ? 'radiology' : kind;
     if (kind === 'lab') {
       const b = await this.labs.findOne({ id, patient_id: user.id });
       if (!b) throw new NotFoundException();
       if ([LabBookingState.REPORTED, LabBookingState.CANCELLED].includes(b.state)) throw new BadRequestException('cannot_cancel_terminal');
-      b.state_history.push({ from: b.state, to: LabBookingState.CANCELLED, by_user_id: user.id, by_role: 'patient', at: new Date(), note: reason });
-      b.state = LabBookingState.CANCELLED;
-      await b.save();
-      this.bus.emit({ type: 'lab.cancelled', entity_type: 'lab_booking', entity_id: id, actor_account_id: user.id, actor_role: 'patient', reason_code: reason }).catch(() => null);
-      return b.toObject();
+      return await this.engine.transition({
+        kind: domainKind, entity_id: id, from_domain: b.state, to_domain: LabBookingState.CANCELLED,
+        actor_account_id: user.id, actor_role: 'patient', reason,
+        mutate: async () => {
+          b.state_history.push({ from: b.state, to: LabBookingState.CANCELLED, by_user_id: user.id, by_role: 'patient', at: new Date(), note: reason });
+          b.state = LabBookingState.CANCELLED;
+          await b.save();
+          return b.toObject();
+        },
+      });
     }
     if (kind === 'radiology') {
       const b = await this.rads.findOne({ id, patient_id: user.id });
       if (!b) throw new NotFoundException();
       if ([RadiologyBookingState.REPORT_PUBLISHED, RadiologyBookingState.CANCELLED].includes(b.state)) throw new BadRequestException('cannot_cancel_terminal');
-      b.state_history.push({ from: b.state, to: RadiologyBookingState.CANCELLED, by_user_id: user.id, by_role: 'patient', at: new Date(), note: reason });
-      b.state = RadiologyBookingState.CANCELLED;
-      await b.save();
-      this.bus.emit({ type: 'radiology.cancelled', entity_type: 'radiology_booking', entity_id: id, actor_account_id: user.id, actor_role: 'patient', reason_code: reason }).catch(() => null);
-      return b.toObject();
+      return await this.engine.transition({
+        kind: domainKind, entity_id: id, from_domain: b.state, to_domain: RadiologyBookingState.CANCELLED,
+        actor_account_id: user.id, actor_role: 'patient', reason,
+        mutate: async () => {
+          b.state_history.push({ from: b.state, to: RadiologyBookingState.CANCELLED, by_user_id: user.id, by_role: 'patient', at: new Date(), note: reason });
+          b.state = RadiologyBookingState.CANCELLED;
+          await b.save();
+          return b.toObject();
+        },
+      });
     }
     if (kind === 'pharmacy') {
       const o = await this.orders.findOne({ id, patient_id: user.id });
       if (!o) throw new NotFoundException();
       if ([OrderState.DELIVERED, OrderState.CANCELLED].includes(o.state)) throw new BadRequestException('cannot_cancel_terminal');
-      o.state_history.push({ from: o.state, to: OrderState.CANCELLED, by_user_id: user.id, by_role: 'patient', at: new Date(), note: reason } as any);
-      o.state = OrderState.CANCELLED;
-      await o.save();
-      this.bus.emit({ type: 'order.cancelled', entity_type: 'order', entity_id: id, actor_account_id: user.id, actor_role: 'patient', reason_code: reason }).catch(() => null);
-      return o.toObject();
+      return await this.engine.transition({
+        kind: domainKind, entity_id: id, from_domain: o.state, to_domain: OrderState.CANCELLED,
+        actor_account_id: user.id, actor_role: 'patient', reason,
+        mutate: async () => {
+          o.state_history.push({ from: o.state, to: OrderState.CANCELLED, by_user_id: user.id, by_role: 'patient', at: new Date(), note: reason } as any);
+          o.state = OrderState.CANCELLED;
+          await o.save();
+          return o.toObject();
+        },
+      });
     }
     throw new BadRequestException('invalid_kind');
   }
@@ -253,6 +271,7 @@ import { CartModule } from '../cart/cart.module';
     LabsModule,
     RadiologyModule,
     CartModule,
+    WorkflowEngineModule,
   ],
   controllers: [UnifiedBookingsController],
   providers: [UnifiedBookingsService],
