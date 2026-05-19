@@ -69,8 +69,13 @@ export default function LabBooking() {
         insurance_member_id: pay.insurance_member_id,
         documents: pay.documents,
       });
-      Alert.alert(t('labs.booking.success'));
-      router.replace('/(tabs)/labs' as any);
+      const newId = res?.id || res?.booking?.id;
+      if (newId) {
+        router.replace(`/tracking/lab/${newId}` as any);
+      } else {
+        Alert.alert(t('labs.booking.success'));
+        router.replace('/(tabs)/labs' as any);
+      }
     } catch (e: any) {
       Alert.alert(t('common.error'), e?.message || '');
     } finally { setBooking(false); }

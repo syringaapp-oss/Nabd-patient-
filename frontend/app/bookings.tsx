@@ -66,9 +66,11 @@ export default function MyBookingsTimeline() {
   };
 
   const goToDetail = (it: any) => {
-    if (it.kind === 'pharmacy') router.push(`/order/${it.id}` as any);
-    else if (it.kind === 'lab') router.push(`/labs/booking/view/${it.id}` as any);
-    else if (it.kind === 'radiology') router.push(`/radiology/booking/view/${it.id}` as any);
+    if (it.kind === 'pharmacy') router.push(`/tracking/pharmacy/${it.id}` as any);
+    else if (it.kind === 'lab') router.push(`/tracking/lab/${it.id}` as any);
+    else if (it.kind === 'radiology') router.push(`/tracking/radiology/${it.id}` as any);
+    else if (it.kind === 'nursing') router.push(`/tracking/nursing/${it.id}` as any);
+    else if (it.kind === 'consultation') router.push(`/tracking/consultation/${it.id}` as any);
   };
 
   if (loading) return <ScreenGradient><View style={styles.center}><ActivityIndicator color={Theme.primary} /></View></ScreenGradient>;

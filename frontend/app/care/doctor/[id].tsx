@@ -84,17 +84,16 @@ export default function DoctorProfile() {
       Alert.alert(t('common.error'), t('care.select_time'));
       return;
     }
-    if (serviceType === 'home') {
-      // Push to wizard for home (need address)
-      router.push(`/care/booking/${doctor.id}?preset_slot=${encodeURIComponent(pickedSlot)}&preset_type=home` as any);
-      return;
-    }
     setBooking(true);
     try {
       const body: any = { doctor_id: doctor.id, service_type: serviceType, slot_start: pickedSlot };
-      await api.care.appointments.create(body);
-      router.replace(`/care/appointments` as any);
-      setTimeout(() => Alert.alert(t('book.success_title'), t('book.success_sub')), 250);
+      const created: any = await api.care.appointments.create(body);
+      const apptId = created?.id || created?.appointment?.id;
+      if (apptId) {
+        router.replace(`/tracking/consultation/${apptId}` as any);
+      } else {
+        router.replace(`/care/appointments` as any);
+      }
     } catch (e: any) {
       const msg = (e?.message || '').includes('slot_already_booked') ? t('book.error_slot_taken') : e?.message || t('common.error');
       Alert.alert(t('common.error'), msg);

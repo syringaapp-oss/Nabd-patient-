@@ -50,7 +50,7 @@ export default function HomeCareBooking() {
     if (!address.trim()) { Alert.alert(t('cart.needs_location')); return; }
     setBooking(true);
     try {
-      await api.homeCare.book({
+      const res: any = await api.homeCare.book({
         service_id: svc.id,
         scheduled_at: date.toISOString(),
         address: {
@@ -65,8 +65,13 @@ export default function HomeCareBooking() {
         notes,
         payment_method: 'cash',
       });
-      Alert.alert(t('home_care.book.success'));
-      router.replace('/(tabs)/home-care' as any);
+      const newId = res?.id || res?.booking?.id;
+      if (newId) {
+        router.replace(`/tracking/nursing/${newId}` as any);
+      } else {
+        Alert.alert(t('home_care.book.success'));
+        router.replace('/(tabs)/home-care' as any);
+      }
     } catch (e: any) {
       Alert.alert(t('common.error'), e?.message || '');
     } finally { setBooking(false); }

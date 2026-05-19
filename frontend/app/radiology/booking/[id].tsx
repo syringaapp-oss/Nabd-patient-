@@ -77,8 +77,13 @@ export default function RadiologyBooking() {
         insurance_member_id: pay.insurance_member_id,
         documents: pay.documents,
       });
-      Alert.alert('تم الحجز بنجاح', `رقم المتابعة: ${res?.tracking_id || ''}`);
-      router.replace('/(tabs)/labs' as any);
+      const newId = res?.id || res?.booking?.id;
+      if (newId) {
+        router.replace(`/tracking/radiology/${newId}` as any);
+      } else {
+        Alert.alert('تم الحجز بنجاح', `رقم المتابعة: ${res?.tracking_id || ''}`);
+        router.replace('/(tabs)/labs' as any);
+      }
     } catch (e: any) { Alert.alert(t('common.error'), e?.message || ''); }
     finally { setBooking(false); }
   };

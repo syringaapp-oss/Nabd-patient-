@@ -239,8 +239,8 @@ export enum ServiceState {
 }
 
 export const UNIFIED_TRANSITIONS: Record<ServiceState, ServiceState[]> = {
-  [ServiceState.REQUESTED]: [ServiceState.MATCHING, ServiceState.ASSIGNED, ServiceState.CANCELLED],
-  [ServiceState.MATCHING]:  [ServiceState.ASSIGNED, ServiceState.REQUESTED, ServiceState.CANCELLED],
+  [ServiceState.REQUESTED]: [ServiceState.MATCHING, ServiceState.ASSIGNED, ServiceState.CONFIRMED, ServiceState.CANCELLED],
+  [ServiceState.MATCHING]:  [ServiceState.ASSIGNED, ServiceState.CONFIRMED, ServiceState.REQUESTED, ServiceState.CANCELLED],
   [ServiceState.ASSIGNED]:  [ServiceState.CONFIRMED, ServiceState.IN_PROGRESS, ServiceState.CANCELLED],
   [ServiceState.CONFIRMED]: [ServiceState.IN_PROGRESS, ServiceState.CANCELLED],
   [ServiceState.IN_PROGRESS]: [ServiceState.COMPLETED, ServiceState.CANCELLED],

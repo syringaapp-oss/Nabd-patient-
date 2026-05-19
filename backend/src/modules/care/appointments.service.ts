@@ -48,9 +48,10 @@ export class AppointmentsService {
     const duration = body.duration_minutes || 30;
     const slotEnd = new Date(slotStart.getTime() + duration * 60_000);
 
-    // Home visits require a location
-    if (body.service_type === 'home' && !body.visit_location?.lat) {
-      throw new BadRequestException('visit_location required for home service');
+    // Home visits don't require an inline location — patient can refine later from /tracking
+    if (body.service_type === 'home' && body.visit_location && !body.visit_location?.lat) {
+      // Only enforce if a partial location object was passed
+      throw new BadRequestException('visit_location.lat required when visit_location is provided');
     }
 
     // Price snapshot
