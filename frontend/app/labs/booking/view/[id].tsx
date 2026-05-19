@@ -56,7 +56,6 @@ export default function LabsBookingView() {
 
   const isCancelled = b.state === 'CANCELLED';
   const currentIdx = STAGES.findIndex((s) => s.key === b.state);
-  const lastReport = b.reports?.[b.reports.length - 1];
 
   return (
     <ScreenGradient>

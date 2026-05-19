@@ -334,7 +334,7 @@ export default function MyHealthTab() {
                 else if (tl.links?.lab_result_id) router.push(`/health/results/${tl.links.lab_result_id}` as any);
                 else if (tl.links?.lab_booking_id) router.push(`/labs/bookings` as any);
                 else if (tl.links?.home_care_booking_id) router.push(`/home-care/bookings` as any);
-                else if (tl.links?.appointment_id) router.push(`/care/booking/${tl.links.appointment_id}` as any);
+                else if (tl.links?.appointment_id) router.push(`/care/appointment/${tl.links.appointment_id}` as any);
               };
               return (
                 <TouchableOpacity key={`${tl.kind}-${tl.id}`} onPress={onPress} activeOpacity={0.85}>
@@ -364,28 +364,6 @@ export default function MyHealthTab() {
           </View>
         )}
 
-        {/* LAB REPORTS */}
-        {labBookings.length > 0 && (
-          <>
-            <Text style={styles.section}>{t('health.section.reports')}</Text>
-            <View style={{ gap: 8 }}>
-              {labBookings.slice(0, 3).map((b) => (
-                <TouchableOpacity key={b.id} activeOpacity={0.85}>
-                  <GlassCard style={{ padding: 14 }}>
-                    <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={[styles.icBox, { backgroundColor: Theme.primarySoft }]}><FlaskConical color={Theme.primary} size={18} /></View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: Theme.text, fontWeight: '800', fontSize: 13 }} numberOfLines={1}>{b.items?.[0]?.name_ar} {(b.items?.length || 0) > 1 ? `+${b.items.length - 1}` : ''}</Text>
-                        <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{new Date(b.scheduled_at).toLocaleDateString('ar-SA')} • {b.state}</Text>
-                      </View>
-                      <Chevron />
-                    </View>
-                  </GlassCard>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
-        )}
       </ScrollView>
     </ScreenGradient>
   );

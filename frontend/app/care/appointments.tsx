@@ -102,7 +102,8 @@ export default function AppointmentsList() {
               const color = STATE_COLORS[a.status] || Theme.primary;
               const canCancel = ['PENDING', 'CONFIRMED'].includes(a.status);
               return (
-                <GlassCard key={a.id} style={{ padding: 14, gap: 10 }}>
+                <TouchableOpacity key={a.id} activeOpacity={0.88} onPress={() => router.push(`/care/appointment/${a.id}` as any)}>
+                <GlassCard style={{ padding: 14, gap: 10 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon color={Theme.primary} size={20} />
@@ -120,14 +121,18 @@ export default function AppointmentsList() {
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: Theme.borderSoft, paddingTop: 8 }}>
                     <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 13 }}>{a.price} {t('common.currency')}</Text>
-                    {canCancel && (
-                      <TouchableOpacity onPress={() => doCancel(a.id)} style={styles.cancelBtn}>
-                        <X color={Theme.danger} size={12} />
-                        <Text style={{ color: Theme.danger, fontWeight: '800', fontSize: 11 }}>{t('appts.cancel')}</Text>
-                      </TouchableOpacity>
-                    )}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text style={{ color: Theme.textMuted, fontSize: 11, fontWeight: '800' }}>التفاصيل {isRTL() ? '‹' : '›'}</Text>
+                      {canCancel && (
+                        <TouchableOpacity onPress={(e) => { e.stopPropagation?.(); doCancel(a.id); }} style={styles.cancelBtn}>
+                          <X color={Theme.danger} size={12} />
+                          <Text style={{ color: Theme.danger, fontWeight: '800', fontSize: 11 }}>{t('appts.cancel')}</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </View>
                 </GlassCard>
+                </TouchableOpacity>
               );
             })}
           </View>

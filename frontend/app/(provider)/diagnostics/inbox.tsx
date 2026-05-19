@@ -27,7 +27,7 @@ export default function ProviderDiagnosticInbox() {
 
   const load = useCallback(async () => {
     try {
-      const d: any = kind === 'lab' ? await api.labs.providerInbox() : await api.radiology.providerInbox();
+      const d: any = kind === 'lab' ? await api.labs2.providerInbox() : await api.radiology2.providerInbox();
       setItems(Array.isArray(d) ? d : []);
     } catch (e: any) { Alert.alert('خطأ', e?.message || 'تعذر التحميل'); }
     finally { setLoading(false); setRefreshing(false); }
@@ -37,8 +37,8 @@ export default function ProviderDiagnosticInbox() {
   const assignMe = async (id: string) => {
     setBusyId(id);
     try {
-      if (kind === 'lab') await api.labs.assignTechnician(id);
-      else await api.radiology.assignTechnician(id);
+      if (kind === 'lab') await api.labs2.assignTechnician(id);
+      else await api.radiology2.assignTechnician(id);
       await load();
     } catch (e: any) { Alert.alert('خطأ', e?.message || 'فشل التعيين'); }
     finally { setBusyId(null); }
@@ -153,8 +153,8 @@ function UploadReportModal({ kind, booking, onClose, onUploaded }: { kind: 'lab'
     setBusy(true);
     try {
       const body = { name: name.trim() || pickedName, mime: pickedMime, base64: pickedB64, notes: notes.trim() || undefined };
-      if (kind === 'lab') await api.labs.uploadReport(booking.id, body);
-      else await api.radiology.uploadReport(booking.id, body);
+      if (kind === 'lab') await api.labs2.uploadReport(booking.id, body);
+      else await api.radiology2.uploadReport(booking.id, body);
       Alert.alert('تم', 'تم رفع التقرير بنجاح. سيراه العميل.');
       onUploaded();
     } catch (e: any) { Alert.alert('خطأ', e?.message || 'تعذر الرفع'); }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image, Share, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Image, Share, Platform, Alert, Linking } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Scan, FileText, Calendar, MapPin, AlertTriangle, CheckCircle2, XCircle, Clock, Share2 } from 'lucide-react-native';
@@ -55,7 +55,6 @@ export default function RadiologyBookingView() {
 
   const isCancelled = b.state === 'CANCELLED';
   const currentIdx = STAGES.findIndex((s) => s.key === b.state);
-  const lastReport = b.reports?.[b.reports.length - 1];
 
   return (
     <ScreenGradient>
@@ -130,20 +129,36 @@ export default function RadiologyBookingView() {
           </>
         )}
 
-        {/* Report ready */}
-        {!!lastReport && (
+        {/* Report ready - render ALL reports (PDF/image/lab_result) */}
+        {!!(b.reports?.length) && (
           <>
-            <Text style={styles.section}>التقرير المنشور</Text>
-            <TouchableOpacity activeOpacity={0.85} onPress={() => router.push(`/health/results/${lastReport.result_id}` as any)}>
-              <GlassCard style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><FileText color={Theme.success} size={22} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>عرض تقرير الأشعة</Text>
-                  <Text style={{ color: Theme.textMuted, fontSize: 11 }}>#{lastReport.tracking_id}</Text>
-                </View>
-                <Text style={{ color: Theme.primary, fontWeight: '900' }}>›</Text>
-              </GlassCard>
-            </TouchableOpacity>
+            <Text style={styles.section}>التقارير المنشورة ({b.reports.length})</Text>
+            {b.reports.map((r: any, i: number) => (
+              <TouchableOpacity key={r.id || r.result_id || i} activeOpacity={0.85} onPress={() => {
+                if (r.result_id) { router.push(`/health/results/${r.result_id}` as any); return; }
+                if (r.base64) {
+                  if (Platform.OS === 'web') {
+                    const w = (globalThis as any).window;
+                    if (w) w.open(`data:${r.mime || 'application/pdf'};base64,${r.base64}`, '_blank');
+                  } else {
+                    Alert.alert(r.name || 'التقرير', 'تم استلام التقرير من مركز الأشعة.');
+                  }
+                  return;
+                }
+                if (r.url) { if (Platform.OS === 'web') (globalThis as any).window?.open(r.url, '_blank'); else Linking.openURL(r.url); }
+              }}>
+                <GlassCard style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                  <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><FileText color={Theme.success} size={22} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>{r.name || `تقرير الأشعة #${i + 1}`}</Text>
+                    {!!r.notes && <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{r.notes}</Text>}
+                    {!!r.uploaded_at && <Text style={{ color: Theme.textSubtle, fontSize: 10, marginTop: 2 }}>{formatDateTime(r.uploaded_at)}</Text>}
+                    {!!r.tracking_id && <Text style={{ color: Theme.textSubtle, fontSize: 10, marginTop: 2 }}>#{r.tracking_id}</Text>}
+                  </View>
+                  <Text style={{ color: Theme.primary, fontWeight: '900' }}>›</Text>
+                </GlassCard>
+              </TouchableOpacity>
+            ))}
           </>
         )}
 
