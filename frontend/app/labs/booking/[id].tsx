@@ -16,7 +16,7 @@ import { useApp } from '@/src/contexts/AppContext';
 import { useGps, type Geo } from '@/src/hooks/useGps';
 
 export default function LabBooking() {
-  const { id, ids: idsParam } = useLocalSearchParams<{ id: string; ids?: string }>();
+  const { id, ids: idsParam, provider_account_id: paramProviderId } = useLocalSearchParams<{ id: string; ids?: string; provider_account_id?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, deliveryProfile } = useApp();
@@ -68,6 +68,7 @@ export default function LabBooking() {
         items: allServices.map((x: any) => ({ service_id: x.id })),
         scheduled_at: whenAt.toISOString(),
         location_type: loc,
+        ...(paramProviderId ? { provider_account_id: String(paramProviderId) } : {}),
         address: loc === 'home' ? {
           address,
           lat: geo?.lat ?? deliveryProfile.lat,

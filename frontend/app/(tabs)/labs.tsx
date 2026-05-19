@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, TextInput } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search as SearchIcon, X, Home, Building2, FlaskConical, Scan, Banknote, Shield, FileText, Star, HelpCircle, Plus, Check } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
@@ -24,9 +24,10 @@ export default function LabsTab() {
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const params = useLocalSearchParams<{ kind?: string }>();
   // STATE TOGGLES (the new structured selectors)
   const [locMode, setLocMode] = useState<LocMode>('facility');
-  const [svcKind, setSvcKind] = useState<SvcKind>('labs');
+  const [svcKind, setSvcKind] = useState<SvcKind>(params.kind === 'radiology' ? 'radiology' : 'labs');
   const [payMode, setPayMode] = useState<PayMode>('cash');
   const [showCustomRequest, setShowCustomRequest] = useState(false);
 
@@ -51,8 +52,9 @@ export default function LabsTab() {
       return;
     }
     const ids = selectedList.map((x: any) => x.id).join(',');
-    const target = svcKind === 'radiology' ? `/radiology/booking/${selectedList[0].id}` : `/labs/booking/${selectedList[0].id}`;
-    router.push(`${target}?loc=${locMode}&pay=${payMode}&ids=${ids}` as any);
+    // Phase 6 unified flow: explicit provider selection (no broadcast for labs/radiology)
+    const route = svcKind === 'radiology' ? '/radiology/providers' : '/labs/providers';
+    router.push(`${route}?ids=${ids}&loc=${locMode}&pay=${payMode}` as any);
     setTimeout(() => setSelected({}), 600);
   };
 
