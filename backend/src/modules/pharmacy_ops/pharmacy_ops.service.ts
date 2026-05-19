@@ -46,6 +46,22 @@ export class PharmacyOpsService {
     return this.orderModel.find({ pharmacy_id: pharmacy.id, state: { $in: this.statesFor(ServiceState.COMPLETED) } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
   }
 
+  /** Basket review: orders currently being edited by pharmacy (no submission yet). */
+  async basketReview(pharmacy: any) {
+    return this.orderModel.find({
+      pharmacy_id: pharmacy.id,
+      basket_review_status: { $in: ['none', 'pending_pharmacy_review', 'patient_rejected'] },
+      state: { $nin: this.statesFor(ServiceState.COMPLETED).concat(['cancelled', 'CANCELLED']) },
+    }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50);
+  }
+  /** Awaiting patient approval: pharmacy submitted basket, waiting on patient. */
+  async awaitingApproval(pharmacy: any) {
+    return this.orderModel.find({
+      pharmacy_id: pharmacy.id,
+      basket_review_status: 'submitted_for_patient_approval',
+    }, { _id: 0, __v: 0 }).sort({ basket_submitted_at: -1, createdAt: -1 }).limit(50);
+  }
+
   // ============ Inventory ============
   async getInventory(pharmacy: any) {
     const inv = await this.invModel.find({ pharmacy_id: pharmacy.id }, { _id: 0, __v: 0 });

@@ -174,6 +174,10 @@ export default function ProviderDashboard() {
         </View>
         {account?.provider_type === 'pharmacy' && (
           <View style={styles.quickRow}>
+            <TouchableOpacity onPress={() => router.push('/(provider)/pharmacy/orders' as any)} activeOpacity={0.85} style={styles.quickAction}>
+              <Text style={styles.quickIcon}>📋</Text>
+              <Text style={styles.quickLabel}>الطلبات</Text>
+            </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/(provider)/inventory' as any)} activeOpacity={0.85} style={styles.quickAction}>
               <Text style={styles.quickIcon}>📦</Text>
               <Text style={styles.quickLabel}>المخزون</Text>

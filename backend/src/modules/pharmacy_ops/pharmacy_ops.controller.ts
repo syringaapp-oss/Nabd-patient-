@@ -15,6 +15,8 @@ export class PharmacyOpsController {
   @Get('orders/preparing') preparing(@CurrentUser() u: any) { return this.svc.preparing(u); }
   @Get('orders/ready') ready(@CurrentUser() u: any) { return this.svc.ready(u); }
   @Get('orders/completed') completed(@CurrentUser() u: any) { return this.svc.completed(u); }
+  @Get('orders/basket-review') basketReview(@CurrentUser() u: any) { return this.svc.basketReview(u); }
+  @Get('orders/awaiting-approval') awaitingApproval(@CurrentUser() u: any) { return this.svc.awaitingApproval(u); }
 
   // Order actions — delegate to OrdersService transitions
   @Post('orders/:id/accept') accept(@CurrentUser() u: any, @Param('id') id: string) { return this.ordersSvc.accept(id, u); }
