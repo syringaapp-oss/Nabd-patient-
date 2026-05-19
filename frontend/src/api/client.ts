@@ -527,6 +527,9 @@ export const api = {
     approveBasket: (id: string) => request('POST', `/orders/${id}/approve-basket`),
     rejectBasket: (id: string, reason?: string) => request('POST', `/orders/${id}/reject-basket`, { reason }),
     getOrder: (id: string) => request('GET', `/orders/${id}`),
+    accept: (id: string) => request('POST', `/pharmacy/orders/${id}/accept`),
+    markPreparing: (id: string) => request('POST', `/pharmacy/orders/${id}/preparing`),
+    markReady: (id: string) => request('POST', `/pharmacy/orders/${id}/ready`),
   },
   /** Pharmacy operations (inventory + queue). */
   pharmacyOps: {

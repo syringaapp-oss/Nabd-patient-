@@ -135,13 +135,15 @@ function AddMedicineModal({ open, onClose, onSaved }: { open: boolean; onClose: 
   const [active, setActive] = useState('');
   const [price, setPrice] = useState('');
   const [qty, setQty] = useState('');
+  const [expiry, setExpiry] = useState('');
   const [busy, setBusy] = useState(false);
   const save = async () => {
     if (!name_ar.trim() || !price || !qty) { Alert.alert('خطأ', 'الاسم والسعر والكمية إجبارية'); return; }
+    if (expiry && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) { Alert.alert('خطأ', 'صيغة تاريخ الانتهاء: YYYY-MM-DD'); return; }
     setBusy(true);
     try {
-      await api.pharmacyOps.addMedicine({ name_ar: name_ar.trim(), name_en: name_en.trim() || undefined, active_ingredient: active.trim() || undefined, price: parseFloat(price), stock_qty: parseInt(qty, 10) });
-      setNameAr(''); setNameEn(''); setActive(''); setPrice(''); setQty('');
+      await api.pharmacyOps.addMedicine({ name_ar: name_ar.trim(), name_en: name_en.trim() || undefined, active_ingredient: active.trim() || undefined, price: parseFloat(price), stock_qty: parseInt(qty, 10), expiry_date: expiry || undefined } as any);
+      setNameAr(''); setNameEn(''); setActive(''); setPrice(''); setQty(''); setExpiry('');
       onSaved(); onClose();
     } catch (e: any) { Alert.alert('خطأ', e?.message || 'تعذر الحفظ'); }
     finally { setBusy(false); }
@@ -168,6 +170,8 @@ function AddMedicineModal({ open, onClose, onSaved }: { open: boolean; onClose: 
                 <TextInput value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="50" placeholderTextColor={Theme.textSubtle} style={mStyles.input} />
               </View>
             </View>
+            <Text style={mStyles.label}>تاريخ الانتهاء (YYYY-MM-DD)</Text>
+            <TextInput value={expiry} onChangeText={setExpiry} placeholder="2026-12-31" placeholderTextColor={Theme.textSubtle} style={mStyles.input} />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
               <TouchableOpacity onPress={onClose} style={[mStyles.btn, { backgroundColor: Theme.bgSoft }]}><Text style={{ color: Theme.textMuted, fontWeight: '900' }}>إلغاء</Text></TouchableOpacity>
               <TouchableOpacity onPress={save} disabled={busy} style={[mStyles.btn, { backgroundColor: Theme.primary, flex: 1.5 }]}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900' }}>حفظ</Text>}</TouchableOpacity>

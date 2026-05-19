@@ -3,10 +3,10 @@
  * Every order belongs to the logged-in pharmacy (backend filters by pharmacy_id).
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, FlatList } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, FlatList, TextInput } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, ShoppingCart, ClipboardCheck, Hourglass, Truck, CheckCircle2, Pill, MapPin } from 'lucide-react-native';
+import { ChevronLeft, ShoppingCart, ClipboardCheck, Hourglass, Truck, CheckCircle2, Pill, MapPin, Search, X } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -29,6 +29,17 @@ export default function PharmacyOrders() {
   const [counts, setCounts] = useState<Record<TabKey, number>>({ incoming: 0, basket: 0, awaiting: 0, progress: 0, completed: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const filtered = React.useMemo(() => {
+    if (!search.trim()) return data;
+    const q = search.toLowerCase();
+    return data.filter((o: any) =>
+      String(o.id).toLowerCase().includes(q) ||
+      String(o.patient_name || '').toLowerCase().includes(q) ||
+      String(o.delivery_address?.city || '').toLowerCase().includes(q)
+    );
+  }, [data, search]);
 
   const load = useCallback(async (key: TabKey) => {
     try {
@@ -77,9 +88,16 @@ export default function PharmacyOrders() {
         })}
       </ScrollView>
 
+      {/* Search bar */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 14, marginBottom: 8, backgroundColor: Theme.surface, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: Theme.borderSoft }}>
+        <Search color={Theme.textMuted} size={15} />
+        <TextInput value={search} onChangeText={setSearch} placeholder="ابحث بالاسم أو رقم الطلب أو المدينة" placeholderTextColor={Theme.textSubtle} style={{ flex: 1, color: Theme.text, fontSize: 12 }} />
+        {!!search && <TouchableOpacity onPress={() => setSearch('')}><X color={Theme.textMuted} size={14} /></TouchableOpacity>}
+      </View>
+
       {loading ? <ActivityIndicator color={Theme.primary} style={{ marginTop: 30 }} /> : (
         <FlatList
-          data={data}
+          data={filtered}
           keyExtractor={(o) => o.id}
           contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 40 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(active); }} tintColor={Theme.primary} />}

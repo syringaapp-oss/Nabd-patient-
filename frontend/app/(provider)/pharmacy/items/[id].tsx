@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, RefreshControl, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, Pill, X, RotateCcw, Edit3, ArrowLeftRight, Plus, Minus, MessageCircle, MapPin, Phone, User as UserIcon, Send, Truck, Navigation } from 'lucide-react-native';
+import { ChevronLeft, Pill, X, RotateCcw, Edit3, ArrowLeftRight, Plus, Minus, MessageCircle, MapPin, Phone, User as UserIcon, Send, Truck, Navigation, Check, Circle, Hourglass, Package as PackageIcon, CheckCircle2 } from 'lucide-react-native';
 import { Linking } from 'react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
@@ -36,6 +36,14 @@ export default function PharmacyOrderItems() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+  // Live refresh every 5 seconds while order is active
+  useEffect(() => {
+    if (!order) return;
+    const finalStates = ['completed', 'delivered', 'cancelled', 'COMPLETED', 'DELIVERED', 'CANCELLED'];
+    if (finalStates.includes(order.state)) return;
+    const t = setInterval(() => load(), 5000);
+    return () => clearInterval(t);
+  }, [order?.state, load]);
 
   const act = async (fn: () => Promise<any>) => {
     if (busy) return; setBusy(true);
@@ -81,6 +89,40 @@ export default function PharmacyOrderItems() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>طريقة الدفع</Text><Text style={s.val}>{order.payment_method}</Text></View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>حالة الدفع</Text><Text style={s.val}>{order.payment_status}</Text></View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>الإجمالي</Text><Text style={[s.val, { color: Theme.primary, fontWeight: '900', fontSize: 15 }]}>{order.total || 0} SAR</Text></View>
+        </GlassCard>
+
+        {/* ORDER TIMELINE */}
+        <Text style={s.section}>تتبع الطلب</Text>
+        <OrderTimeline order={order} />
+
+        {/* PREPARATION ACTIONS (only when patient_approved + not yet completed) */}
+        {order.basket_review_status === 'patient_approved' && !['completed','delivered','cancelled','COMPLETED'].includes(order.state) && (
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            {order.state === 'pending' || order.state === 'accepted' || order.state === 'PENDING' || order.state === 'ACCEPTED' ? (
+              <TouchableOpacity disabled={busy} onPress={() => act(() => api.pharmacyItems.markPreparing(String(id)))} style={[s.actBtn, { backgroundColor: Theme.primary, flex: 1 }]}>
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.actBtnTxt}>ابدأ التحضير</Text>}
+              </TouchableOpacity>
+            ) : order.state === 'preparing' || order.state === 'PREPARING' ? (
+              <TouchableOpacity disabled={busy} onPress={() => act(() => api.pharmacyItems.markReady(String(id)))} style={[s.actBtn, { backgroundColor: Theme.success, flex: 1 }]}>
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.actBtnTxt}>جاهز للتسليم</Text>}
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
+
+        {/* BASKET SUMMARY */}
+        <Text style={s.section}>ملخص الفاتورة</Text>
+        <GlassCard style={{ padding: 14, gap: 6 }}>
+          {!!order.pre_review_total && order.pre_review_total !== order.total && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>الإجمالي الأصلي</Text><Text style={[s.val, { textDecorationLine: 'line-through', color: Theme.textMuted }]}>{order.pre_review_total} SAR</Text></View>
+          )}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>الأصناف المتاحة</Text><Text style={s.val}>{availableCount} / {items.length}</Text></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>غير متوفر</Text><Text style={[s.val, { color: Theme.danger }]}>{unavailableCount}</Text></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>بدائل مقترحة</Text><Text style={[s.val, { color: Theme.warning }]}>{items.filter((it: any) => it.is_substitute).length}</Text></View>
+          <View style={{ height: 1, backgroundColor: Theme.borderSoft, marginVertical: 4 }} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>المجموع الفرعي</Text><Text style={s.val}>{order.subtotal || 0} SAR</Text></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.lbl}>رسوم التوصيل</Text><Text style={s.val}>{order.delivery_fee || 0} SAR</Text></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[s.lbl, { fontWeight: '900', color: Theme.text }]}>الإجمالي النهائي</Text><Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 16 }}>{order.total || 0} SAR</Text></View>
         </GlassCard>
 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
@@ -235,6 +277,49 @@ function DriverAssignModal({ orderId, onClose, onAssigned }: { orderId: string; 
   );
 }
 
+function OrderTimeline({ order }: { order: any }) {
+  const state = String(order.state || '').toLowerCase();
+  const review = order.basket_review_status;
+  const stages = [
+    { key: 'pending', label: 'مستلم' },
+    { key: 'basket', label: 'مراجعة السلة' },
+    { key: 'awaiting', label: 'بانتظار العميل' },
+    { key: 'paid', label: 'مدفوع' },
+    { key: 'preparing', label: 'تحضير' },
+    { key: 'ready', label: 'جاهز' },
+    { key: 'delivered', label: 'تم التسليم' },
+  ];
+  const isDone = (k: string): boolean => {
+    if (k === 'pending') return true;
+    if (k === 'basket') return ['submitted_for_patient_approval', 'patient_approved', 'patient_rejected'].includes(review) || ['preparing', 'ready_for_delivery', 'completed', 'delivered'].includes(state);
+    if (k === 'awaiting') return ['patient_approved', 'patient_rejected'].includes(review) || ['preparing', 'ready_for_delivery', 'completed', 'delivered'].includes(state);
+    if (k === 'paid') return order.payment_status === 'paid' || ['preparing', 'ready_for_delivery', 'completed', 'delivered'].includes(state);
+    if (k === 'preparing') return ['preparing', 'ready_for_delivery', 'completed', 'delivered'].includes(state);
+    if (k === 'ready') return ['ready_for_delivery', 'completed', 'delivered'].includes(state);
+    if (k === 'delivered') return ['completed', 'delivered'].includes(state);
+    return false;
+  };
+  return (
+    <GlassCard style={{ padding: 12 }}>
+      {stages.map((stage, i) => {
+        const done = isDone(stage.key);
+        const isLast = i === stages.length - 1;
+        return (
+          <View key={stage.key} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+            <View style={{ alignItems: 'center', width: 24 }}>
+              <View style={{ width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? Theme.success : Theme.bgSoft, borderWidth: done ? 0 : 1, borderColor: Theme.borderSoft }}>
+                {done ? <Check color="#fff" size={11} /> : <Circle color={Theme.textMuted} size={8} />}
+              </View>
+              {!isLast && <View style={{ width: 2, flex: 1, minHeight: 18, backgroundColor: done ? Theme.success : Theme.borderSoft, marginVertical: 2 }} />}
+            </View>
+            <Text style={{ flex: 1, color: done ? Theme.text : Theme.textMuted, fontWeight: done ? '800' : '500', fontSize: 12, marginRight: 8, paddingBottom: 10 }}>{stage.label}</Text>
+          </View>
+        );
+      })}
+    </GlassCard>
+  );
+}
+
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingBottom: 8 },
   iconBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.borderSoft },
@@ -254,6 +339,8 @@ const s = StyleSheet.create({
   badRed: { backgroundColor: Theme.dangerSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   badRedTxt: { color: Theme.danger, fontSize: 9, fontWeight: '900' },
   actMini: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  actBtn: { padding: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  actBtnTxt: { color: '#fff', fontWeight: '900', fontSize: 14 },
 });
 const ms = StyleSheet.create({
   ov: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
