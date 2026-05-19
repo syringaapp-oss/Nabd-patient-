@@ -509,6 +509,13 @@ export const api = {
     resetPassword: (id: string, password: string) => request('POST', `/hospital/staff/${id}/reset-password`, { password }),
     remove: (id: string) => request('DELETE', `/hospital/staff/${id}`),
   },
+  /** Drivers — pharmacy can list available + assign. */
+  drivers: {
+    available: () => request('GET', '/drivers/available'),
+    assignToOrder: (orderId: string, driver_id: string) => request('POST', `/orders/${orderId}/assign-delivery`, { driver_id }),
+    markDispatched: (orderId: string) => request('POST', `/orders/${orderId}/dispatch`),
+    markDelivered: (orderId: string) => request('POST', `/orders/${orderId}/delivered`),
+  },
   /** Pharmacy per-item operations. */
   pharmacyItems: {
     orderDetail: (id: string) => request('GET', `/pharmacy/orders/${id}`),

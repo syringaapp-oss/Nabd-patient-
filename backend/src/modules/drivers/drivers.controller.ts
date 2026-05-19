@@ -74,4 +74,11 @@ export class DriversController {
   allOnline() {
     return this.svc.allOnline();
   }
+
+  /** Pharmacy/Admin: list available drivers (online + not on active delivery). */
+  @Get('available')
+  @Roles(UserRole.PHARMACY, UserRole.ADMIN)
+  listAvailable() {
+    return this.svc.allOnline();
+  }
 }

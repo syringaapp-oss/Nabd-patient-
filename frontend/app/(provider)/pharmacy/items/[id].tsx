@@ -7,7 +7,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, RefreshControl, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, Pill, X, RotateCcw, Edit3, ArrowLeftRight, Plus, Minus, MessageCircle, MapPin, Phone, User as UserIcon, Send } from 'lucide-react-native';
+import { ChevronLeft, Pill, X, RotateCcw, Edit3, ArrowLeftRight, Plus, Minus, MessageCircle, MapPin, Phone, User as UserIcon, Send, Truck, Navigation } from 'lucide-react-native';
+import { Linking } from 'react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -22,6 +23,7 @@ export default function PharmacyOrderItems() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [editing, setEditing] = useState<{ idx: number; mode: 'qty' | 'sub' } | null>(null);
+  const [driverModalOpen, setDriverModalOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -60,6 +62,12 @@ export default function PharmacyOrderItems() {
       <View style={[s.top, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={s.iconBtn}><ChevronLeft color={Theme.text} size={20} /></TouchableOpacity>
         <Text style={s.title}>إدارة الأصناف</Text>
+        {order?.patient_phone && (
+          <TouchableOpacity onPress={() => Linking.openURL(`tel:${order.patient_phone}`)} style={s.iconBtn}><Phone color={Theme.success} size={18} /></TouchableOpacity>
+        )}
+        {order?.delivery_address?.lat && (
+          <TouchableOpacity onPress={() => Linking.openURL(`https://maps.google.com/?q=${order.delivery_address.lat},${order.delivery_address.lng}`)} style={s.iconBtn}><Navigation color={Theme.primary} size={18} /></TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => router.push(`/chat/pharmacy/${id}` as any)} style={[s.iconBtn, { backgroundColor: Theme.primary }]}><MessageCircle color="#fff" size={18} /></TouchableOpacity>
       </View>
 
@@ -116,12 +124,19 @@ export default function PharmacyOrderItems() {
               <Text style={{ color: Theme.warning, fontWeight: '900', fontSize: 12 }}>بانتظار موافقة العميل على السلة</Text>
             </View>
           ) : (
-            <TouchableOpacity onPress={submitBasket} disabled={busy} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 14, backgroundColor: Theme.primary }}>
-              {busy ? <ActivityIndicator color="#fff" /> : <><Send color="#fff" size={16} /><Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 }}>إرسال السلة للموافقة</Text></>}
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity onPress={() => setDriverModalOpen(true)} disabled={busy} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 14, borderRadius: 14, backgroundColor: Theme.bgSoft, borderWidth: 1, borderColor: Theme.borderSoft }}>
+                <Truck color={Theme.text} size={16} /><Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>تعيين سائق</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={submitBasket} disabled={busy} style={{ flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 14, backgroundColor: Theme.primary }}>
+                {busy ? <ActivityIndicator color="#fff" /> : <><Send color="#fff" size={16} /><Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>إرسال السلة</Text></>}
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       )}
+
+      {driverModalOpen && <DriverAssignModal orderId={String(id)} onClose={() => setDriverModalOpen(false)} onAssigned={load} />}
 
       {editing?.mode === 'qty' && (<QtyModal onClose={() => setEditing(null)} current={items[editing.idx]?.qty || 1} onSave={async (q) => { await act(() => api.pharmacyItems.setQty(String(id), editing!.idx, q)); setEditing(null); }} />)}
       {editing?.mode === 'sub' && (<SubstituteModal onClose={() => setEditing(null)} current={items[editing.idx]} onSave={async (b) => { await act(() => api.pharmacyItems.substitute(String(id), editing!.idx, b)); setEditing(null); }} />)}
@@ -174,6 +189,48 @@ function SubstituteModal({ current, onClose, onSave }: { current: any; onClose: 
           </View>
         </View>
       </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function DriverAssignModal({ orderId, onClose, onAssigned }: { orderId: string; onClose: () => void; onAssigned: () => void }) {
+  const [drivers, setDrivers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { (async () => { try { const d: any = await api.drivers.available(); setDrivers(Array.isArray(d) ? d : []); } catch {} finally { setLoading(false); } })(); }, []);
+  const assign = async (driver_id: string) => {
+    setBusy(true);
+    try { await api.drivers.assignToOrder(orderId, driver_id); onAssigned(); onClose(); }
+    catch (e: any) { Alert.alert('خطأ', e?.message || 'فشل التعيين'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal transparent visible animationType="slide" onRequestClose={onClose}>
+      <View style={ms.ov}>
+        <View style={[ms.card, { maxHeight: '70%' }]}>
+          <Text style={ms.title}>تعيين سائق</Text>
+          {loading ? <ActivityIndicator color={Theme.primary} style={{ marginVertical: 20 }} /> : drivers.length === 0 ? (
+            <View style={{ padding: 20, alignItems: 'center' }}>
+              <Truck color={Theme.textMuted} size={28} />
+              <Text style={{ color: Theme.textMuted, marginTop: 8 }}>لا يوجد سائقون متاحون حاليا</Text>
+            </View>
+          ) : (
+            <ScrollView style={{ maxHeight: 320 }}>
+              {drivers.map((dr: any) => (
+                <TouchableOpacity key={dr.driver_id} disabled={busy} onPress={() => assign(dr.driver_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginBottom: 6, backgroundColor: Theme.bgSoft, borderRadius: 12 }}>
+                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Truck color={Theme.primary} size={16} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>{dr.driver_name || `سائق ${String(dr.driver_id).slice(0,6)}`}</Text>
+                    <Text style={{ color: Theme.textMuted, fontSize: 11 }}>عمليات اليوم: {dr.deliveries_today || 0} · {dr.status}</Text>
+                  </View>
+                  <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 12 }}>تعيين</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+          <TouchableOpacity onPress={onClose} style={[ms.btn, { backgroundColor: Theme.bgSoft, marginTop: 8 }]}><Text style={{ color: Theme.textMuted, fontWeight: '900' }}>إغلاق</Text></TouchableOpacity>
+        </View>
+      </View>
     </Modal>
   );
 }
