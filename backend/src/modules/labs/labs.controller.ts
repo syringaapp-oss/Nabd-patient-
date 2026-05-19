@@ -52,6 +52,16 @@ export class LabsController {
     return this.svc.listForProvider(user, st);
   }
 
+  @Post('bookings/:id/assign-technician')
+  assignTech(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.svc.assignTechnician(id, user, body || {});
+  }
+
+  @Post('bookings/:id/upload-report')
+  uploadReport(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    return this.svc.uploadReport(id, user, body || {});
+  }
+
   @Get('admin/all')
   adminAll(@Query() q: any) {
     return this.svc.adminListAll({ status: q.status, insurance_status: q.insurance_status, location_type: q.location_type, limit: q.limit ? parseInt(q.limit, 10) : undefined });

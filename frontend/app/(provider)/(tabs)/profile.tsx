@@ -82,6 +82,7 @@ export default function Profile() {
         {/* MODULES — full navigation hub */}
         <Text style={styles.section}>وحدات التطبيق</Text>
         <NavRow icon={ClipboardList} label="إدارة الطلبات" onPress={() => router.push('/(provider)/pharmacy/orders' as any)} color={Theme.primary} show={account?.provider_type === 'pharmacy'} />
+        <NavRow icon={FileCheck2} label="حجوزات المختبر/الأشعة" onPress={() => router.push('/(provider)/diagnostics/inbox' as any)} color={Theme.warning} show={['lab','radiology','hospital'].includes(account?.provider_type)} />
         <NavRow icon={Package} label="المخزون" onPress={() => router.push('/(provider)/inventory' as any)} color={Theme.accent} show={account?.provider_type === 'pharmacy'} />
         <NavRow icon={Wallet} label="المحفظة والإيرادات" onPress={() => router.push('/(provider)/wallet' as any)} color={Theme.success} />
         <NavRow icon={BarChart3} label="التحليلات والتقارير" onPress={() => router.push('/(provider)/analytics' as any)} color={Theme.warning} />

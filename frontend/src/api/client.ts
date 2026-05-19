@@ -306,6 +306,8 @@ export const api = {
     uploadDocument: (id: string, body: { kind: string; url_or_b64: string; filename?: string }) => request('POST', `/labs/bookings/${id}/documents`, body),
     updateInsurance: (id: string, status: 'approved' | 'rejected', reason?: string) => request('PATCH', `/labs/bookings/${id}/insurance`, { status, reason }),
     providerInbox: (status?: string) => request('GET', `/labs/provider/inbox${status ? `?status=${status}` : ''}`),
+    assignTechnician: (id: string, body?: { technician_id?: string; notes?: string }) => request('POST', `/labs/bookings/${id}/assign-technician`, body || {}),
+    uploadReport: (id: string, body: { name?: string; mime?: string; base64?: string; url?: string; notes?: string }) => request('POST', `/labs/bookings/${id}/upload-report`, body),
     adminAll: (filter: { status?: string; insurance_status?: string; location_type?: string } = {}) => {
       const q = new URLSearchParams(Object.fromEntries(Object.entries(filter).filter(([_, v]) => v)) as any);
       return request('GET', `/labs/admin/all${q.toString() ? '?' + q : ''}`);
@@ -315,6 +317,8 @@ export const api = {
     uploadDocument: (id: string, body: { kind: string; url_or_b64: string; filename?: string }) => request('POST', `/radiology/bookings/${id}/documents`, body),
     updateInsurance: (id: string, status: 'approved' | 'rejected', reason?: string) => request('PATCH', `/radiology/bookings/${id}/insurance`, { status, reason }),
     providerInbox: (status?: string) => request('GET', `/radiology/provider/inbox${status ? `?status=${status}` : ''}`),
+    assignTechnician: (id: string, body?: { technician_id?: string; notes?: string }) => request('POST', `/radiology/bookings/${id}/assign-technician`, body || {}),
+    uploadReport: (id: string, body: { name?: string; mime?: string; base64?: string; url?: string; notes?: string }) => request('POST', `/radiology/bookings/${id}/upload-report`, body),
     adminAll: (filter: { status?: string; insurance_status?: string; location_type?: string } = {}) => {
       const q = new URLSearchParams(Object.fromEntries(Object.entries(filter).filter(([_, v]) => v)) as any);
       return request('GET', `/radiology/admin/all${q.toString() ? '?' + q : ''}`);

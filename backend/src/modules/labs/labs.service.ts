@@ -206,6 +206,46 @@ export class LabsService {
     return this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ scheduled_at: 1 }).limit(200);
   }
 
+  /** Provider: assign technician to a booking. */
+  async assignTechnician(id: string, user: any, body: { technician_id?: string; technician_name?: string; notes?: string }) {
+    if (!['admin', 'lab', 'hospital'].includes(user.role)) throw new ForbiddenException();
+    const b = await this.bkgModel.findOne({ id });
+    if (!b) throw new NotFoundException();
+    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    b.technician_id = body.technician_id || user.id;
+    if (body.notes) b.notes = body.notes;
+    await b.save();
+    this.events.emit('lab.technician_assigned', { booking_id: b.id, patient_id: b.patient_id, technician_id: b.technician_id });
+    return b.toObject();
+  }
+
+  /** Provider: upload final report (base64 PDF/image). Pushes to reports[] and transitions to REPORTED. */
+  async uploadReport(id: string, user: any, body: { name?: string; mime?: string; base64?: string; url?: string; notes?: string }) {
+    if (!['admin', 'lab', 'hospital'].includes(user.role)) throw new ForbiddenException();
+    const b = await this.bkgModel.findOne({ id });
+    if (!b) throw new NotFoundException();
+    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    if (!body?.base64 && !body?.url) throw new BadRequestException('report_file_required');
+    const report = {
+      id: require('uuid').v4(),
+      name: body.name || `report_${new Date().toISOString().slice(0,10)}.pdf`,
+      mime: body.mime || 'application/pdf',
+      base64: body.base64,
+      url: body.url,
+      notes: body.notes,
+      uploaded_at: new Date(),
+      uploaded_by: user.id,
+    };
+    (b.reports as any[]).push(report);
+    if (b.state !== LabBookingState.REPORTED) {
+      b.state_history.push({ from: b.state, to: LabBookingState.REPORTED, by_user_id: user.id, by_role: user.role, at: new Date(), note: 'report_uploaded' });
+      b.state = LabBookingState.REPORTED;
+    }
+    await b.save();
+    this.events.emit('lab.report_uploaded', { booking_id: b.id, patient_id: b.patient_id, report_id: report.id, name: report.name });
+    return b.toObject();
+  }
+
   /** Admin list ALL bookings (any provider). */
   async adminListAll(filter: { status?: string; insurance_status?: string; location_type?: string; limit?: number }) {
     const q: any = {};

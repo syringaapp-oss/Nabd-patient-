@@ -165,6 +165,41 @@ export class RadiologyOpsService implements OnModuleInit {
     return this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ scheduled_at: 1 }).limit(200);
   }
 
+  async assignTechnician(id: string, user: any, body: { technician_id?: string; notes?: string }) {
+    if (!['admin', 'radiology', 'hospital'].includes(user.role)) throw new ForbiddenException();
+    const b = await this.bkgModel.findOne({ id });
+    if (!b) throw new NotFoundException();
+    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    (b as any).technician_id = body.technician_id || user.id;
+    if (body.notes) (b as any).notes = body.notes;
+    await b.save();
+    this.bus.emit({ type: 'radiology.technician_assigned', entity_type: 'radiology_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id }).catch(() => null);
+    return b.toObject();
+  }
+
+  async uploadReport(id: string, user: any, body: { name?: string; mime?: string; base64?: string; url?: string; notes?: string }) {
+    if (!['admin', 'radiology', 'hospital'].includes(user.role)) throw new ForbiddenException();
+    const b = await this.bkgModel.findOne({ id });
+    if (!b) throw new NotFoundException();
+    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    if (!body?.base64 && !body?.url) throw new BadRequestException('report_file_required');
+    const report = {
+      id: require('uuid').v4(),
+      name: body.name || `radiology_report_${new Date().toISOString().slice(0,10)}.pdf`,
+      mime: body.mime || 'application/pdf',
+      base64: body.base64,
+      url: body.url,
+      notes: body.notes,
+      uploaded_at: new Date(),
+      uploaded_by: user.id,
+    };
+    if (!Array.isArray((b as any).reports)) (b as any).reports = [];
+    (b as any).reports.push(report);
+    await b.save();
+    this.bus.emit({ type: 'radiology.report_uploaded', entity_type: 'radiology_booking', entity_id: b.id, actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, meta: { report_id: report.id, name: report.name } }).catch(() => null);
+    return b.toObject();
+  }
+
   async adminListAll(filter: { status?: string; insurance_status?: string; location_type?: string; limit?: number }) {
     const q: any = {};
     if (filter.status) q.state = filter.status;

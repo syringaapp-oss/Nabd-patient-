@@ -106,19 +106,37 @@ export default function LabsBookingView() {
           )}
         </GlassCard>
 
-        {!!lastReport && (
+        {!!(b.reports?.length) && (
           <>
-            <Text style={styles.section}>التقرير المنشور</Text>
-            <TouchableOpacity activeOpacity={0.85} onPress={() => router.push(`/health/results/${lastReport.result_id}` as any)}>
-              <GlassCard style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><FileText color={Theme.success} size={22} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>عرض نتيجة التحليل</Text>
-                  <Text style={{ color: Theme.textMuted, fontSize: 11 }}>#{lastReport.tracking_id}</Text>
-                </View>
-                <Text style={{ color: Theme.primary, fontWeight: '900' }}>›</Text>
-              </GlassCard>
-            </TouchableOpacity>
+            <Text style={styles.section}>التقارير الطبية المنشورة ({b.reports.length})</Text>
+            {b.reports.map((r: any, i: number) => (
+              <TouchableOpacity key={r.id || r.result_id || i} activeOpacity={0.85} onPress={() => {
+                if (r.result_id) { router.push(`/health/results/${r.result_id}` as any); return; }
+                if (r.base64) {
+                  if (Platform.OS === 'web') {
+                    const w = (globalThis as any).window;
+                    if (w) w.open(`data:${r.mime || 'application/pdf'};base64,${r.base64}`, '_blank');
+                  } else {
+                    Alert.alert(r.name || 'التقرير', 'تم استلام التقرير من المختبر. سيتم فتحه عبر النظام.');
+                  }
+                  return;
+                }
+                if (r.url) {
+                  if (Platform.OS === 'web') (globalThis as any).window?.open(r.url, '_blank');
+                  return;
+                }
+              }}>
+                <GlassCard style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                  <View style={[styles.icBox, { backgroundColor: Theme.successSoft }]}><FileText color={Theme.success} size={22} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: Theme.text, fontWeight: '900', fontSize: 13 }}>{r.name || `تقرير المختبر #${i + 1}`}</Text>
+                    {!!r.notes && <Text style={{ color: Theme.textMuted, fontSize: 11, marginTop: 2 }}>{r.notes}</Text>}
+                    {!!r.uploaded_at && <Text style={{ color: Theme.textSubtle, fontSize: 10, marginTop: 2 }}>{formatDateTime(r.uploaded_at)}</Text>}
+                  </View>
+                  <Text style={{ color: Theme.primary, fontWeight: '900' }}>›</Text>
+                </GlassCard>
+              </TouchableOpacity>
+            ))}
           </>
         )}
 
