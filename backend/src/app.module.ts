@@ -48,6 +48,7 @@ import { ConsistencyModule } from './modules/consistency/consistency.module';
 import { EventReliabilityModule } from './modules/event-reliability/event-reliability.module';
 import { OperationsSafetyModule } from './modules/operations-safety/operations-safety.module';
 import { LegacyModule } from './modules/legacy/legacy.module';
+import { BookingOpsModule } from './modules/booking-ops/booking-ops.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -106,6 +107,7 @@ import { JwtAuthGuard } from './common/auth.guard';
     EventReliabilityModule,
     OperationsSafetyModule,
     LegacyModule,
+    BookingOpsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

@@ -4,6 +4,8 @@ import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/src/api/client';
 import { t, tError } from '@/src/i18n';
+import { InvoiceCard } from '@/src/components/InvoiceCard';
+import { DocsUploader } from '@/src/components/DocsUploader';
 
 const STATE_COLORS: Record<string, string> = {
   REQUESTED: '#6b7280', MATCHING: '#f59e0b', ASSIGNED: '#3b82f6',
@@ -28,16 +30,20 @@ export default function Tracking() {
   const router = useRouter();
   const [status, setStatus] = useState<any>(null);
   const [timeline, setTimeline] = useState<any>(null);
+  const [invoice, setInvoice] = useState<any>(null);
+  const [payment, setPayment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [s, tl] = await Promise.all([
+      const [s, tl, inv, pay] = await Promise.all([
         api.bookingFlow.status(String(type), String(id)),
         api.bookingFlow.timeline(String(type), String(id)),
+        api.bookingOps.invoice(String(type), String(id)).catch(() => null),
+        api.bookingOps.payment(String(type), String(id)).catch(() => null),
       ]);
-      setStatus(s); setTimeline(tl);
+      setStatus(s); setTimeline(tl); setInvoice(inv); setPayment(pay);
     } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
     finally { setLoading(false); setRefreshing(false); }
   }, [type, id]);
@@ -137,6 +143,41 @@ export default function Tracking() {
           ))}
           {(timeline?.events || []).length === 0 && <Text style={s.muted}>لا توجد أحداث بعد.</Text>}
         </View>
+
+        {invoice && <InvoiceCard invoice={invoice} payment={payment} />}
+
+        <DocsUploader bookingType={String(type)} bookingId={String(id)} purpose={status.type === 'pharmacy' ? 'prescription' : status.type === 'radiology' ? 'referral' : 'other'} title="المستندات والمرفقات" />
+
+        {status.type === 'pharmacy' && (
+          <View style={s.card}>
+            <Text style={s.cardTitle}>إجراءات الصيدلية</Text>
+            <TouchableOpacity style={[s.btn, s.btnNeutral]} onPress={() => router.push(`/pharmacy/reorder/${id}` as any)}>
+              <Text style={s.btnText}>إعادة الطلب</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {status.type === 'consultation' && (
+          <View style={s.card}>
+            <Text style={s.cardTitle}>إجراءات الاستشارة</Text>
+            <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={() => Alert.alert('قريباً', 'مكالمة الفيديو ستكون متاحة قريباً')}>
+              <Text style={s.btnText}>📹 الانضمام للمكالمة</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {status.type === 'lab' && (
+          <View style={s.card}>
+            <Text style={s.cardTitle}>تعليمات التحضير</Text>
+            <Text style={s.muted}>• الصيام 8-12 ساعة قبل بعض التحاليل.</Text>
+            <Text style={s.muted}>• إحضار الهوية وبطاقة التأمين.</Text>
+          </View>
+        )}
+        {status.type === 'radiology' && (
+          <View style={s.card}>
+            <Text style={s.cardTitle}>تعليمات التحضير</Text>
+            <Text style={s.muted}>• إذا كانت الأشعة بالصبغة: صيام 4-6 ساعات.</Text>
+            <Text style={s.muted}>• إحضار التحويل الطبي إن وُجد.</Text>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

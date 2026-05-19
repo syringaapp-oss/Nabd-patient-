@@ -15,6 +15,8 @@ import { RadiologyBookingSchema, RadiologyBooking } from '../../schemas/radiolog
 import { HomeCareBookingSchema, HomeCareBooking } from '../../schemas/home-care.schema';
 import { Appointment, AppointmentSchema } from '../../schemas/appointment.schema';
 import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-profile.schema';
+import { User, UserSchema } from '../../schemas/user.schema';
+import { BookingAttachmentSchema } from '../booking-ops/booking-ops.module';
 import { ServiceState, ServiceDomain } from '../../common/enums';
 import { toUniversal, domainStatesFor, WorkflowEngineService, WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
 
@@ -29,6 +31,8 @@ export class ProviderJobsService {
     @InjectModel('HomeCareBooking') private home: Model<HomeCareBooking>,
     @InjectModel(Appointment.name) private appts: Model<any>,
     @InjectModel('ProviderProfile') private providers: Model<any>,
+    @InjectModel('User') private users: Model<any>,
+    @InjectModel('BookingAttachment') private attachments: Model<any>,
     private engine: WorkflowEngineService,
   ) {}
 
@@ -97,17 +101,42 @@ export class ProviderJobsService {
       scheduled_at: x.scheduled_at || x.slot_start || null,
       title_ar: x.items?.[0]?.name_ar || x.service_name_ar || (kind === 'pharmacy' ? 'طلب صيدلية' : kind === 'lab' ? 'تحاليل' : kind === 'radiology' ? 'أشعة' : kind === 'nursing' ? 'رعاية منزلية' : 'استشارة'),
       payment_method: x.payment_method || 'cash',
+      payment_status: x.payment_status || (x.payment_method === 'cash' ? 'cash_on_delivery' : 'pending'),
+      insurance_provider: x.insurance_provider || null,
+      insurance_status: x.insurance_status || null,
+      address: x.address || x.delivery_address || null,
+      contact: x.contact || null,
+      service_type: x.service_type || null, // consultation: clinic/video/home
       createdAt: x.createdAt,
       updatedAt: x.updatedAt,
     });
 
-    return [
+    const combined = [
       ...ordersJobs.map(o => map('pharmacy', o)),
       ...labsJobs.map(l => map('lab', l)),
       ...radsJobs.map(r => map('radiology', r)),
       ...homeJobs.map(h => map('nursing', h)),
       ...apptsJobs.map((a: any) => map('consultation', a)),
     ].sort((a, b) => new Date(b.createdAt as any).getTime() - new Date(a.createdAt as any).getTime());
+
+    // Enrich with patient identity, contact, payment, and attachment counts (bounded).
+    const patientIds = Array.from(new Set(combined.map(c => c.patient_id).filter(Boolean)));
+    const ids = combined.map(c => c.id);
+    const [users, attachmentCounts]: any[] = await Promise.all([
+      patientIds.length ? this.users.find({ id: { $in: patientIds } }, { id: 1, full_name: 1, phone: 1, _id: 0 }).lean() : [],
+      ids.length ? this.attachments.aggregate([
+        { $match: { booking_id: { $in: ids } } },
+        { $group: { _id: '$booking_id', n: { $sum: 1 } } },
+      ]) : [],
+    ]);
+    const userMap = new Map<string, any>(users.map((u: any) => [u.id, u]));
+    const attMap = new Map<string, number>(attachmentCounts.map((a: any) => [a._id, a.n]));
+    return combined.map((c: any) => ({
+      ...c,
+      patient_name: userMap.get(c.patient_id)?.full_name || null,
+      patient_phone: userMap.get(c.patient_id)?.phone || null,
+      attachments_count: attMap.get(c.id) || 0,
+    }));
   }
 
   private async findEntity(kind: ServiceDomain, id: string, providerId: string) {
@@ -184,6 +213,8 @@ export class ProviderJobsController {
       { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
       { name: Appointment.name, schema: AppointmentSchema },
       { name: 'ProviderProfile', schema: ProviderProfileSchema },
+      { name: 'User', schema: UserSchema },
+      { name: 'BookingAttachment', schema: BookingAttachmentSchema },
     ]),
   ],
   controllers: [ProviderJobsController],

@@ -28,6 +28,29 @@ export default function CommandCenter() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const iv = setInterval(load, 20000); return () => clearInterval(iv); }, [load]);
 
+  const retryBroadcast = async (kind: string, id: string) => {
+    try { await api.bookingFlow.retry(kind, id); Alert.alert('تم', 'تمت إعادة البحث عن مزوّد'); load(); }
+    catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+  };
+  const forceCancel = (kind: string, id: string) => {
+    Alert.alert('تأكيد', 'هل أنت متأكد من إلغاء هذا الحجز قسراً؟', [
+      { text: 'لا', style: 'cancel' },
+      { text: 'نعم، إلغاء', style: 'destructive', onPress: async () => {
+        try { await api.bookingFlow.resolve(kind, id, { resolution: 'force_cancel', reason: 'admin_force_cancel' }); load(); }
+        catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+      } },
+    ]);
+  };
+  const markRefund = (kind: string, id: string) => {
+    Alert.alert('استرداد', 'تأكيد استرداد المبلغ؟', [
+      { text: 'لا', style: 'cancel' },
+      { text: 'نعم', onPress: async () => {
+        try { await api.bookingOps.markPayment(kind, id, { status: 'refunded' }); Alert.alert('تم', 'تم تسجيل الاسترداد'); load(); }
+        catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+      } },
+    ]);
+  };
+
   if (loading) return <SafeAreaView style={s.center}><ActivityIndicator size="large" /></SafeAreaView>;
   if (!snap) return <SafeAreaView style={s.center}><Text>—</Text></SafeAreaView>;
 
@@ -59,18 +82,26 @@ export default function CommandCenter() {
         <View style={s.card}>
           <Text style={s.cardTitle}>عالقون في البحث (&gt;15د)</Text>
           {(snap.stuck_matching?.pharmacy || []).map((o: any) => (
-            <TouchableOpacity key={o.id} style={s.stuckRow} onPress={() => router.push(`/tracking/pharmacy/${o.id}` as any)}>
-              <Text style={s.stuckTag}>صيدلية</Text>
-              <Text style={s.stuckId}>#{o.tracking_id || o.id}</Text>
-              <Text style={s.muted}>{new Date(o.createdAt).toLocaleString('ar')}</Text>
-            </TouchableOpacity>
+            <View key={o.id} style={s.stuckRow}>
+              <TouchableOpacity onPress={() => router.push(`/tracking/pharmacy/${o.id}` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Text style={s.stuckTag}>صيدلية</Text>
+                <Text style={s.stuckId}>#{o.tracking_id || o.id}</Text>
+                <Text style={s.muted}>{new Date(o.createdAt).toLocaleString('ar')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => retryBroadcast('pharmacy', o.id)} style={s.miniBtn}><Text style={s.miniBtnText}>إعادة بث</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => forceCancel('pharmacy', o.id)} style={[s.miniBtn, s.miniBtnDanger]}><Text style={s.miniBtnText}>إلغاء</Text></TouchableOpacity>
+            </View>
           ))}
           {(snap.stuck_matching?.nursing || []).map((o: any) => (
-            <TouchableOpacity key={o.id} style={s.stuckRow} onPress={() => router.push(`/tracking/nursing/${o.id}` as any)}>
-              <Text style={s.stuckTag}>رعاية</Text>
-              <Text style={s.stuckId}>#{o.tracking_id || o.id}</Text>
-              <Text style={s.muted}>{new Date(o.createdAt).toLocaleString('ar')}</Text>
-            </TouchableOpacity>
+            <View key={o.id} style={s.stuckRow}>
+              <TouchableOpacity onPress={() => router.push(`/tracking/nursing/${o.id}` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Text style={s.stuckTag}>رعاية</Text>
+                <Text style={s.stuckId}>#{o.tracking_id || o.id}</Text>
+                <Text style={s.muted}>{new Date(o.createdAt).toLocaleString('ar')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => retryBroadcast('nursing', o.id)} style={s.miniBtn}><Text style={s.miniBtnText}>إعادة بث</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => forceCancel('nursing', o.id)} style={[s.miniBtn, s.miniBtnDanger]}><Text style={s.miniBtnText}>إلغاء</Text></TouchableOpacity>
+            </View>
           ))}
           {((snap.stuck_matching?.pharmacy || []).length + (snap.stuck_matching?.nursing || []).length) === 0 && <Text style={s.muted}>لا يوجد.</Text>}
         </View>
@@ -78,13 +109,22 @@ export default function CommandCenter() {
         <View style={s.card}>
           <Text style={s.cardTitle}>الحجوزات الحيّة ({snap.live_bookings?.length || 0})</Text>
           {(snap.live_bookings || []).slice(0, 30).map((b: any) => (
-            <TouchableOpacity key={`${b.kind}-${b.id}`} style={s.liveRow} onPress={() => router.push(`/tracking/${b.kind}/${b.id}` as any)}>
-              <Text style={s.liveKind}>{KIND_LABELS[b.kind] || b.kind}</Text>
-              <Text style={s.liveId}>#{(b.tracking_id || b.id).slice(0, 10)}</Text>
-              <View style={[s.pill, { backgroundColor: STATE_COLORS[b.universal_state] || '#6b7280' }]}>
-                <Text style={s.pillText}>{b.universal_state}</Text>
-              </View>
-            </TouchableOpacity>
+            <View key={`${b.kind}-${b.id}`} style={s.liveRow}>
+              <TouchableOpacity onPress={() => router.push(`/tracking/${b.kind}/${b.id}` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Text style={s.liveKind}>{KIND_LABELS[b.kind] || b.kind}</Text>
+                <Text style={s.liveId}>#{(b.tracking_id || b.id).slice(0, 10)}</Text>
+                <View style={[s.pill, { backgroundColor: STATE_COLORS[b.universal_state] || '#6b7280' }]}>
+                  <Text style={s.pillText}>{b.universal_state}</Text>
+                </View>
+              </TouchableOpacity>
+              {(['MATCHING', 'ASSIGNED'].includes(b.universal_state)) && (
+                <TouchableOpacity onPress={() => retryBroadcast(b.kind, b.id)} style={s.miniBtn}><Text style={s.miniBtnText}>إعادة</Text></TouchableOpacity>
+              )}
+              {!['COMPLETED', 'CANCELLED'].includes(b.universal_state) && (
+                <TouchableOpacity onPress={() => forceCancel(b.kind, b.id)} style={[s.miniBtn, s.miniBtnDanger]}><Text style={s.miniBtnText}>إلغاء</Text></TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={() => markRefund(b.kind, b.id)} style={[s.miniBtn, s.miniBtnWarn]}><Text style={s.miniBtnText}>استرداد</Text></TouchableOpacity>
+            </View>
           ))}
         </View>
 
@@ -141,4 +181,8 @@ const s = StyleSheet.create({
   provName: { fontSize: 13, fontWeight: '600', color: '#111827', flex: 1 },
   score: { fontSize: 16, fontWeight: '700', color: '#10b981' },
   muted: { fontSize: 11, color: '#6b7280' },
+  miniBtn: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: '#0ea5e9' },
+  miniBtnDanger: { backgroundColor: '#ef4444' },
+  miniBtnWarn: { backgroundColor: '#f59e0b' },
+  miniBtnText: { color: '#fff', fontSize: 10, fontWeight: '800' },
 });

@@ -445,4 +445,12 @@ export const api = {
     report: () => request('GET', '/legacy/report'),
     usageMap: () => request('GET', '/legacy/usage-map'),
   },
+  /** Booking operations (invoice, payment, attachments). */
+  bookingOps: {
+    invoice: (type: string, id: string) => request('GET', `/booking/flow/invoice/${type}/${id}`),
+    payment: (type: string, id: string) => request('GET', `/booking/flow/payment/${type}/${id}`),
+    markPayment: (type: string, id: string, body: { status: string; transaction_id?: string }) => request('POST', `/booking/flow/payment/${type}/${id}/mark`, body),
+    attachments: (type: string, id: string) => request('GET', `/booking/flow/attachments/${type}/${id}`),
+    addAttachment: (type: string, id: string, body: { name: string; mime: string; base64: string; purpose?: string }) => request('POST', `/booking/flow/attachments/${type}/${id}`, body),
+  },
 };
