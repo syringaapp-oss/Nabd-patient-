@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search as SearchIcon, X, Home, Building2, FlaskConical, Scan, Banknote, Shield, FileText, Star, HelpCircle } from 'lucide-react-native';
+import { Search as SearchIcon, X, Home, Building2, FlaskConical, Scan, Banknote, Shield, FileText, Star, HelpCircle, Plus, Check } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import CustomServiceRequestModal from '@/src/components/CustomServiceRequestModal';
@@ -29,6 +29,32 @@ export default function LabsTab() {
   const [svcKind, setSvcKind] = useState<SvcKind>('labs');
   const [payMode, setPayMode] = useState<PayMode>('cash');
   const [showCustomRequest, setShowCustomRequest] = useState(false);
+
+  // MULTI-SELECT BUILDER STATE
+  const [selected, setSelected] = useState<Record<string, any>>({});
+  const selectedList = Object.values(selected);
+  const selectedTotal = selectedList.reduce((s: number, x: any) => s + (x.price || 0), 0);
+  const toggleSelect = (s: any) => {
+    setSelected(prev => {
+      const next = { ...prev };
+      if (next[s.id]) delete next[s.id]; else next[s.id] = s;
+      return next;
+    });
+  };
+  const continueWithSelection = () => {
+    if (selectedList.length === 0) return;
+    if (payMode === 'insurance') {
+      const consultType = locMode === 'home' ? 'video' : 'clinic';
+      const ids = selectedList.map((x: any) => x.id).join(',');
+      const names = selectedList.map((x: any) => x.name_ar).join(' • ');
+      router.push(`/(tabs)?service_type=${consultType}&specialty=general&insurance_flow=1&lab_service_ids=${ids}&lab_service_name=${encodeURIComponent(names)}` as any);
+      return;
+    }
+    const ids = selectedList.map((x: any) => x.id).join(',');
+    const target = svcKind === 'radiology' ? `/radiology/booking/${selectedList[0].id}` : `/labs/booking/${selectedList[0].id}`;
+    router.push(`${target}?loc=${locMode}&pay=${payMode}&ids=${ids}` as any);
+    setTimeout(() => setSelected({}), 600);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -152,8 +178,10 @@ export default function LabsTab() {
           <GlassCard style={{ padding: 18 }}><Text style={{ color: Theme.textMuted, textAlign: 'center' }}>{t('search.no_results')}</Text></GlassCard>
         ) : (
           <View style={{ gap: 10 }}>
-            {filteredServices.map((s) => (
-              <GlassCard key={s.id} style={{ padding: 14 }}>
+            {filteredServices.map((s) => {
+              const isSelected = !!selected[s.id];
+              return (
+              <GlassCard key={s.id} style={{ padding: 14, borderWidth: isSelected ? 2 : 0, borderColor: isSelected ? Theme.primary : 'transparent' }}>
                 <TouchableOpacity onPress={() => onServiceTap(s)} activeOpacity={0.85}>
                   <View style={{ flexDirection: isRTL() ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
                     <View style={styles.icBox}>{svcKind === 'radiology' ? <Scan color={Theme.primary} size={22} /> : <FlaskConical color={Theme.primary} size={22} />}</View>
@@ -166,14 +194,17 @@ export default function LabsTab() {
                         {locMode === 'home' && s.home_visit_available !== false && <View style={[styles.tag, { backgroundColor: Theme.successSoft }]}><Text style={[styles.tagTxt, { color: Theme.success }]}>متاح منزلياً</Text></View>}
                       </View>
                     </View>
-                    <View style={{ alignItems: 'flex-end' }}>
+                    <View style={{ alignItems: 'flex-end', gap: 6 }}>
                       <Text style={{ color: Theme.primary, fontWeight: '900', fontSize: 17 }}>{s.price}</Text>
                       <Text style={{ color: Theme.textMuted, fontSize: 10 }}>{t('common.currency')}</Text>
                     </View>
+                    <TouchableOpacity onPress={(e) => { (e as any).stopPropagation?.(); toggleSelect(s); }} hitSlop={10} style={[styles.addBtn, isSelected && { backgroundColor: Theme.primary }]}>
+                      {isSelected ? <Check color="#fff" size={18} /> : <Plus color={Theme.primary} size={18} />}
+                    </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
               </GlassCard>
-            ))}
+            );})}
           </View>
         )}
         {/* CUSTOM SERVICE REQUEST CTA — for services not in catalog */}
@@ -190,6 +221,22 @@ export default function LabsTab() {
       </ScrollView>
 
       <CustomServiceRequestModal visible={showCustomRequest} onClose={() => setShowCustomRequest(false)} kind={svcKind === 'radiology' ? 'RADIOLOGY' : 'LAB'} />
+
+      {/* STICKY SELECTION BAR */}
+      {selectedList.length > 0 && (
+        <View style={[styles.stickyBar, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.stickyCount}>{selectedList.length} {svcKind === 'radiology' ? 'أشعة' : 'تحاليل'} مختارة</Text>
+            <Text style={styles.stickyPrice}>الإجمالي التقديري: {selectedTotal} {t('common.currency')}</Text>
+          </View>
+          <TouchableOpacity onPress={() => setSelected({})} hitSlop={10} style={styles.stickyClear}>
+            <X color="#fff" size={16} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={continueWithSelection} style={styles.stickyContinue} activeOpacity={0.85}>
+            <Text style={styles.stickyContinueTxt}>متابعة ←</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScreenGradient>
   );
 }
@@ -223,4 +270,11 @@ const styles = StyleSheet.create({
   tagTxt: { color: Theme.textMuted, fontSize: 10, fontWeight: '700' },
   customCta: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, marginTop: 16, borderWidth: 1.5, borderColor: Theme.primary, borderStyle: 'dashed' },
   customCtaIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 36, height: 36, borderRadius: 12, backgroundColor: Theme.primarySoft, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.primary },
+  stickyBar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: Theme.borderSoft, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8 },
+  stickyCount: { color: Theme.text, fontWeight: '900', fontSize: 13 },
+  stickyPrice: { color: Theme.textMuted, fontSize: 11, marginTop: 2 },
+  stickyClear: { width: 32, height: 32, borderRadius: 10, backgroundColor: Theme.danger, alignItems: 'center', justifyContent: 'center' },
+  stickyContinue: { paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, backgroundColor: Theme.primary },
+  stickyContinueTxt: { color: '#fff', fontWeight: '900', fontSize: 14 },
 });

@@ -81,6 +81,28 @@ export default function Tracking() {
     <SafeAreaView style={s.root}>
       <Stack.Screen options={{ title: 'تتبع الطلب' }} />
       <ScrollView contentContainerStyle={s.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}>
+        {/* NEXT ACTION HIGHLIGHT */}
+        {(() => {
+          const nextAction = ((): { title: string; subtitle: string; tone: 'info' | 'warn' | 'success' } | null => {
+            if (universal === 'COMPLETED') return { title: '✅ تم إنجاز الخدمة', subtitle: 'يمكنك تقييم المزوّد أو طلب استرداد إن لزم', tone: 'success' };
+            if (universal === 'CANCELLED') return { title: '⛔ تم إلغاء الحجز', subtitle: 'يمكنك إنشاء حجز جديد من الصفحة الرئيسية', tone: 'warn' };
+            if (universal === 'REQUESTED' || universal === 'MATCHING') return { title: '🔍 جاري البحث عن أفضل مزوّد', subtitle: 'سنبدأ تلقائياً بمجرد قبول أحد المزوّدين', tone: 'info' };
+            if (universal === 'ASSIGNED') return { title: '👨‍⚕️ تم إسناد المزوّد', subtitle: 'بانتظار تأكيده النهائي للموعد', tone: 'info' };
+            if (universal === 'CONFIRMED') return { title: '✓ تم التأكيد', subtitle: payment?.payment_status === 'pending' ? 'يرجى إكمال الدفع لضمان الحجز' : 'الموعد مؤكد', tone: payment?.payment_status === 'pending' ? 'warn' : 'success' };
+            if (universal === 'IN_PROGRESS') return { title: '⏱ الخدمة قيد التنفيذ', subtitle: 'سنُحدّث الحالة عند الإنجاز', tone: 'info' };
+            return null;
+          })();
+          if (!nextAction) return null;
+          const bg = nextAction.tone === 'success' ? '#dcfce7' : nextAction.tone === 'warn' ? '#fef3c7' : '#dbeafe';
+          const fg = nextAction.tone === 'success' ? '#15803d' : nextAction.tone === 'warn' ? '#b45309' : '#1d4ed8';
+          return (
+            <View style={[s.nextAction, { backgroundColor: bg, borderColor: fg }]}>
+              <Text style={[s.nextActionTitle, { color: fg }]}>{nextAction.title}</Text>
+              <Text style={[s.nextActionSubtitle, { color: fg }]}>{nextAction.subtitle}</Text>
+            </View>
+          );
+        })()}
+
         <View style={s.headerCard}>
           <Text style={s.kind}>{KIND_LABELS_AR[status.type] || status.type}</Text>
           <Text style={s.tracking}>#{status.tracking_id}</Text>
@@ -213,4 +235,7 @@ const s = StyleSheet.create({
   btnText: { color: '#fff', fontWeight: '700' },
   eventRow: { paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
   evtType: { fontWeight: '600', fontSize: 13, color: '#111827' },
+  nextAction: { padding: 14, borderRadius: 14, borderWidth: 1.5 },
+  nextActionTitle: { fontSize: 15, fontWeight: '800' },
+  nextActionSubtitle: { fontSize: 12, marginTop: 4, opacity: 0.9 },
 });

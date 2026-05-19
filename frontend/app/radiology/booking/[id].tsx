@@ -16,11 +16,12 @@ import { useApp } from '@/src/contexts/AppContext';
 import { useGps, type Geo } from '@/src/hooks/useGps';
 
 export default function RadiologyBooking() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, ids: idsParam } = useLocalSearchParams<{ id: string; ids?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, deliveryProfile } = useApp();
   const [svc, setSvc] = useState<any>(null);
+  const [extraServices, setExtraServices] = useState<any[]>([]);
   const [loc, setLoc] = useState<'home' | 'facility'>('facility');
   const [whenAt, setWhenAt] = useState<Date>(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; });
   const [name, setName] = useState(user?.full_name || deliveryProfile.name || '');
@@ -51,10 +52,20 @@ export default function RadiologyBooking() {
 
   useEffect(() => { (async () => { try { setSvc(await api.radiology.one(String(id))); } catch {} })(); }, [id]);
 
+  useEffect(() => {
+    if (!idsParam) return;
+    const extras = String(idsParam).split(',').filter(x => x && x !== String(id));
+    if (!extras.length) return;
+    Promise.all(extras.map(eid => api.radiology.one(eid).catch(() => null))).then(list => setExtraServices(list.filter(Boolean)));
+  }, [idsParam, id]);
+
+  const allServices = svc ? [svc, ...extraServices] : [];
+  const baseTotal = allServices.reduce((s, x: any) => s + (x?.price || 0), 0);
+
   if (!svc) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={Theme.primary} /></View></ScreenGradient>;
 
-  const totalPrice = svc.price + (loc === 'home' ? 50 : 0);
-  const needsReferral = !!svc.requires_referral;
+  const totalPrice = baseTotal + (loc === 'home' ? 50 : 0);
+  const needsReferral = allServices.some((x: any) => !!x.requires_referral);
 
   const book = async () => {
     if (!name.trim()) { Alert.alert(t('cart.guest.name')); return; }
@@ -65,7 +76,7 @@ export default function RadiologyBooking() {
     setBooking(true);
     try {
       const res: any = await api.radiology.book({
-        items: [{ service_id: svc.id }],
+        items: allServices.map((x: any) => ({ service_id: x.id })),
         scheduled_at: whenAt.toISOString(),
         location_type: loc,
         address: loc === 'home' ? { address, lat: geo?.lat ?? deliveryProfile.lat, lng: geo?.lng ?? deliveryProfile.lng, city: geo?.city ?? deliveryProfile.city, district: geo?.district } : undefined,
