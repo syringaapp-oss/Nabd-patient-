@@ -393,4 +393,29 @@ export const api = {
     markRead: (id: string) => request('PATCH', `/notifications/${id}/read`),
     markAllRead: () => request('POST', '/notifications/mark-all-read'),
   },
+  /** Unified Booking Flow Layer (productized contract). */
+  bookingFlow: {
+    status: (type: string, id: string) => request('GET', `/booking/flow/status/${type}/${id}`),
+    timeline: (type: string, id: string) => request('GET', `/booking/flow/timeline/${type}/${id}`),
+    retry: (type: string, id: string) => request('POST', `/booking/flow/retry/${type}/${id}`),
+    resolve: (type: string, id: string, body: { resolution: 'force_complete' | 'force_cancel'; reason?: string }) => request('POST', `/booking/flow/resolve/${type}/${id}`, body),
+  },
+  /** Unified Provider Jobs (replaces domain-specific inboxes). */
+  providerJobs: {
+    queue: (status: 'incoming' | 'active' | 'completed' = 'incoming', kind?: string) => request('GET', `/provider/jobs/queue?status=${status}${kind ? `&kind=${kind}` : ''}`),
+    accept: (type: string, id: string, reason?: string) => request('POST', `/provider/jobs/${type}/${id}/accept`, { reason }),
+    reject: (type: string, id: string, reason?: string) => request('POST', `/provider/jobs/${type}/${id}/reject`, { reason }),
+    start: (type: string, id: string, reason?: string) => request('POST', `/provider/jobs/${type}/${id}/start`, { reason }),
+    complete: (type: string, id: string, reason?: string) => request('POST', `/provider/jobs/${type}/${id}/complete`, { reason }),
+  },
+  /** Admin Command Center — single aggregated dashboard. */
+  adminCommandCenter: {
+    snapshot: () => request('GET', '/admin/command-center'),
+  },
+  /** Engine match (single matching API). */
+  workflow: {
+    lifecycle: () => request('GET', '/workflow/lifecycle'),
+    universal: (kind: string, state: string) => request('GET', `/workflow/universal?kind=${kind}&state=${state}`),
+    match: (body: any) => request('POST', '/workflow/match', body),
+  },
 };

@@ -68,6 +68,59 @@ export class NotificationsService {
   }
 
   // ============ EVENT HOOKS (auto-create notifications) ============
+
+  /**
+   * UNIFIED LIFECYCLE LISTENERS — the engine emits these for every domain.
+   * Routes notifications to patient + provider + admin from one source.
+   */
+  @OnEvent('service.requested')
+  async onServiceRequested(p: any) {
+    const pid = p.patient_account_id || p.actor_account_id;
+    if (pid) await this.create({ user_id: pid, title_key: 'notif.service.requested.title', body_key: 'notif.service.requested.body', type: NotificationType.ORDER, action: { route: `/tracking/${this.routeKind(p)}/${p.entity_id}` } });
+  }
+  @OnEvent('service.matched')
+  async onServiceMatched(p: any) {
+    const pid = p.patient_account_id;
+    if (pid) await this.create({ user_id: pid, title_key: 'notif.service.matched.title', body_key: 'notif.service.matched.body', type: NotificationType.ORDER, action: { route: `/tracking/${this.routeKind(p)}/${p.entity_id}` } });
+  }
+  @OnEvent('service.assigned')
+  async onServiceAssigned(p: any) {
+    if (p.patient_account_id) await this.create({ user_id: p.patient_account_id, title_key: 'notif.service.assigned.title', body_key: 'notif.service.assigned.body', type: NotificationType.ORDER, action: { route: `/tracking/${this.routeKind(p)}/${p.entity_id}` } });
+    // also notify the receiving provider
+    await this.create({ role: 'provider', title_key: 'notif.new_job.title', body_key: 'notif.new_job.body', type: NotificationType.ORDER, priority: NotificationPriority.HIGH });
+  }
+  @OnEvent('service.confirmed')
+  async onServiceConfirmed(p: any) {
+    if (p.patient_account_id) await this.create({ user_id: p.patient_account_id, title_key: 'notif.service.confirmed.title', body_key: 'notif.service.confirmed.body', type: NotificationType.ORDER, action: { route: `/tracking/${this.routeKind(p)}/${p.entity_id}` } });
+  }
+  @OnEvent('service.started')
+  async onServiceStarted(p: any) {
+    if (p.patient_account_id) await this.create({ user_id: p.patient_account_id, title_key: 'notif.service.started.title', body_key: 'notif.service.started.body', type: NotificationType.ORDER, action: { route: `/tracking/${this.routeKind(p)}/${p.entity_id}` } });
+  }
+  @OnEvent('service.completed')
+  async onServiceCompleted(p: any) {
+    if (p.patient_account_id) await this.create({ user_id: p.patient_account_id, title_key: 'notif.service.completed.title', body_key: 'notif.service.completed.body', type: NotificationType.ORDER, action: { route: `/tracking/${this.routeKind(p)}/${p.entity_id}` } });
+  }
+  @OnEvent('service.cancelled')
+  async onServiceCancelled(p: any) {
+    if (p.patient_account_id) await this.create({ user_id: p.patient_account_id, title_key: 'notif.service.cancelled.title', body_key: 'notif.service.cancelled.body', type: NotificationType.ORDER });
+  }
+  @OnEvent('service.rollback')
+  async onServiceRollback(p: any) {
+    await this.create({ role: 'admin', title_key: 'notif.service.rollback.title', body_key: 'notif.service.rollback.body', type: NotificationType.ALERT, priority: NotificationPriority.CRITICAL });
+  }
+
+  private routeKind(p: any): string {
+    const k = p?.meta?.kind || p?.entity_type;
+    if (!k) return 'pharmacy';
+    if (['order', 'pharmacy'].includes(k)) return 'pharmacy';
+    if (['lab_booking', 'lab'].includes(k)) return 'lab';
+    if (['radiology_booking', 'radiology'].includes(k)) return 'radiology';
+    if (['nursing_booking', 'nursing'].includes(k)) return 'nursing';
+    if (['appointment', 'consultation'].includes(k)) return 'consultation';
+    return 'pharmacy';
+  }
+
   @OnEvent('order.created')
   async onOrderCreated(p: any) {
     if (p.patient_id) await this.create({ user_id: p.patient_id, title_key: 'notif.order_created.title', body_key: 'notif.order_created.body', type: NotificationType.ORDER, action: { route: `/orders/${p.order_id}` } });

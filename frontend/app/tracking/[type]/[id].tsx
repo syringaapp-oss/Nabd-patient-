@@ -1,0 +1,171 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { api } from '../../src/api/client';
+import { t, tError } from '../../src/utils/i18n';
+
+const STATE_COLORS: Record<string, string> = {
+  REQUESTED: '#6b7280', MATCHING: '#f59e0b', ASSIGNED: '#3b82f6',
+  CONFIRMED: '#10b981', IN_PROGRESS: '#0ea5e9', COMPLETED: '#16a34a', CANCELLED: '#ef4444',
+};
+const STATE_LABELS_AR: Record<string, string> = {
+  REQUESTED: 'تم الإنشاء', MATCHING: 'جاري البحث', ASSIGNED: 'تم التعيين',
+  CONFIRMED: 'تم التأكيد', IN_PROGRESS: 'قيد التنفيذ', COMPLETED: 'مكتمل', CANCELLED: 'ملغي',
+};
+const KIND_LABELS_AR: Record<string, string> = {
+  pharmacy: 'صيدلية', lab: 'تحاليل', radiology: 'أشعة', nursing: 'رعاية منزلية', consultation: 'استشارة',
+};
+
+/**
+ * UNIFIED TRACKING SCREEN
+ * Single screen replaces:
+ *   /pharmacy/order/*  /labs/booking/*  /radiology/*  /home-care/*  /care/*
+ * Backed by the unified booking-flow contract.
+ */
+export default function Tracking() {
+  const { type, id } = useLocalSearchParams<{ type: string; id: string }>();
+  const router = useRouter();
+  const [status, setStatus] = useState<any>(null);
+  const [timeline, setTimeline] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [s, tl] = await Promise.all([
+        api.bookingFlow.status(String(type), String(id)),
+        api.bookingFlow.timeline(String(type), String(id)),
+      ]);
+      setStatus(s); setTimeline(tl);
+    } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+    finally { setLoading(false); setRefreshing(false); }
+  }, [type, id]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const iv = setInterval(load, 12000); // soft polling
+    return () => clearInterval(iv);
+  }, [load]);
+
+  const doAction = async (action: string) => {
+    try {
+      if (action === 'cancel') await api.unifiedBookings.cancel(String(type), String(id), 'user_requested');
+      else if (action === 'retry') await api.bookingFlow.retry(String(type), String(id));
+      else if (action === 'reschedule') {
+        Alert.alert(t('common.info') || 'تعليمة', 'سيتم نقلك لاختيار موعد جديد قريباً.');
+        return;
+      }
+      await load();
+      Alert.alert(t('common.success') || 'تم', '');
+    } catch (e: any) { Alert.alert(t('common.error'), tError(e)); }
+  };
+
+  if (loading) return <SafeAreaView style={s.center}><ActivityIndicator size="large" /></SafeAreaView>;
+  if (!status) return <SafeAreaView style={s.center}><Text>—</Text></SafeAreaView>;
+
+  const universal = status.universal_state;
+  const color = STATE_COLORS[universal] || '#6b7280';
+
+  return (
+    <SafeAreaView style={s.root}>
+      <Stack.Screen options={{ title: 'تتبع الطلب' }} />
+      <ScrollView contentContainerStyle={s.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}>
+        <View style={s.headerCard}>
+          <Text style={s.kind}>{KIND_LABELS_AR[status.type] || status.type}</Text>
+          <Text style={s.tracking}>#{status.tracking_id}</Text>
+          <View style={[s.badge, { backgroundColor: color }]}>
+            <Text style={s.badgeText}>{STATE_LABELS_AR[universal] || universal}</Text>
+          </View>
+          {!!status.total && <Text style={s.total}>الإجمالي: {Math.round(status.total)} ر.س</Text>}
+        </View>
+
+        {status.provider && (
+          <View style={s.card}>
+            <Text style={s.cardTitle}>المزوّد</Text>
+            <Text style={s.provName}>{status.provider.name_ar || status.provider.name_en || '—'}</Text>
+            {!!status.provider.city && <Text style={s.muted}>{status.provider.city}</Text>}
+            {!!status.provider.phone && <Text style={s.muted}>📞 {status.provider.phone}</Text>}
+          </View>
+        )}
+
+        {!!status.failure_state && (
+          <View style={[s.card, { backgroundColor: '#fef2f2', borderColor: '#fecaca' }]}>
+            <Text style={[s.cardTitle, { color: '#b91c1c' }]}>⚠ تعذّر إيجاد مزوّد</Text>
+            <Text style={s.muted}>{status.failure_state}</Text>
+          </View>
+        )}
+
+        <View style={s.card}>
+          <Text style={s.cardTitle}>مراحل التنفيذ</Text>
+          {(status.steps || []).map((st: any, i: number) => (
+            <View key={st.key} style={s.step}>
+              <View style={[s.dot, { backgroundColor: st.reached ? STATE_COLORS[st.key] || '#3b82f6' : '#d1d5db' }]} />
+              <Text style={[s.stepLabel, !st.reached && s.stepLabelMuted]}>{st.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {!!(status.next_actions?.length || status.recovery_options?.length) && (
+          <View style={s.actions}>
+            {status.next_actions?.includes('cancel') && (
+              <TouchableOpacity style={[s.btn, s.btnDanger]} onPress={() => doAction('cancel')}>
+                <Text style={s.btnText}>إلغاء</Text>
+              </TouchableOpacity>
+            )}
+            {status.next_actions?.includes('reschedule') && (
+              <TouchableOpacity style={[s.btn, s.btnNeutral]} onPress={() => doAction('reschedule')}>
+                <Text style={s.btnText}>إعادة جدولة</Text>
+              </TouchableOpacity>
+            )}
+            {(status.next_actions?.includes('retry') || status.recovery_options?.includes('retry_broadcast')) && (
+              <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={() => doAction('retry')}>
+                <Text style={s.btnText}>إعادة المحاولة</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        <View style={s.card}>
+          <Text style={s.cardTitle}>سجل الأحداث</Text>
+          {(timeline?.events || []).slice().reverse().map((e: any, i: number) => (
+            <View key={i} style={s.eventRow}>
+              <Text style={s.evtType}>{e.type}</Text>
+              <Text style={s.muted}>{new Date(e.createdAt).toLocaleString('ar')}</Text>
+              {!!e.reason_code && <Text style={s.muted}>السبب: {e.reason_code}</Text>}
+            </View>
+          ))}
+          {(timeline?.events || []).length === 0 && <Text style={s.muted}>لا توجد أحداث بعد.</Text>}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#f9fafb' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  scroll: { padding: 16, gap: 12 },
+  headerCard: { backgroundColor: '#fff', padding: 16, borderRadius: 16, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#e5e7eb' },
+  kind: { fontSize: 13, color: '#6b7280', fontWeight: '600' },
+  tracking: { fontSize: 12, color: '#9ca3af' },
+  badge: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, marginTop: 6 },
+  badgeText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  total: { fontSize: 14, fontWeight: '700', color: '#111827', marginTop: 4 },
+  card: { backgroundColor: '#fff', padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#e5e7eb', gap: 6 },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: '#111827', marginBottom: 4 },
+  provName: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  muted: { fontSize: 12, color: '#6b7280' },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  stepLabel: { fontSize: 14, color: '#111827', fontWeight: '600' },
+  stepLabelMuted: { color: '#9ca3af', fontWeight: '400' },
+  actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  btn: { flex: 1, minWidth: 100, paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
+  btnPrimary: { backgroundColor: '#0ea5e9' },
+  btnDanger: { backgroundColor: '#ef4444' },
+  btnNeutral: { backgroundColor: '#6b7280' },
+  btnText: { color: '#fff', fontWeight: '700' },
+  eventRow: { paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
+  evtType: { fontWeight: '600', fontSize: 13, color: '#111827' },
+});

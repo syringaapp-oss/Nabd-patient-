@@ -1,0 +1,193 @@
+/**
+ * ╔════════════════════════════════════════════════════════════════╗
+ * ║   UNIFIED PROVIDER JOBS LAYER                                  ║
+ * ║   /provider/jobs/* — single inbox + actions for ALL provider   ║
+ * ║   types (pharmacy / lab / radiology / nursing / doctor)        ║
+ * ╚════════════════════════════════════════════════════════════════╝
+ */
+import { Module, Controller, Get, Post, Param, Query, Body, UseGuards, Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { InjectModel, MongooseModule } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { JwtAuthGuard, CurrentUser } from '../../common/auth.guard';
+import { OrderSchema, OrderDocument } from '../../schemas/order.schema';
+import { LabBookingSchema, LabBooking } from '../../schemas/lab.schema';
+import { RadiologyBookingSchema, RadiologyBooking } from '../../schemas/radiology.schema';
+import { HomeCareBookingSchema, HomeCareBooking } from '../../schemas/home-care.schema';
+import { Appointment, AppointmentSchema } from '../../schemas/appointment.schema';
+import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-profile.schema';
+import { ServiceState, ServiceDomain } from '../../common/enums';
+import { toUniversal, domainStatesFor, WorkflowEngineService, WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
+
+type JobStatus = 'incoming' | 'active' | 'completed';
+
+@Injectable()
+export class ProviderJobsService {
+  constructor(
+    @InjectModel('Order') private orders: Model<OrderDocument>,
+    @InjectModel('LabBooking') private labs: Model<LabBooking>,
+    @InjectModel('RadiologyBooking') private rads: Model<RadiologyBooking>,
+    @InjectModel('HomeCareBooking') private home: Model<HomeCareBooking>,
+    @InjectModel(Appointment.name) private appts: Model<any>,
+    @InjectModel('ProviderProfile') private providers: Model<any>,
+    private engine: WorkflowEngineService,
+  ) {}
+
+  private kindAliases: Record<string, ServiceDomain> = {
+    pharmacy: 'pharmacy', order: 'pharmacy',
+    lab: 'lab', lab_booking: 'lab',
+    radiology: 'radiology', radiology_booking: 'radiology',
+    nursing: 'nursing', home_care: 'nursing', nursing_booking: 'nursing',
+    consultation: 'consultation', doctor: 'consultation', appointment: 'consultation',
+  };
+
+  /** Statuses that map to a job bucket. */
+  private bucket(universal: ServiceState): JobStatus | null {
+    if (universal === ServiceState.ASSIGNED) return 'incoming';
+    if ([ServiceState.CONFIRMED, ServiceState.IN_PROGRESS].includes(universal)) return 'active';
+    if (universal === ServiceState.COMPLETED) return 'completed';
+    return null;
+  }
+
+  /** Unified provider job inbox across ALL 5 service domains. */
+  async queue(user: any, status: JobStatus = 'incoming', kindFilter?: string) {
+    const providerId = user.id;
+    const filters: Record<string, string[]> = {
+      incoming: ['ASSIGNED'].flatMap(u => ['pharmacy', 'lab', 'radiology', 'nursing', 'consultation'].map(k => `${k}:${u}`)),
+      active: ['CONFIRMED', 'IN_PROGRESS'].flatMap(u => ['pharmacy', 'lab', 'radiology', 'nursing', 'consultation'].map(k => `${k}:${u}`)),
+      completed: ['COMPLETED'].flatMap(u => ['pharmacy', 'lab', 'radiology', 'nursing', 'consultation'].map(k => `${k}:${u}`)),
+    };
+
+    const wantUniversals: ServiceState[] = status === 'incoming'
+      ? [ServiceState.ASSIGNED]
+      : status === 'active'
+      ? [ServiceState.CONFIRMED, ServiceState.IN_PROGRESS]
+      : [ServiceState.COMPLETED];
+
+    const universalsToDomainStates = (kind: ServiceDomain): string[] =>
+      wantUniversals.flatMap(u => domainStatesFor(kind, u));
+
+    const kindAllowed = (k: string) => !kindFilter || this.kindAliases[kindFilter] === k;
+
+    const [ordersJobs, labsJobs, radsJobs, homeJobs, apptsJobs] = await Promise.all([
+      kindAllowed('pharmacy')
+        ? this.orders.find({ pharmacy_id: providerId, state: { $in: universalsToDomainStates('pharmacy') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        : Promise.resolve([]),
+      kindAllowed('lab')
+        ? this.labs.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('lab') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        : Promise.resolve([]),
+      kindAllowed('radiology')
+        ? this.rads.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('radiology') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        : Promise.resolve([]),
+      kindAllowed('nursing')
+        ? this.home.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('nursing') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        : Promise.resolve([]),
+      kindAllowed('consultation')
+        ? this.appts.find({ $or: [{ doctor_user_id: providerId }, { provider_account_id: providerId }], status: { $in: universalsToDomainStates('consultation') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        : Promise.resolve([]),
+    ]);
+
+    const map = (kind: ServiceDomain, x: any) => ({
+      kind,
+      id: x.id,
+      tracking_id: x.tracking_id || x.id,
+      patient_id: x.patient_id,
+      universal_state: toUniversal(kind, kind === 'consultation' ? x.status : x.state),
+      domain_state: kind === 'consultation' ? x.status : x.state,
+      total: x.total || x.totals?.total || x.price || 0,
+      scheduled_at: x.scheduled_at || x.slot_start || null,
+      title_ar: x.items?.[0]?.name_ar || x.service_name_ar || (kind === 'pharmacy' ? 'طلب صيدلية' : kind === 'lab' ? 'تحاليل' : kind === 'radiology' ? 'أشعة' : kind === 'nursing' ? 'رعاية منزلية' : 'استشارة'),
+      payment_method: x.payment_method || 'cash',
+      createdAt: x.createdAt,
+      updatedAt: x.updatedAt,
+    });
+
+    return [
+      ...ordersJobs.map(o => map('pharmacy', o)),
+      ...labsJobs.map(l => map('lab', l)),
+      ...radsJobs.map(r => map('radiology', r)),
+      ...homeJobs.map(h => map('nursing', h)),
+      ...apptsJobs.map((a: any) => map('consultation', a)),
+    ].sort((a, b) => new Date(b.createdAt as any).getTime() - new Date(a.createdAt as any).getTime());
+  }
+
+  private async findEntity(kind: ServiceDomain, id: string, providerId: string) {
+    let entity: any = null;
+    if (kind === 'pharmacy') entity = await this.orders.findOne({ id, pharmacy_id: providerId });
+    else if (kind === 'lab') entity = await this.labs.findOne({ id, provider_account_id: providerId });
+    else if (kind === 'radiology') entity = await this.rads.findOne({ id, provider_account_id: providerId });
+    else if (kind === 'nursing') entity = await this.home.findOne({ id, provider_account_id: providerId });
+    else if (kind === 'consultation') entity = await this.appts.findOne({ id, $or: [{ doctor_user_id: providerId }, { provider_account_id: providerId }] });
+    if (!entity) throw new NotFoundException('job_not_found_or_not_yours');
+    return entity;
+  }
+
+  /** Generic provider action — transitions via engine. */
+  private async act(user: any, type: string, id: string, target: ServiceState, reason?: string) {
+    if (!['provider', 'pharmacy', 'lab', 'radiology', 'doctor', 'admin'].includes(user.role)) throw new ForbiddenException('provider_only');
+    const kind = this.kindAliases[type];
+    if (!kind) throw new NotFoundException('invalid_type');
+    const entity = await this.findEntity(kind, id, user.id);
+    const field = kind === 'consultation' ? 'status' : 'state';
+    const from = entity[field];
+    // Map universal target → domain literal that the entity understands.
+    const domainLiteralFor: Record<ServiceState, Record<ServiceDomain, string>> = {
+      [ServiceState.REQUESTED]: { pharmacy: 'CREATED', lab: 'CREATED', radiology: 'PENDING', nursing: 'CREATED', consultation: 'PENDING' },
+      [ServiceState.MATCHING]: { pharmacy: 'BROADCAST', lab: 'CREATED', radiology: 'PENDING', nursing: 'BROADCASTING', consultation: 'PENDING' },
+      [ServiceState.ASSIGNED]: { pharmacy: 'PHARMACY_RECEIVED', lab: 'CREATED', radiology: 'PENDING', nursing: 'PROVIDER_ASSIGNED', consultation: 'PENDING' },
+      [ServiceState.CONFIRMED]: { pharmacy: 'ACCEPTED', lab: 'CONFIRMED', radiology: 'CONFIRMED', nursing: 'CONFIRMED', consultation: 'CONFIRMED' },
+      [ServiceState.IN_PROGRESS]: { pharmacy: 'PREPARING', lab: 'SAMPLE_COLLECTED', radiology: 'IN_PROGRESS', nursing: 'IN_PROGRESS', consultation: 'IN_PROGRESS' },
+      [ServiceState.COMPLETED]: { pharmacy: 'DELIVERED', lab: 'REPORTED', radiology: 'REPORT_PUBLISHED', nursing: 'COMPLETED', consultation: 'COMPLETED' },
+      [ServiceState.CANCELLED]: { pharmacy: 'CANCELLED', lab: 'CANCELLED', radiology: 'CANCELLED', nursing: 'CANCELLED', consultation: 'CANCELLED' },
+    };
+    const toDomain = domainLiteralFor[target][kind];
+    return await this.engine.apply({
+      kind, entity_id: id, from_domain: from, to_domain: toDomain,
+      actor_account_id: user.id, actor_role: 'provider', patient_account_id: entity.patient_id, reason,
+      mutate: async () => {
+        const Model: any = kind === 'pharmacy' ? this.orders
+          : kind === 'lab' ? this.labs
+          : kind === 'radiology' ? this.rads
+          : kind === 'nursing' ? this.home
+          : this.appts;
+        entity[field] = toDomain;
+        (entity.state_history = entity.state_history || []).push({ from, to: toDomain, by_user_id: user.id, by_role: 'provider', at: new Date(), note: reason });
+        await entity.save();
+        return entity.toObject();
+      },
+    });
+  }
+
+  accept(user: any, type: string, id: string, reason?: string) { return this.act(user, type, id, ServiceState.CONFIRMED, reason || 'provider_accepted'); }
+  reject(user: any, type: string, id: string, reason?: string) { return this.act(user, type, id, ServiceState.CANCELLED, reason || 'provider_rejected'); }
+  start(user: any, type: string, id: string, reason?: string) { return this.act(user, type, id, ServiceState.IN_PROGRESS, reason || 'provider_started'); }
+  complete(user: any, type: string, id: string, reason?: string) { return this.act(user, type, id, ServiceState.COMPLETED, reason || 'provider_completed'); }
+}
+
+@Controller('provider/jobs')
+@UseGuards(JwtAuthGuard)
+export class ProviderJobsController {
+  constructor(private svc: ProviderJobsService) {}
+  @Get('queue') queue(@CurrentUser() u: any, @Query() q: any) { return this.svc.queue(u, (q.status as any) || 'incoming', q.kind); }
+  @Post(':type/:id/accept') accept(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Body() b: any) { return this.svc.accept(u, t, id, b?.reason); }
+  @Post(':type/:id/reject') reject(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Body() b: any) { return this.svc.reject(u, t, id, b?.reason); }
+  @Post(':type/:id/start') start(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Body() b: any) { return this.svc.start(u, t, id, b?.reason); }
+  @Post(':type/:id/complete') complete(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Body() b: any) { return this.svc.complete(u, t, id, b?.reason); }
+}
+
+@Module({
+  imports: [
+    WorkflowEngineModule,
+    MongooseModule.forFeature([
+      { name: 'Order', schema: OrderSchema },
+      { name: 'LabBooking', schema: LabBookingSchema },
+      { name: 'RadiologyBooking', schema: RadiologyBookingSchema },
+      { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
+      { name: Appointment.name, schema: AppointmentSchema },
+      { name: 'ProviderProfile', schema: ProviderProfileSchema },
+    ]),
+  ],
+  controllers: [ProviderJobsController],
+  providers: [ProviderJobsService],
+  exports: [ProviderJobsService],
+})
+export class ProviderJobsModule {}

@@ -40,6 +40,9 @@ import { ProviderOnboardingModule } from './modules/provider-onboarding/provider
 import { UnifiedBookingsModule } from './modules/unified-bookings/unified-bookings.module';
 import { AdminGovernanceModule } from './modules/admin-governance/admin-governance.module';
 import { WorkflowEngineModule } from './modules/workflow-engine/workflow-engine.module';
+import { BookingFlowModule } from './modules/booking-flow/booking-flow.module';
+import { ProviderJobsModule } from './modules/provider-jobs/provider-jobs.module';
+import { AdminCommandCenterModule } from './modules/admin-command-center/admin-command-center.module';
 import { HealthController } from './health.controller';
 import { JwtAuthGuard } from './common/auth.guard';
 
@@ -90,6 +93,9 @@ import { JwtAuthGuard } from './common/auth.guard';
     UnifiedBookingsModule,
     AdminGovernanceModule,
     WorkflowEngineModule,
+    BookingFlowModule,
+    ProviderJobsModule,
+    AdminCommandCenterModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
