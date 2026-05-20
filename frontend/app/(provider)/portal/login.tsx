@@ -72,11 +72,12 @@ export default function ProviderLogin() {
           <View style={{ width: 40 }} />
         </View>
         <ScrollView contentContainerStyle={{ padding: 18 }} keyboardShouldPersistTaps="handled">
-          <Text style={styles.lbl}>البريد الإلكتروني أو رقم الجوال</Text>
+          <Text style={styles.lbl}>رقم الجوال أو البريد الإلكتروني</Text>
           <GlassCard style={styles.fieldBox}>
             <AtSign color={Theme.textMuted} size={16} />
-            <TextInput value={identifier} onChangeText={setIdentifier} placeholder="example@domain.com أو +966..." placeholderTextColor={Theme.textSubtle} keyboardType="email-address" autoCapitalize="none" style={styles.input} />
+            <TextInput value={identifier} onChangeText={setIdentifier} placeholder="+966555000001 أو email@example.com" placeholderTextColor={Theme.textSubtle} keyboardType="default" autoCapitalize="none" autoCorrect={false} style={styles.input} />
           </GlassCard>
+          <Text style={{ color: Theme.textMuted, fontSize: 10, marginTop: 4, textAlign: 'right' }}>الصيدليات تستخدم رقم الجوال • العيادات والمختبرات تستخدم البريد الإلكتروني</Text>
           <Text style={styles.lbl}>كلمة المرور</Text>
           <GlassCard style={styles.fieldBox}>
             <Lock color={Theme.textMuted} size={16} />
