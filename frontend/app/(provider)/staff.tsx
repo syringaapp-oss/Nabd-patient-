@@ -94,12 +94,30 @@ function CreateStaffModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
   const [password, setPassword] = useState('');
   const [staff_role, setRole] = useState('doctor');
   const [department, setDepartment] = useState('');
+  const [specialty, setSpecialty] = useState('');
+  const [degree, setDegree] = useState('');
+  const [years_experience, setYears] = useState('');
+  const [license_number, setLicense] = useState('');
+  const [consultation_fee, setFee] = useState('');
   const [busy, setBusy] = useState(false);
+  const isDoctor = staff_role === 'doctor';
   const save = async () => {
     if (!full_name.trim() || !phone.trim() || !password) { Alert.alert('خطأ', 'الاسم والجوال وكلمة المرور إجبارية'); return; }
     if (password.length < 6) { Alert.alert('خطأ', 'كلمة المرور أقل من 6 أحرف'); return; }
+    if (isDoctor && !specialty.trim()) { Alert.alert('خطأ', 'التخصص إجباري للأطباء'); return; }
     setBusy(true);
-    try { await api.hospitalStaff.create({ full_name: full_name.trim(), phone: phone.trim(), email: email.trim() || undefined, password, staff_role, department: department.trim() || undefined }); onSaved(); }
+    try {
+      const body: any = { full_name: full_name.trim(), phone: phone.trim(), email: email.trim() || undefined, password, staff_role, department: department.trim() || undefined };
+      if (isDoctor) {
+        body.specialty = specialty.trim();
+        body.degree = degree.trim() || undefined;
+        body.years_experience = years_experience ? parseInt(years_experience, 10) : undefined;
+        body.license_number = license_number.trim() || undefined;
+        body.consultation_fee = consultation_fee ? parseFloat(consultation_fee) : undefined;
+      }
+      await api.hospitalStaff.create(body);
+      onSaved();
+    }
     catch (e: any) { Alert.alert('خطأ', e?.message || 'فشل الحفظ'); }
     finally { setBusy(false); }
   };
@@ -127,6 +145,25 @@ function CreateStaffModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
             <TextInput value={password} onChangeText={setPassword} secureTextEntry style={ms.input} placeholderTextColor={Theme.textSubtle} />
             <Text style={ms.lbl}>القسم</Text>
             <TextInput value={department} onChangeText={setDepartment} placeholder="مثال: جراحة" placeholderTextColor={Theme.textSubtle} style={ms.input} />
+            {isDoctor && (<>
+              <Text style={[ms.lbl, { color: Theme.primary, fontWeight: '900' }]}>بيانات الطبيب</Text>
+              <Text style={ms.lbl}>التخصص *</Text>
+              <TextInput value={specialty} onChangeText={setSpecialty} placeholder="مثال: قلب / جراحة عامة / أطفال" placeholderTextColor={Theme.textSubtle} style={ms.input} />
+              <Text style={ms.lbl}>الدرجة العلمية</Text>
+              <TextInput value={degree} onChangeText={setDegree} placeholder="استشاري / أخصائي / مقيم" placeholderTextColor={Theme.textSubtle} style={ms.input} />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={ms.lbl}>سنوات الخبرة</Text>
+                  <TextInput value={years_experience} onChangeText={setYears} keyboardType="number-pad" placeholder="10" placeholderTextColor={Theme.textSubtle} style={ms.input} />
+                </View>
+                <View style={{ flex: 1.5 }}>
+                  <Text style={ms.lbl}>رقم الترخيص</Text>
+                  <TextInput value={license_number} onChangeText={setLicense} placeholder="HRSD-xxxxx" placeholderTextColor={Theme.textSubtle} style={ms.input} />
+                </View>
+              </View>
+              <Text style={ms.lbl}>سعر الاستشارة (ر.س)</Text>
+              <TextInput value={consultation_fee} onChangeText={setFee} keyboardType="decimal-pad" placeholder="180" placeholderTextColor={Theme.textSubtle} style={ms.input} />
+            </>)}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
               <TouchableOpacity onPress={onClose} style={[ms.btn, { backgroundColor: Theme.bgSoft }]}><Text style={{ color: Theme.textMuted, fontWeight: '900' }}>إلغاء</Text></TouchableOpacity>
               <TouchableOpacity onPress={save} disabled={busy} style={[ms.btn, { backgroundColor: Theme.primary, flex: 1.5 }]}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900' }}>إضافة</Text>}</TouchableOpacity>

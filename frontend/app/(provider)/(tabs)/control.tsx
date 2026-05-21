@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Package, MapPin, CalendarClock, Brain, BarChart3, ChevronLeft, Settings2, Pill, AlertTriangle, MessageSquare, FlaskConical } from 'lucide-react-native';
+import { Package, MapPin, CalendarClock, Brain, BarChart3, ChevronLeft, Settings2, Pill, AlertTriangle, MessageSquare, FlaskConical, Shield, Stethoscope } from 'lucide-react-native';
 import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
@@ -78,6 +78,24 @@ export default function ControlTab() {
       title: 'لوحة التحليلات',
       sub: 'الموثوقية · معدل القبول · زمن الاستجابة · الحمل',
       badge: 'KPIs',
+    },
+    {
+      href: '/(provider)/control/insurance',
+      icon: Shield,
+      color: Theme.primary,
+      bg: Theme.primarySoft,
+      title: 'إعدادات التأمين',
+      sub: 'تحديد شركات التأمين المقبولة',
+      badge: 'Real',
+    },
+    {
+      href: '/(provider)/care/dashboard',
+      icon: Stethoscope,
+      color: Theme.accent,
+      bg: Theme.accentSoft,
+      title: 'لوحة الطبيب',
+      sub: 'الاستشارات الواردة · اليوم · السجل',
+      badge: 'Doctor',
     },
   ];
 

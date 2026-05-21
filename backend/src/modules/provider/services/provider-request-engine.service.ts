@@ -126,6 +126,21 @@ export class ProviderRequestEngineService {
     return this.transition(user, id, ProviderRequestStatus.CANCELLED, 'cancel', { reason: body.reason, note: body.note });
   }
 
+  /** Hospital/Clinic assigns a staff member to a request. */
+  async assignStaff(user: any, id: string, body: { staff_id: string; notes?: string }) {
+    const r: any = await this.requests.findOne({ id });
+    if (!r) throw new (await import('@nestjs/common')).NotFoundException('request_not_found');
+    const acc = (user as any).provider_account_id || (user as any).id;
+    if (r.provider_account_id !== acc && (user as any).role !== 'admin' && (user as any).parent_provider_account_id !== acc) {
+      throw new (await import('@nestjs/common')).ForbiddenException('not_owner');
+    }
+    r.assigned_staff_id = body.staff_id;
+    r.assigned_at = new Date();
+    if (body.notes) r.assignment_notes = body.notes;
+    await r.save();
+    return r.toObject();
+  }
+
   // ---------- INTERNAL CREATE (called by seed or other modules) ----------
   async createInternal(input: {
     provider_account_id: string;

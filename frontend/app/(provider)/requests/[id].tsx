@@ -180,6 +180,9 @@ export default function RequestDetail() {
         </>)}
         {req.status === 'accepted' && (<>
           <ActionBtn icon={PauseCircle} label="إلغاء" color={Theme.danger} bg={Theme.dangerSoft} onPress={() => setCancelOpen(true)} disabled={busy} />
+          {req.type === 'home_care' && (
+            <ActionBtn icon={Check} label="تعيين موظف" color={Theme.primary} bg={Theme.primarySoft} onPress={() => router.push(`/(provider)/homecare/assign/${req.id}` as any)} disabled={busy} />
+          )}
           <ActionBtn icon={Play} label="بدء التنفيذ" color={'#fff'} bg={Theme.purple} onPress={() => doAction('start')} disabled={busy} loading={busy} primary />
         </>)}
         {req.status === 'in_progress' && (<>

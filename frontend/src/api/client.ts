@@ -393,6 +393,11 @@ export const api = {
     submit: () => request('POST', '/provider-onboarding/submit', {}),
     progress: () => request('GET', '/provider-onboarding/progress'),
   },
+  /** Provider profile self-service (PATCH for accepted insurance / bio / pricing). */
+  providerProfile: {
+    me: () => request('GET', '/provider/profile'),
+    update: (body: any) => request('PATCH', '/provider/profile', body),
+  },
   unifiedSearch: {
     providers: (q: { service?: string; type?: string; city?: string; home_visit?: boolean; insurance?: string }) => {
       const params = new URLSearchParams();
@@ -516,6 +521,20 @@ export const api = {
     updateAvailability: (body: any) => request('POST', '/provider/ops/availability', body),
     toggleInstant: () => request('POST', '/provider/ops/availability/toggle-instant', {}),
   },
+  /** Provider Request engine: list/accept/start/complete/assign-staff. */
+  providerRequests: {
+    list: (q: { status?: string; type?: string; limit?: number; offset?: number; q?: string } = {}) => {
+      const params = new URLSearchParams(Object.fromEntries(Object.entries(q).filter(([_, v]) => v != null)) as any);
+      return request('GET', `/provider/requests${params.toString() ? '?' + params : ''}`);
+    },
+    detail: (id: string) => request('GET', `/provider/requests/${id}`),
+    accept: (id: string, body: { note?: string; scheduled_at?: string } = {}) => request('POST', `/provider/requests/${id}/accept`, body),
+    reject: (id: string, body: { reason?: string; note?: string } = {}) => request('POST', `/provider/requests/${id}/reject`, body),
+    start: (id: string, body: { note?: string } = {}) => request('POST', `/provider/requests/${id}/start`, body),
+    complete: (id: string, body: { note?: string } = {}) => request('POST', `/provider/requests/${id}/complete`, body),
+    cancel: (id: string, body: { reason?: string; note?: string } = {}) => request('POST', `/provider/requests/${id}/cancel`, body),
+    assignStaff: (id: string, body: { staff_id: string; notes?: string }) => request('POST', `/provider/requests/${id}/assign-staff`, body),
+  },
   /** Patient UX (reviews, refunds, rebook). */
   patientUx: {
     rate: (body: { booking_kind: string; booking_id: string; rating: number; comment?: string; aspects?: any }) => request('POST', '/patient-ux/review', body),
@@ -533,7 +552,7 @@ export const api = {
   /** Hospital / Clinic multi-staff CRUD. */
   hospitalStaff: {
     list: () => request('GET', '/hospital/staff'),
-    create: (body: { full_name: string; phone: string; email?: string; password: string; staff_role: string; department?: string; permissions?: string[] }) => request('POST', '/hospital/staff', body),
+    create: (body: { full_name: string; phone: string; email?: string; password: string; staff_role: string; department?: string; permissions?: string[]; specialty?: string; degree?: string; years_experience?: number; license_number?: string; consultation_fee?: number }) => request('POST', '/hospital/staff', body),
     update: (id: string, body: any) => request('PATCH', `/hospital/staff/${id}`, body),
     suspend: (id: string, suspended: boolean) => request('POST', `/hospital/staff/${id}/suspend`, { suspended }),
     resetPassword: (id: string, password: string) => request('POST', `/hospital/staff/${id}/reset-password`, { password }),

@@ -27,6 +27,12 @@ export class User {
   @Prop({ type: Object }) schedule?: any;
   @Prop({ default: false }) suspended?: boolean;
   @Prop({ default: false }) verified?: boolean;
+  // Doctor-specific (when role=DOCTOR under a hospital/clinic)
+  @Prop() specialty?: string;
+  @Prop() degree?: string;
+  @Prop() years_experience?: number;
+  @Prop() license_number?: string;
+  @Prop({ default: 0 }) consultation_fee?: number;
 }
 export type UserDocument = User & Document;
 export const UserSchema = SchemaFactory.createForClass(User);

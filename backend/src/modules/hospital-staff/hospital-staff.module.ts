@@ -36,7 +36,7 @@ export class HospitalStaffService {
     return this.users.find(filter, { password_hash: 0, _id: 0, __v: 0 }).sort({ createdAt: -1 }).lean();
   }
 
-  async create(user: any, body: { full_name: string; phone: string; email?: string; password: string; staff_role: string; department?: string; permissions?: string[]; schedule?: any }) {
+  async create(user: any, body: { full_name: string; phone: string; email?: string; password: string; staff_role: string; department?: string; permissions?: string[]; schedule?: any; specialty?: string; degree?: string; years_experience?: number; license_number?: string; consultation_fee?: number }) {
     const acc = await this.getOwnerAccount(user);
     if (!body?.full_name?.trim() || !body?.phone?.trim() || !body?.password) throw new BadRequestException('full_name_phone_password_required');
     const role = body.staff_role as UserRole;
@@ -57,18 +57,23 @@ export class HospitalStaffService {
       permissions: body.permissions || [],
       schedule: body.schedule,
       suspended: false,
+      specialty: body.specialty,
+      degree: body.degree,
+      years_experience: body.years_experience,
+      license_number: body.license_number,
+      consultation_fee: body.consultation_fee || 0,
     });
     const o: any = u.toObject(); delete o.password_hash; delete o._id; delete o.__v;
     return o;
   }
 
-  async update(user: any, staffId: string, body: { full_name?: string; phone?: string; email?: string; department?: string; permissions?: string[]; schedule?: any }) {
+  async update(user: any, staffId: string, body: { full_name?: string; phone?: string; email?: string; department?: string; permissions?: string[]; schedule?: any; specialty?: string; degree?: string; years_experience?: number; license_number?: string; consultation_fee?: number }) {
     const acc = await this.getOwnerAccount(user);
     const staff = await this.users.findOne({ id: staffId });
     if (!staff) throw new NotFoundException('staff_not_found');
     if (acc && staff.get('parent_provider_account_id') !== acc.id && user.role !== UserRole.ADMIN) throw new ForbiddenException('not_owner');
     const patch: any = {};
-    for (const k of ['full_name', 'phone', 'email', 'department', 'permissions', 'schedule']) if ((body as any)[k] !== undefined) patch[k] = (body as any)[k];
+    for (const k of ['full_name', 'phone', 'email', 'department', 'permissions', 'schedule', 'specialty', 'degree', 'years_experience', 'license_number', 'consultation_fee']) if ((body as any)[k] !== undefined) patch[k] = (body as any)[k];
     if (patch.email) patch.email = String(patch.email).toLowerCase();
     await this.users.updateOne({ id: staffId }, { $set: patch });
     const u: any = await this.users.findOne({ id: staffId }, { password_hash: 0, _id: 0, __v: 0 }).lean();
