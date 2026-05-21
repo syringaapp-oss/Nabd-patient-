@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>المحفظة والأرباح - CareMarket</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface-variant": "#dee4e1",
+                    "secondary-fixed-dim": "#b4c5ff",
+                    "on-tertiary-fixed-variant": "#773215",
+                    "tertiary-fixed": "#ffdbce",
+                    "on-secondary": "#ffffff",
+                    "on-tertiary-fixed": "#370e00",
+                    "surface-container-highest": "#dee4e1",
+                    "background": "#f5faf8",
+                    "surface-dim": "#d6dbd9",
+                    "surface-container-lowest": "#ffffff",
+                    "tertiary": "#924628",
+                    "on-error-container": "#93000a",
+                    "surface-container": "#eaefed",
+                    "on-error": "#ffffff",
+                    "outline": "#6d7a77",
+                    "on-primary-fixed-variant": "#005049",
+                    "outline-variant": "#bcc9c6",
+                    "inverse-surface": "#2c3130",
+                    "surface": "#f5faf8",
+                    "secondary": "#0051d5",
+                    "on-tertiary": "#ffffff",
+                    "primary-fixed-dim": "#6bd8cb",
+                    "on-secondary-fixed": "#00174b",
+                    "secondary-container": "#316bf3",
+                    "tertiary-container": "#b05e3d",
+                    "primary": "#00685f",
+                    "on-surface-variant": "#3d4947",
+                    "on-surface": "#171d1c",
+                    "inverse-primary": "#6bd8cb",
+                    "on-background": "#171d1c",
+                    "secondary-fixed": "#dbe1ff",
+                    "error": "#ba1a1a",
+                    "tertiary-fixed-dim": "#ffb59a",
+                    "inverse-on-surface": "#edf2f0",
+                    "on-primary-fixed": "#00201d",
+                    "error-container": "#ffdad6",
+                    "primary-container": "#008378",
+                    "on-secondary-fixed-variant": "#003ea8",
+                    "on-primary": "#ffffff",
+                    "on-tertiary-container": "#fffbff",
+                    "primary-fixed": "#89f5e7",
+                    "surface-container-high": "#e4e9e7",
+                    "on-secondary-container": "#fefcff",
+                    "surface-bright": "#f5faf8",
+                    "on-primary-container": "#f4fffc",
+                    "surface-tint": "#006a61",
+                    "surface-container-low": "#f0f5f2"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "margin-mobile": "16px",
+                    "2xl": "48px",
+                    "md": "16px",
+                    "margin-desktop": "40px",
+                    "gutter": "20px",
+                    "base": "4px",
+                    "xs": "4px",
+                    "xl": "32px",
+                    "lg": "24px",
+                    "sm": "8px"
+            },
+            "fontFamily": {
+                    "label-md": ["Inter"],
+                    "headline-lg": ["Inter"],
+                    "arabic-body": ["IBM Plex Sans Arabic"],
+                    "arabic-headline": ["IBM Plex Sans Arabic"],
+                    "body-sm": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "headline-sm": ["Inter"],
+                    "body-md": ["Inter"],
+                    "headline-lg-mobile": ["Inter"]
+            },
+            "fontSize": {
+                    "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                    "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                    "arabic-body": ["16px", { "lineHeight": "28px", "fontWeight": "400" }],
+                    "arabic-headline": ["24px", { "lineHeight": "36px", "fontWeight": "600" }],
+                    "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                    "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                    "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                    "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                    "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                    "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+        .pt-safe { padding-top: env(safe-area-inset-top, 20px); }
+        
+        /* Ambient shadow utility for Level 1 surfaces */
+        .shadow-ambient {
+            box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-arabic-body min-h-screen antialiased flex flex-col pt-safe">
+<!-- TopAppBar -->
+<header class="flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 bg-surface border-b border-outline-variant shadow-sm transition-all duration-300 pt-safe">
+<div class="flex items-center gap-3">
+<img alt="Healthcare Provider Profile" class="w-10 h-10 rounded-full object-cover border border-outline-variant" data-alt="A professional portrait photo of a middle-aged male healthcare provider wearing standard medical scrubs, positioned in a brightly lit, modern clinical environment. The lighting is soft and even, typical of high-end corporate or medical photography. The mood conveys trust, competence, and calm. The color palette emphasizes clean whites, medical blues, and subtle, sterile grays to maintain a premium, trustworthy aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBRU72Jm1wYkA8hVnrrF-pOe5ZbgubboUu73XMbKx799Y6n1GU1C8kE3DiUBQR8xJ8HmvBc9dGLzMJf5g2T-gELbhhpdVNY72hJFVxxzAumfeilFjDVznYLW_AhEZB5QRsH8rRBpmd8jdvaCYuc0uXktTybBtvTcjsaneJv0Pin98ZK83TBDYzyDkegKYX-HiJzt5dh1mwMlBvMZTfF5BtU3_JH2us2xvfIrV7LuMSHVylGd75EzuBhrFTovKj0DdYxtXav4n0G6Qvi"/>
+</div>
+<h1 class="font-headline-md text-headline-md-mobile font-bold text-primary">CareMarket</h1>
+<button aria-label="Notifications" class="w-10 h-10 rounded-full flex items-center justify-center text-primary hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 w-full max-w-2xl mx-auto px-margin-mobile pt-24 pb-32 flex flex-col gap-8">
+<!-- Header / Page Title -->
+<div>
+<h2 class="font-arabic-headline text-headline-lg-mobile text-on-surface">المحفظة المالية</h2>
+<p class="font-arabic-body text-body-sm text-on-surface-variant mt-1">إدارة أرباحك وعمليات السحب</p>
+</div>
+<!-- Total Balance Card (Bento style) -->
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-ambient relative overflow-hidden flex flex-col items-start gap-6 border border-outline-variant/30">
+<!-- Decorative gradient orb -->
+<div class="absolute -top-20 -start-20 w-64 h-64 bg-primary-fixed rounded-full blur-3xl opacity-20 pointer-events-none"></div>
+<div class="z-10 w-full flex justify-between items-start">
+<div>
+<span class="font-arabic-body text-body-sm text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary" data-icon="account_balance_wallet">account_balance_wallet</span>
+                        إجمالي الرصيد المتاح
+                    </span>
+<div class="font-arabic-headline text-headline-lg text-on-surface mt-2 tracking-tight">
+                        ٤,٢٥٠.٠٠ <span class="text-headline-sm text-on-surface-variant font-normal">ر.س</span>
+</div>
+</div>
+<div class="bg-surface-container-low rounded-lg p-2 text-primary">
+<span class="material-symbols-outlined" data-icon="trending_up">trending_up</span>
+</div>
+</div>
+<button class="w-full h-12 bg-primary text-on-primary rounded-xl font-arabic-headline text-body-md flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all z-10 shadow-md">
+<span class="material-symbols-outlined text-[20px]" data-icon="payments">payments</span>
+                سحب الأموال
+            </button>
+</div>
+<!-- Earnings Graph Section -->
+<section class="flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<h3 class="font-arabic-headline text-headline-sm text-on-surface">ملخص الأرباح</h3>
+<!-- Custom Segmented Control -->
+<div class="flex items-center bg-surface-container rounded-lg p-1">
+<button class="px-4 py-1.5 rounded-md font-arabic-body text-body-sm bg-surface-container-lowest text-on-surface shadow-sm transition-all">أسبوعي</button>
+<button class="px-4 py-1.5 rounded-md font-arabic-body text-body-sm text-on-surface-variant hover:text-on-surface transition-all">شهري</button>
+</div>
+</div>
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-ambient border border-outline-variant/30 h-64 flex flex-col justify-end relative">
+<!-- Graph Grid Lines -->
+<div class="absolute inset-x-lg inset-y-lg flex flex-col justify-between pointer-events-none opacity-10">
+<div class="border-b border-on-surface-variant w-full h-0"></div>
+<div class="border-b border-on-surface-variant w-full h-0"></div>
+<div class="border-b border-on-surface-variant w-full h-0"></div>
+<div class="border-b border-on-surface-variant w-full h-0"></div>
+</div>
+<!-- Simulated Bar Chart -->
+<div class="flex items-end justify-between w-full h-40 z-10 gap-2 mt-auto">
+<!-- Day 1 -->
+<div class="flex flex-col items-center gap-2 flex-1 group">
+<div class="w-full bg-primary-fixed-dim rounded-t-sm h-12 group-hover:bg-primary transition-colors cursor-pointer relative">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-inverse-surface text-inverse-on-surface text-[10px] py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">١٢٠ ر.س</div>
+</div>
+<span class="font-arabic-body text-[10px] text-on-surface-variant">السبت</span>
+</div>
+<!-- Day 2 -->
+<div class="flex flex-col items-center gap-2 flex-1 group">
+<div class="w-full bg-primary-fixed-dim rounded-t-sm h-24 group-hover:bg-primary transition-colors cursor-pointer relative">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-inverse-surface text-inverse-on-surface text-[10px] py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">٢٥٠ ر.س</div>
+</div>
+<span class="font-arabic-body text-[10px] text-on-surface-variant">الأحد</span>
+</div>
+<!-- Day 3 -->
+<div class="flex flex-col items-center gap-2 flex-1 group">
+<div class="w-full bg-primary-fixed-dim rounded-t-sm h-16 group-hover:bg-primary transition-colors cursor-pointer relative">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-inverse-surface text-inverse-on-surface text-[10px] py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">١٨٠ ر.س</div>
+</div>
+<span class="font-arabic-body text-[10px] text-on-surface-variant">الاثنين</span>
+</div>
+<!-- Day 4 (Today/Active) -->
+<div class="flex flex-col items-center gap-2 flex-1 group">
+<div class="w-full bg-primary rounded-t-sm h-32 relative cursor-pointer">
+<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-inverse-surface text-inverse-on-surface text-[10px] py-1 px-2 rounded opacity-100 transition-opacity whitespace-nowrap pointer-events-none">٣٢٠ ر.س</div>
+</div>
+<span class="font-arabic-body text-[10px] font-bold text-primary">الثلاثاء</span>
+</div>
+<!-- Day 5 -->
+<div class="flex flex-col items-center gap-2 flex-1 group">
+<div class="w-full bg-surface-variant rounded-t-sm h-0 group-hover:bg-primary transition-colors cursor-pointer"></div>
+<span class="font-arabic-body text-[10px] text-on-surface-variant">الأربعاء</span>
+</div>
+<!-- Day 6 -->
+<div class="flex flex-col items-center gap-2 flex-1 group">
+<div class="w-full bg-surface-variant rounded-t-sm h-0 group-hover:bg-primary transition-colors cursor-pointer"></div>
+<span class="font-arabic-body text-[10px] text-on-surface-variant">الخميس</span>
+</div>
+<!-- Day 7 -->
+<div class="flex flex-col items-center gap-2 flex-1 group">
+<div class="w-full bg-surface-variant rounded-t-sm h-0 group-hover:bg-primary transition-colors cursor-pointer"></div>
+<span class="font-arabic-body text-[10px] text-on-surface-variant">الجمعة</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Recent Transactions -->
+<section class="flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<h3 class="font-arabic-headline text-headline-sm text-on-surface">المعاملات الأخيرة</h3>
+<button class="font-arabic-body text-body-sm text-primary flex items-center gap-1 hover:underline">
+                    عرض الكل
+                    <span class="material-symbols-outlined text-[16px] rtl:-scale-x-100" data-icon="chevron_left">chevron_left</span>
+</button>
+</div>
+<div class="flex flex-col gap-3">
+<!-- Transaction Item 1 -->
+<div class="bg-surface-container-lowest rounded-xl p-4 flex items-center gap-4 shadow-ambient border border-outline-variant/20 hover:bg-surface-container-low transition-colors cursor-pointer min-h-[64px]">
+<div class="w-12 h-12 rounded-full bg-secondary-fixed flex items-center justify-center text-on-secondary-fixed shrink-0">
+<span class="material-symbols-outlined" data-icon="medical_services">medical_services</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="font-arabic-body text-body-md text-on-surface font-medium truncate">زيارة منزلية - فحص شامل</div>
+<div class="flex items-center gap-2 text-on-surface-variant mt-1">
+<span class="font-arabic-body text-body-sm text-[12px]">رقم الطلب: #ORD-982</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-arabic-body text-body-sm text-[12px]">اليوم، ١٠:٣٠ ص</span>
+</div>
+</div>
+<div class="font-arabic-headline text-body-lg text-primary font-bold whitespace-nowrap">
+                        +١٢٠ ر.س
+                    </div>
+</div>
+<!-- Transaction Item 2 -->
+<div class="bg-surface-container-lowest rounded-xl p-4 flex items-center gap-4 shadow-ambient border border-outline-variant/20 hover:bg-surface-container-low transition-colors cursor-pointer min-h-[64px]">
+<div class="w-12 h-12 rounded-full bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed shrink-0">
+<span class="material-symbols-outlined" data-icon="science">science</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="font-arabic-body text-body-md text-on-surface font-medium truncate">سحب عينات دم</div>
+<div class="flex items-center gap-2 text-on-surface-variant mt-1">
+<span class="font-arabic-body text-body-sm text-[12px]">رقم الطلب: #ORD-975</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-arabic-body text-body-sm text-[12px]">أمس، ٤:١٥ م</span>
+</div>
+</div>
+<div class="font-arabic-headline text-body-lg text-primary font-bold whitespace-nowrap">
+                        +٨٥ ر.س
+                    </div>
+</div>
+<!-- Transaction Item 3 -->
+<div class="bg-surface-container-lowest rounded-xl p-4 flex items-center gap-4 shadow-ambient border border-outline-variant/20 hover:bg-surface-container-low transition-colors cursor-pointer min-h-[64px]">
+<div class="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface shrink-0">
+<span class="material-symbols-outlined" data-icon="account_balance">account_balance</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="font-arabic-body text-body-md text-on-surface font-medium truncate">سحب إلى الحساب البنكي</div>
+<div class="flex items-center gap-2 text-on-surface-variant mt-1">
+<span class="font-arabic-body text-body-sm text-[12px]">رقم العملية: #TRX-102</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span class="font-arabic-body text-body-sm text-[12px]">١٢ مايو، ٩:٠٠ ص</span>
+</div>
+</div>
+<div class="font-arabic-headline text-body-lg text-on-surface font-bold whitespace-nowrap" dir="ltr">
+                        -٥٠٠.٠٠
+                    </div>
+</div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-surface-container-lowest rounded-t-xl shadow-[0px_-4px_20px_rgba(0,0,0,0.04)]">
+<!-- Dashboard (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-container-high transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="grid_view">grid_view</span>
+<span class="font-label-md text-label-md mt-1">Dashboard</span>
+</a>
+<!-- Orders (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-container-high transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long">receipt_long</span>
+<span class="font-label-md text-label-md mt-1">Orders</span>
+</a>
+<!-- Wallet (Active) -->
+<a class="flex flex-col items-center justify-center bg-secondary-container text-on-secondary-container rounded-xl px-4 py-1 scale-90 duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="account_balance_wallet" data-weight="fill" style="font-variation-settings: 'FILL' 1;">account_balance_wallet</span>
+<span class="font-label-md text-label-md mt-1">Wallet</span>
+</a>
+<!-- Profile (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-container-high transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-label-md text-label-md mt-1">Profile</span>
+</a>
+</nav>
+</body></html>

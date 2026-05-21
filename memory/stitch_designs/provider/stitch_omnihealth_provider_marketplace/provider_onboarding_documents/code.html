@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+
+<html class="light" dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CareMarket - مستندات وتراخيص مقدم الخدمة</title>
+<!-- Google Fonts: IBM Plex Sans Arabic for RTL -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-variant": "#dee4e1",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "tertiary-fixed": "#ffdbce",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed": "#370e00",
+                        "surface-container-highest": "#dee4e1",
+                        "background": "#f5faf8",
+                        "surface-dim": "#d6dbd9",
+                        "surface-container-lowest": "#ffffff",
+                        "tertiary": "#924628",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#eaefed",
+                        "on-error": "#ffffff",
+                        "outline": "#6d7a77",
+                        "on-primary-fixed-variant": "#005049",
+                        "outline-variant": "#bcc9c6",
+                        "inverse-surface": "#2c3130",
+                        "surface": "#f5faf8",
+                        "secondary": "#0051d5",
+                        "on-tertiary": "#ffffff",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-secondary-fixed": "#00174b",
+                        "secondary-container": "#316bf3",
+                        "tertiary-container": "#b05e3d",
+                        "primary": "#00685f",
+                        "on-surface-variant": "#3d4947",
+                        "on-surface": "#171d1c",
+                        "inverse-primary": "#6bd8cb",
+                        "on-background": "#171d1c",
+                        "secondary-fixed": "#dbe1ff",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "inverse-on-surface": "#edf2f0",
+                        "on-primary-fixed": "#00201d",
+                        "error-container": "#ffdad6",
+                        "primary-container": "#008378",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "on-primary": "#ffffff",
+                        "on-tertiary-container": "#fffbff",
+                        "primary-fixed": "#89f5e7",
+                        "surface-container-high": "#e4e9e7",
+                        "on-secondary-container": "#fefcff",
+                        "surface-bright": "#f5faf8",
+                        "on-primary-container": "#f4fffc",
+                        "surface-tint": "#006a61",
+                        "surface-container-low": "#f0f5f2"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "margin-mobile": "16px",
+                        "2xl": "48px",
+                        "md": "16px",
+                        "margin-desktop": "40px",
+                        "gutter": "20px",
+                        "base": "4px",
+                        "xs": "4px",
+                        "xl": "32px",
+                        "lg": "24px",
+                        "sm": "8px"
+                    },
+                    "fontFamily": {
+                        "arabic-body": ["IBM Plex Sans Arabic", "sans-serif"],
+                        "arabic-headline": ["IBM Plex Sans Arabic", "sans-serif"]
+                    },
+                    "fontSize": {
+                        "arabic-body": ["16px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "arabic-headline": ["24px", { "lineHeight": "36px", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        /* Custom scrollbar for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #bcc9c6;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6d7a77;
+        }
+        /* Fade in animation */
+        .fade-in-up {
+            animation: fadeInUp 0.5s ease-out forwards;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .delay-100 { animation-delay: 100ms; }
+        .delay-200 { animation-delay: 200ms; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-arabic-body text-arabic-body antialiased min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container">
+<!-- Task-Focused TopAppBar (Global Nav Suppressed) -->
+<header class="flex items-center justify-between px-margin-mobile md:px-margin-desktop w-full h-16 bg-surface-container-lowest border-b border-outline-variant/50 shrink-0 sticky top-0 z-50">
+<div class="flex items-center gap-4">
+<!-- Back Button (Arrow mirrored for RTL) -->
+<button aria-label="العودة" class="text-on-surface-variant hover:bg-surface-container-low p-2 rounded-full transition-colors flex items-center justify-center group">
+<span class="material-symbols-outlined group-hover:-translate-x-1 transition-transform">arrow_forward</span>
+</button>
+<span class="font-arabic-headline text-arabic-headline text-primary font-bold tracking-tight">CareMarket</span>
+</div>
+<!-- Progress Indicator -->
+<div class="hidden sm:flex items-center gap-3">
+<div class="text-sm font-arabic-body text-on-surface-variant">الخطوة ٥ من ٥</div>
+<div class="flex gap-1 h-1.5 rounded-full overflow-hidden w-24 bg-surface-container-high">
+<div class="w-full bg-primary rounded-full"></div>
+<div class="w-full bg-primary rounded-full"></div>
+<div class="w-full bg-primary rounded-full"></div>
+<div class="w-full bg-primary rounded-full"></div>
+<div class="w-full bg-primary rounded-full"></div>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-grow flex flex-col items-center py-8 md:py-12 px-margin-mobile md:px-margin-desktop w-full max-w-4xl mx-auto">
+<!-- Header Section -->
+<div class="w-full mb-10 text-start fade-in-up">
+<h1 class="font-arabic-headline text-[32px] md:text-[40px] leading-tight font-bold text-on-surface mb-3">المستندات والتراخيص</h1>
+<p class="text-on-surface-variant font-arabic-body text-[18px] max-w-2xl">
+                لضمان أعلى معايير الجودة والرعاية، يرجى تزويدنا بالمستندات الرسمية الموضحة أدناه. سيتم مراجعة هذه الملفات من قبل فريق مختص.
+            </p>
+</div>
+<!-- Upload Sections Grid -->
+<div class="w-full grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+<!-- Card 1: Professional License -->
+<div class="bg-surface-container-lowest rounded-[24px] p-6 lg:p-8 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-outline-variant/40 flex flex-col gap-5 fade-in-up delay-100 hover:shadow-[0px_8px_30px_rgba(0,0,0,0.06)] transition-shadow duration-300">
+<div class="flex items-start gap-4">
+<div class="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">badge</span>
+</div>
+<div>
+<h2 class="font-arabic-headline text-[20px] font-bold text-on-surface mb-1">الرخصة المهنية</h2>
+<p class="text-on-surface-variant text-[14px] leading-relaxed">
+                            نسخة سارية المفعول من رخصة مزاولة المهنة الصادرة من الجهات الصحية المعتمدة.
+                        </p>
+</div>
+</div>
+<!-- Interactive Dropzone -->
+<div class="mt-2 relative group w-full h-48 border-2 border-dashed border-outline-variant/60 rounded-xl bg-surface-container-low/50 hover:bg-primary/5 hover:border-primary/50 transition-all duration-300 flex flex-col items-center justify-center cursor-pointer overflow-hidden">
+<input accept=".pdf,.jpg,.jpeg,.png" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" type="file"/>
+<div class="flex flex-col items-center justify-center pointer-events-none p-4 text-center transform group-hover:-translate-y-1 transition-transform duration-300">
+<div class="w-12 h-12 rounded-full bg-surface shadow-sm flex items-center justify-center text-outline group-hover:text-primary mb-3 transition-colors">
+<span class="material-symbols-outlined text-2xl">cloud_upload</span>
+</div>
+<span class="text-[16px] font-semibold text-on-surface mb-1">انقر للتحميل أو اسحب الملف</span>
+<div class="flex items-center gap-2 mt-2">
+<span class="px-2 py-1 bg-surface-container rounded-md text-[12px] text-on-surface-variant font-medium">PDF</span>
+<span class="px-2 py-1 bg-surface-container rounded-md text-[12px] text-on-surface-variant font-medium">JPG</span>
+<span class="px-2 py-1 bg-surface-container rounded-md text-[12px] text-on-surface-variant font-medium">PNG</span>
+</div>
+<span class="text-[13px] text-outline mt-3">الحد الأقصى لحجم الملف: 5 ميجابايت</span>
+</div>
+</div>
+</div>
+<!-- Card 2: Facility Certification -->
+<div class="bg-surface-container-lowest rounded-[24px] p-6 lg:p-8 shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-outline-variant/40 flex flex-col gap-5 fade-in-up delay-200 hover:shadow-[0px_8px_30px_rgba(0,0,0,0.06)] transition-shadow duration-300">
+<div class="flex items-start gap-4">
+<div class="w-12 h-12 rounded-2xl bg-secondary/10 flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">local_hospital</span>
+</div>
+<div>
+<h2 class="font-arabic-headline text-[20px] font-bold text-on-surface mb-1">شهادة المنشأة</h2>
+<p class="text-on-surface-variant text-[14px] leading-relaxed">
+                            شهادة تسجيل المنشأة الصحية أو السجل التجاري الساري الخاص بالعيادة أو المركز.
+                        </p>
+</div>
+</div>
+<!-- Interactive Dropzone -->
+<div class="mt-2 relative group w-full h-48 border-2 border-dashed border-outline-variant/60 rounded-xl bg-surface-container-low/50 hover:bg-secondary/5 hover:border-secondary/50 transition-all duration-300 flex flex-col items-center justify-center cursor-pointer overflow-hidden">
+<input accept=".pdf,.jpg,.jpeg,.png" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" type="file"/>
+<div class="flex flex-col items-center justify-center pointer-events-none p-4 text-center transform group-hover:-translate-y-1 transition-transform duration-300">
+<div class="w-12 h-12 rounded-full bg-surface shadow-sm flex items-center justify-center text-outline group-hover:text-secondary mb-3 transition-colors">
+<span class="material-symbols-outlined text-2xl">drive_folder_upload</span>
+</div>
+<span class="text-[16px] font-semibold text-on-surface mb-1">انقر للتحميل أو اسحب الملف</span>
+<div class="flex items-center gap-2 mt-2">
+<span class="px-2 py-1 bg-surface-container rounded-md text-[12px] text-on-surface-variant font-medium">PDF</span>
+<span class="px-2 py-1 bg-surface-container rounded-md text-[12px] text-on-surface-variant font-medium">JPG</span>
+<span class="px-2 py-1 bg-surface-container rounded-md text-[12px] text-on-surface-variant font-medium">PNG</span>
+</div>
+<span class="text-[13px] text-outline mt-3">الحد الأقصى لحجم الملف: 5 ميجابايت</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Call to Action Footer -->
+<div class="w-full flex flex-col-reverse sm:flex-row justify-between items-center gap-4 mt-auto pt-8 border-t border-outline-variant/30 fade-in-up delay-200">
+<button class="w-full sm:w-auto px-6 py-3.5 rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors font-arabic-headline text-[16px] font-semibold flex items-center justify-center gap-2 h-[48px]">
+<span class="material-symbols-outlined text-[20px]">save</span>
+                حفظ كمسودة
+            </button>
+<button class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-primary text-on-primary hover:bg-primary-container hover:shadow-md transition-all duration-200 font-arabic-headline text-[16px] font-semibold flex items-center justify-center gap-2 h-[48px] group">
+                إرسال للموافقة
+                <span class="material-symbols-outlined text-[20px] group-hover:-translate-x-1 transition-transform">check_circle</span>
+</button>
+</div>
+</main>
+<script>
+        // Simple visual feedback for file inputs (simulated)
+        const fileInputs = document.querySelectorAll('input[type="file"]');
+        
+        fileInputs.forEach(input => {
+            input.addEventListener('change', function(e) {
+                if (this.files && this.files[0]) {
+                    const fileName = this.files[0].name;
+                    const dropzone = this.closest('.group');
+                    const textElement = dropzone.querySelector('.text-on-surface');
+                    const icon = dropzone.querySelector('.material-symbols-outlined');
+                    
+                    // Simulate success state
+                    dropzone.classList.remove('border-outline-variant/60', 'border-dashed');
+                    dropzone.classList.add('border-primary', 'border-solid', 'bg-primary/5');
+                    
+                    textElement.textContent = fileName;
+                    textElement.classList.remove('text-on-surface');
+                    textElement.classList.add('text-primary');
+                    
+                    icon.textContent = 'task';
+                    icon.classList.remove('text-outline', 'group-hover:text-primary', 'group-hover:text-secondary');
+                    icon.classList.add('text-primary');
+                    icon.style.fontVariationSettings = "'FILL' 1";
+                }
+            });
+        });
+    </script>
+</body></html>

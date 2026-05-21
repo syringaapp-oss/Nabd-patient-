@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>الخدمات والأسعار - CareMarket</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "on-background": "#171d1c",
+                        "tertiary-fixed": "#ffdbce",
+                        "primary-container": "#008378",
+                        "error": "#ba1a1a",
+                        "tertiary": "#924628",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "on-surface": "#171d1c",
+                        "surface-container-highest": "#dee4e1",
+                        "secondary-container": "#316bf3",
+                        "on-tertiary-fixed": "#370e00",
+                        "error-container": "#ffdad6",
+                        "background": "#f5faf8",
+                        "secondary": "#0051d5",
+                        "on-secondary-container": "#fefcff",
+                        "outline": "#6d7a77",
+                        "on-tertiary-container": "#fffbff",
+                        "surface": "#f5faf8",
+                        "inverse-surface": "#2c3130",
+                        "surface-bright": "#f5faf8",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "inverse-primary": "#6bd8cb",
+                        "outline-variant": "#bcc9c6",
+                        "on-error-container": "#93000a",
+                        "surface-dim": "#d6dbd9",
+                        "surface-container-high": "#e4e9e7",
+                        "on-secondary-fixed": "#00174b",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary": "#ffffff",
+                        "primary-fixed": "#89f5e7",
+                        "surface-container-low": "#f0f5f2",
+                        "tertiary-container": "#b05e3d",
+                        "secondary-fixed": "#dbe1ff",
+                        "surface-variant": "#dee4e1",
+                        "on-surface-variant": "#3d4947",
+                        "on-primary-fixed-variant": "#005049",
+                        "surface-tint": "#006a61",
+                        "on-primary-container": "#f4fffc",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "primary": "#00685f",
+                        "surface-container-lowest": "#ffffff",
+                        "on-error": "#ffffff",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-primary-fixed": "#00201d",
+                        "on-primary": "#ffffff",
+                        "surface-container": "#eaefed",
+                        "inverse-on-surface": "#edf2f0"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "gutter": "20px",
+                        "2xl": "48px",
+                        "xl": "32px",
+                        "base": "4px",
+                        "lg": "24px",
+                        "sm": "8px",
+                        "md": "16px",
+                        "margin-desktop": "40px",
+                        "margin-mobile": "16px",
+                        "xs": "4px"
+                    },
+                    fontFamily: {
+                        "body-lg": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "arabic-headline": ["IBM Plex Sans Arabic"],
+                        "headline-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "arabic-body": ["IBM Plex Sans Arabic"]
+                    },
+                    fontSize: {
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "arabic-headline": ["24px", { "lineHeight": "36px", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "arabic-body": ["16px", { "lineHeight": "28px", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { font-family: 'IBM Plex Sans Arabic', sans-serif; }
+        
+        /* Custom Toggle Switch for RTL */
+        .toggle-checkbox:checked {
+            right: 100%;
+            margin-right: -1.5rem;
+            border-color: #00685f; /* primary */
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #00685f; /* primary */
+        }
+        .toggle-checkbox {
+            right: 0;
+            z-index: 1;
+            border-color: #bcc9c6; /* outline-variant */
+            transition: all 0.3s;
+        }
+        .toggle-label {
+            background-color: #e4e9e7; /* surface-container-high */
+            transition: all 0.3s;
+        }
+        
+        /* Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #00685f;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0px 4px 10px rgba(0, 104, 95, 0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #bcc9c6;
+            border-radius: 2px;
+        }
+        input[type=range]:focus::-webkit-slider-runnable-track {
+            background: #00685f;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background antialiased min-h-screen flex flex-col pt-16 md:pt-20 pb-20 md:pb-0">
+<!-- TopAppBar -->
+<header class="bg-surface border-b border-outline-variant shadow-sm flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 transition-colors hidden md:flex">
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-primary text-[32px]">account_circle</span>
+</div>
+<div class="text-center flex-1">
+<h1 class="font-arabic-headline text-arabic-headline font-bold text-primary tracking-tight">CareMarket</h1>
+</div>
+<div class="flex items-center gap-4">
+<button aria-label="Notifications" class="p-2 text-on-surface-variant hover:bg-surface-container-low rounded-full transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</div>
+</header>
+<!-- Mobile TopAppBar -->
+<header class="bg-surface border-b border-outline-variant shadow-sm flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 transition-colors md:hidden">
+<button aria-label="Back" class="p-2 text-on-surface-variant hover:bg-surface-container-low rounded-full transition-colors">
+<span class="material-symbols-outlined">arrow_forward</span>
+</button>
+<h1 class="font-arabic-headline text-arabic-headline font-bold text-primary tracking-tight">الخدمات والأسعار</h1>
+<div class="w-10"></div> <!-- Spacer for centering -->
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-grow w-full max-w-5xl mx-auto px-margin-mobile md:px-margin-desktop py-lg">
+<!-- Desktop Page Title -->
+<div class="hidden md:block mb-xl">
+<h2 class="font-arabic-headline text-headline-lg font-bold text-on-background">إدارة الخدمات والأسعار</h2>
+<p class="font-arabic-body text-body-md text-on-surface-variant mt-sm">قم بتحديث الخدمات التي تقدمها، وضبط الأسعار، وتحديد نطاق التغطية للزيارات المنزلية.</p>
+</div>
+<!-- Coverage Radius Section (Bento Style Card) -->
+<section class="mb-xl bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg border border-surface-container-high relative overflow-hidden">
+<!-- Decorative background element -->
+<div class="absolute -top-24 -right-24 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex items-center gap-3 mb-md relative z-10">
+<div class="w-10 h-10 rounded-full bg-primary-container/20 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">my_location</span>
+</div>
+<div>
+<h3 class="font-arabic-headline text-headline-sm text-on-surface">نطاق التغطية للزيارات المنزلية</h3>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">الحد الأقصى للمسافة التي ترغب في السفر إليها.</p>
+</div>
+</div>
+<div class="mt-lg relative z-10">
+<div class="flex justify-between items-end mb-sm">
+<span class="font-arabic-body text-body-sm text-on-surface-variant">المسافة</span>
+<span class="font-arabic-headline text-headline-md text-primary font-bold" id="radiusValue">15 كم</span>
+</div>
+<input aria-label="Coverage Radius" class="w-full" id="radiusSlider" max="50" min="1" type="range" value="15"/>
+<div class="flex justify-between mt-xs font-arabic-body text-label-md text-outline">
+<span>1 كم</span>
+<span>50 كم</span>
+</div>
+</div>
+</section>
+<!-- Services List -->
+<section>
+<div class="flex justify-between items-center mb-md">
+<h3 class="font-arabic-headline text-headline-sm text-on-surface">الخدمات المفعلة</h3>
+<button class="flex items-center gap-2 text-primary font-arabic-body text-body-sm font-semibold hover:bg-surface-container-low px-3 py-1.5 rounded-lg transition-colors">
+<span class="material-symbols-outlined text-[20px]">add</span>
+                    إضافة خدمة
+                </button>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-md">
+<!-- Service Card 1 -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-md border border-surface-container-high transition-all hover:shadow-[0px_8px_30px_rgba(0,0,0,0.08)] group">
+<div class="flex justify-between items-start mb-md">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-lg bg-surface-container flex items-center justify-center text-primary group-hover:bg-primary-container/20 transition-colors">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">stethoscope</span>
+</div>
+<div>
+<h4 class="font-arabic-headline text-body-lg font-semibold text-on-surface">استشارة عامة</h4>
+<span class="inline-block mt-1 font-arabic-body text-label-md bg-secondary-container/20 text-secondary-container px-2 py-0.5 rounded-full">زيارة منزلية</span>
+</div>
+</div>
+<!-- Toggle -->
+<div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+<input checked="" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer" id="toggle1" name="toggle1" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-6 rounded-full cursor-pointer" for="toggle1"></label>
+</div>
+</div>
+<div class="h-px w-full bg-outline-variant/30 my-md"></div>
+<div class="flex justify-between items-center">
+<div>
+<p class="font-arabic-body text-label-md text-on-surface-variant mb-1">السعر الأساسي</p>
+<p class="font-arabic-headline text-headline-sm text-on-surface">١٥٠ ر.س</p>
+</div>
+<button aria-label="Edit Service" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Service Card 2 -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-md border border-surface-container-high transition-all hover:shadow-[0px_8px_30px_rgba(0,0,0,0.08)] group">
+<div class="flex justify-between items-start mb-md">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-lg bg-surface-container flex items-center justify-center text-primary group-hover:bg-primary-container/20 transition-colors">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">vaccines</span>
+</div>
+<div>
+<h4 class="font-arabic-headline text-body-lg font-semibold text-on-surface">إعطاء حقن</h4>
+<span class="inline-block mt-1 font-arabic-body text-label-md bg-surface-variant text-on-surface-variant px-2 py-0.5 rounded-full">عيادة / منزل</span>
+</div>
+</div>
+<!-- Toggle -->
+<div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+<input checked="" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer" id="toggle2" name="toggle2" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-6 rounded-full cursor-pointer" for="toggle2"></label>
+</div>
+</div>
+<div class="h-px w-full bg-outline-variant/30 my-md"></div>
+<div class="flex justify-between items-center">
+<div>
+<p class="font-arabic-body text-label-md text-on-surface-variant mb-1">السعر الأساسي</p>
+<p class="font-arabic-headline text-headline-sm text-on-surface">٨٠ ر.س</p>
+</div>
+<button aria-label="Edit Service" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Service Card 3 (Disabled state example) -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.02)] p-md border border-surface-container opacity-70 transition-all hover:opacity-100 group">
+<div class="flex justify-between items-start mb-md">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-lg bg-surface-container flex items-center justify-center text-outline group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">monitor_heart</span>
+</div>
+<div>
+<h4 class="font-arabic-headline text-body-lg font-semibold text-on-surface">متابعة علامات حيوية</h4>
+<span class="inline-block mt-1 font-arabic-body text-label-md bg-surface-variant text-on-surface-variant px-2 py-0.5 rounded-full">زيارة منزلية</span>
+</div>
+</div>
+<!-- Toggle -->
+<div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+<input class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer" id="toggle3" name="toggle3" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-6 rounded-full cursor-pointer" for="toggle3"></label>
+</div>
+</div>
+<div class="h-px w-full bg-outline-variant/30 my-md"></div>
+<div class="flex justify-between items-center">
+<div>
+<p class="font-arabic-body text-label-md text-on-surface-variant mb-1">السعر الأساسي</p>
+<p class="font-arabic-headline text-headline-sm text-on-surface">١٢٠ ر.س</p>
+</div>
+<button aria-label="Edit Service" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Save Changes Floating Action (Desktop) -->
+<div class="hidden md:flex justify-end mt-xl">
+<button class="bg-primary text-on-primary font-arabic-headline text-body-md font-semibold py-3 px-8 rounded-xl shadow-md hover:bg-primary/90 hover:shadow-lg transition-all active:scale-95">
+                حفظ التغييرات
+            </button>
+</div>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-surface-container-lowest shadow-[0px_-4px_20px_rgba(0,0,0,0.04)] rounded-t-xl md:hidden">
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-container-high transition-all">
+<span class="material-symbols-outlined">grid_view</span>
+<span class="font-arabic-body text-label-md mt-1">لوحة القيادة</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-container-high transition-all">
+<span class="material-symbols-outlined">receipt_long</span>
+<span class="font-arabic-body text-label-md mt-1">الطلبات</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1 hover:bg-surface-container-high transition-all">
+<span class="material-symbols-outlined">account_balance_wallet</span>
+<span class="font-arabic-body text-label-md mt-1">المحفظة</span>
+</button>
+<button class="flex flex-col items-center justify-center bg-secondary-container text-on-secondary-container rounded-xl px-4 py-1 scale-90 duration-150 ease-in-out">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">person</span>
+<span class="font-arabic-body text-label-md mt-1 font-bold">الملف الشخصي</span>
+</button>
+</nav>
+<!-- Mobile Save Button Container (Sticky Bottom above Nav) -->
+<div class="md:hidden fixed bottom-[72px] left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent z-40 pointer-events-none flex justify-center">
+<button class="pointer-events-auto bg-primary text-on-primary font-arabic-headline text-body-md font-semibold w-full max-w-[300px] py-3 rounded-xl shadow-lg hover:bg-primary/90 transition-all active:scale-95 flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-[20px]">save</span>
+            حفظ التغييرات
+        </button>
+</div>
+<script>
+        // Simple script to update range slider text
+        const radiusSlider = document.getElementById('radiusSlider');
+        const radiusValue = document.getElementById('radiusValue');
+        
+        if(radiusSlider && radiusValue) {
+            radiusSlider.addEventListener('input', function() {
+                // Convert Arabic numbers roughly for display
+                const val = this.value;
+                const arabicNumbers = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+                const valAr = String(val).split('').map(char => {
+                    return /\d/.test(char) ? arabicNumbers[char] : char;
+                }).join('');
+                
+                radiusValue.textContent = valAr + ' كم';
+            });
+        }
+    </script>
+</body></html>

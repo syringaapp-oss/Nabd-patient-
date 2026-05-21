@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>إدارة التوفر - CareMarket</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-background": "#171d1c",
+                      "tertiary-fixed": "#ffdbce",
+                      "primary-container": "#008378",
+                      "error": "#ba1a1a",
+                      "tertiary": "#924628",
+                      "on-tertiary-fixed-variant": "#773215",
+                      "on-secondary-fixed-variant": "#003ea8",
+                      "on-surface": "#171d1c",
+                      "surface-container-highest": "#dee4e1",
+                      "secondary-container": "#316bf3",
+                      "on-tertiary-fixed": "#370e00",
+                      "error-container": "#ffdad6",
+                      "background": "#f5faf8",
+                      "secondary": "#0051d5",
+                      "on-secondary-container": "#fefcff",
+                      "outline": "#6d7a77",
+                      "on-tertiary-container": "#fffbff",
+                      "surface": "#f5faf8",
+                      "inverse-surface": "#2c3130",
+                      "surface-bright": "#f5faf8",
+                      "secondary-fixed-dim": "#b4c5ff",
+                      "inverse-primary": "#6bd8cb",
+                      "outline-variant": "#bcc9c6",
+                      "on-error-container": "#93000a",
+                      "surface-dim": "#d6dbd9",
+                      "surface-container-high": "#e4e9e7",
+                      "on-secondary-fixed": "#00174b",
+                      "on-secondary": "#ffffff",
+                      "on-tertiary": "#ffffff",
+                      "primary-fixed": "#89f5e7",
+                      "surface-container-low": "#f0f5f2",
+                      "tertiary-container": "#b05e3d",
+                      "secondary-fixed": "#dbe1ff",
+                      "surface-variant": "#dee4e1",
+                      "on-surface-variant": "#3d4947",
+                      "on-primary-fixed-variant": "#005049",
+                      "surface-tint": "#006a61",
+                      "on-primary-container": "#f4fffc",
+                      "tertiary-fixed-dim": "#ffb59a",
+                      "primary": "#00685f",
+                      "surface-container-lowest": "#ffffff",
+                      "on-error": "#ffffff",
+                      "primary-fixed-dim": "#6bd8cb",
+                      "on-primary-fixed": "#00201d",
+                      "on-primary": "#ffffff",
+                      "surface-container": "#eaefed",
+                      "inverse-on-surface": "#edf2f0"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "gutter": "20px",
+                      "2xl": "48px",
+                      "xl": "32px",
+                      "base": "4px",
+                      "lg": "24px",
+                      "sm": "8px",
+                      "md": "16px",
+                      "margin-desktop": "40px",
+                      "margin-mobile": "16px",
+                      "xs": "4px"
+              },
+              "fontFamily": {
+                      "body-lg": ["Inter"],
+                      "headline-sm": ["Inter"],
+                      "headline-lg-mobile": ["Inter"],
+                      "body-sm": ["Inter"],
+                      "headline-md": ["Inter"],
+                      "arabic-headline": ["IBM Plex Sans Arabic"],
+                      "headline-lg": ["Inter"],
+                      "label-md": ["Inter"],
+                      "body-md": ["Inter"],
+                      "arabic-body": ["IBM Plex Sans Arabic"]
+              },
+              "fontSize": {
+                      "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                      "headline-sm": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                      "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "700"}],
+                      "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                      "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                      "arabic-headline": ["24px", {"lineHeight": "36px", "fontWeight": "600"}],
+                      "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                      "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                      "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                      "arabic-body": ["16px", {"lineHeight": "28px", "fontWeight": "400"}]
+              }
+            }
+          }
+        }
+    </script>
+<style>
+        /* Custom Toggle Switch Styles */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #008378; /* primary-container */
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #008378; /* primary-container */
+        }
+        .toggle-checkbox:checked + .toggle-label:after {
+            transform: translateX(-100%);
+        }
+        /* Scrollbar hiding for week strip */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-arabic-body text-arabic-body antialiased selection:bg-primary-container selection:text-on-primary-container min-h-screen pb-24 md:pb-0">
+<!-- TopAppBar -->
+<header class="bg-surface dark:bg-on-surface border-b border-outline-variant dark:border-outline shadow-sm dark:shadow-none flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 transition-colors">
+<div class="flex items-center gap-sm">
+<img alt="Healthcare Provider Profile" class="w-8 h-8 rounded-full border border-outline-variant object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA9z2UxPWbxUMUuspzmpTMxRDXCo5GzAbpoMvSuQJgylxCkL7Wqbq9ucMhErM71PC7QDvPn3-gQLz1LClZoQy44A6yh1dbsebNzUb06D2dXIMUD_d87I98Ji0vLbzzph35pncpy7PUlWPnmHQ9WHffnRbUNZfy0Eg8n3C2npaIKAEYPVaQGMU_X_ur7zcrtt6y7dSle9_36r_UzVoeLTs2GCAhbgV7LfBWvp5XYaVbYsbIkrEteGqtFaUPRqpElcoCeOGbCZ_1aqbZD"/>
+</div>
+<div class="font-headline-md text-headline-md-mobile font-bold text-primary dark:text-primary-fixed-dim tracking-tight">
+            CareMarket
+        </div>
+<button class="text-primary dark:text-primary-fixed-dim hover:bg-surface-container-low dark:hover:bg-surface-container-highest transition-colors p-sm rounded-full active:opacity-80 active:scale-95 transition-all">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="pt-24 px-margin-mobile md:px-margin-desktop max-w-5xl mx-auto space-y-lg">
+<!-- Page Header -->
+<section class="flex flex-col gap-xs">
+<h1 class="font-arabic-headline text-arabic-headline text-on-surface">إدارة التوفر</h1>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">قم بتحديث أوقات عملك وأنواع الخدمات المقدمة.</p>
+</section>
+<!-- Week Strip (Horizontal Scroll on Mobile, Grid on Desktop) -->
+<section class="flex overflow-x-auto hide-scrollbar gap-sm pb-sm -mx-margin-mobile px-margin-mobile md:mx-0 md:px-0 md:grid md:grid-cols-7">
+<!-- Day: Sun -->
+<button class="flex-shrink-0 w-20 md:w-auto flex flex-col items-center justify-center p-md rounded-xl border border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="font-arabic-body text-body-sm mb-xs">الأحد</span>
+<span class="font-body-md font-bold">12</span>
+</button>
+<!-- Day: Mon (Active) -->
+<button class="flex-shrink-0 w-20 md:w-auto flex flex-col items-center justify-center p-md rounded-xl border border-primary bg-primary-container text-on-primary-container shadow-sm relative overflow-hidden transition-colors">
+<div class="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none"></div>
+<span class="font-arabic-body text-body-sm mb-xs opacity-90">الإثنين</span>
+<span class="font-body-md font-bold">13</span>
+<div class="absolute bottom-1.5 w-1 h-1 rounded-full bg-on-primary-container"></div>
+</button>
+<!-- Day: Tue -->
+<button class="flex-shrink-0 w-20 md:w-auto flex flex-col items-center justify-center p-md rounded-xl border border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="font-arabic-body text-body-sm mb-xs">الثلاثاء</span>
+<span class="font-body-md font-bold">14</span>
+</button>
+<!-- Day: Wed -->
+<button class="flex-shrink-0 w-20 md:w-auto flex flex-col items-center justify-center p-md rounded-xl border border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="font-arabic-body text-body-sm mb-xs">الأربعاء</span>
+<span class="font-body-md font-bold">15</span>
+</button>
+<!-- Day: Thu -->
+<button class="flex-shrink-0 w-20 md:w-auto flex flex-col items-center justify-center p-md rounded-xl border border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="font-arabic-body text-body-sm mb-xs">الخميس</span>
+<span class="font-body-md font-bold">16</span>
+</button>
+<!-- Day: Fri (Disabled visually) -->
+<button class="flex-shrink-0 w-20 md:w-auto flex flex-col items-center justify-center p-md rounded-xl border border-surface-dim bg-surface-container-lowest text-outline opacity-60">
+<span class="font-arabic-body text-body-sm mb-xs">الجمعة</span>
+<span class="font-body-md font-bold">17</span>
+</button>
+<!-- Day: Sat -->
+<button class="flex-shrink-0 w-20 md:w-auto flex flex-col items-center justify-center p-md rounded-xl border border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="font-arabic-body text-body-sm mb-xs">السبت</span>
+<span class="font-body-md font-bold">18</span>
+</button>
+</section>
+<!-- Selected Day Details Container (Glassmorphism inspired card) -->
+<section class="bg-surface/80 backdrop-blur-md rounded-2xl shadow-[0px_10px_40px_rgba(0,0,0,0.03)] border border-white/50 p-lg lg:p-xl relative overflow-hidden">
+<!-- Decorative background element -->
+<div class="absolute -top-24 -left-24 w-48 h-48 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-xl gap-md relative z-10">
+<div>
+<h2 class="font-arabic-headline text-headline-sm text-on-surface flex items-center gap-sm">
+                        الإثنين، 13 مايو
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-container/10 text-primary font-arabic-body text-label-md">متاح</span>
+</h2>
+</div>
+<!-- Availability Toggle -->
+<div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in flex-shrink-0 dir-ltr">
+<input checked="" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer border-primary-container z-10 top-0 left-0 transition-transform duration-300" id="toggle1" name="toggle" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-6 rounded-full bg-primary-container cursor-pointer transition-colors duration-300" for="toggle1"></label>
+</div>
+</div>
+<!-- Time Slots List -->
+<div class="space-y-md relative z-10">
+<!-- Slot Item 1 -->
+<div class="group bg-surface-container-lowest rounded-xl p-md border border-outline-variant shadow-sm hover:shadow-md transition-shadow flex flex-col md:flex-row gap-md items-start md:items-center relative">
+<div class="flex flex-wrap items-center gap-sm flex-1 w-full">
+<!-- Start Time -->
+<div class="relative w-full md:w-32">
+<label class="block font-arabic-body text-label-md text-on-surface-variant mb-xs">من</label>
+<div class="flex items-center border border-outline-variant rounded-lg bg-surface px-sm py-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all">
+<span class="material-symbols-outlined text-outline text-body-md ml-xs" data-icon="schedule">schedule</span>
+<input class="w-full bg-transparent border-none p-0 text-body-md text-on-surface focus:ring-0 cursor-pointer font-body-md dir-ltr" type="time" value="09:00"/>
+</div>
+</div>
+<span class="hidden md:block material-symbols-outlined text-outline-variant" data-icon="arrow_left_alt">arrow_left_alt</span>
+<!-- End Time -->
+<div class="relative w-full md:w-32">
+<label class="block font-arabic-body text-label-md text-on-surface-variant mb-xs">إلى</label>
+<div class="flex items-center border border-outline-variant rounded-lg bg-surface px-sm py-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all">
+<span class="material-symbols-outlined text-outline text-body-md ml-xs" data-icon="schedule">schedule</span>
+<input class="w-full bg-transparent border-none p-0 text-body-md text-on-surface focus:ring-0 cursor-pointer font-body-md dir-ltr" type="time" value="13:00"/>
+</div>
+</div>
+<!-- Service Type Select -->
+<div class="relative w-full md:w-48 md:mr-auto mt-sm md:mt-0">
+<label class="block font-arabic-body text-label-md text-on-surface-variant mb-xs">نوع الخدمة</label>
+<div class="relative">
+<select class="w-full appearance-none border border-outline-variant rounded-lg bg-surface pl-md pr-sm py-2 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer font-arabic-body">
+<option selected="" value="clinic">عيادة (Clinic)</option>
+<option value="video">استشارة فيديو</option>
+<option value="home">زيارة منزلية</option>
+</select>
+<span class="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-outline pointer-events-none" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Delete Action -->
+<button class="absolute top-md left-md md:static md:top-auto md:left-auto text-on-surface-variant hover:text-error hover:bg-error-container p-sm rounded-full transition-colors self-end md:self-auto mt-6 md:mt-0">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+<!-- Slot Item 2 (Video Consult) -->
+<div class="group bg-surface-container-lowest rounded-xl p-md border border-outline-variant shadow-sm hover:shadow-md transition-shadow flex flex-col md:flex-row gap-md items-start md:items-center relative">
+<div class="flex flex-wrap items-center gap-sm flex-1 w-full">
+<!-- Start Time -->
+<div class="relative w-full md:w-32">
+<label class="block font-arabic-body text-label-md text-on-surface-variant mb-xs">من</label>
+<div class="flex items-center border border-outline-variant rounded-lg bg-surface px-sm py-2 focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary transition-all">
+<span class="material-symbols-outlined text-outline text-body-md ml-xs" data-icon="schedule">schedule</span>
+<input class="w-full bg-transparent border-none p-0 text-body-md text-on-surface focus:ring-0 cursor-pointer font-body-md dir-ltr" type="time" value="14:00"/>
+</div>
+</div>
+<span class="hidden md:block material-symbols-outlined text-outline-variant" data-icon="arrow_left_alt">arrow_left_alt</span>
+<!-- End Time -->
+<div class="relative w-full md:w-32">
+<label class="block font-arabic-body text-label-md text-on-surface-variant mb-xs">إلى</label>
+<div class="flex items-center border border-outline-variant rounded-lg bg-surface px-sm py-2 focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary transition-all">
+<span class="material-symbols-outlined text-outline text-body-md ml-xs" data-icon="schedule">schedule</span>
+<input class="w-full bg-transparent border-none p-0 text-body-md text-on-surface focus:ring-0 cursor-pointer font-body-md dir-ltr" type="time" value="16:00"/>
+</div>
+</div>
+<!-- Service Type Select -->
+<div class="relative w-full md:w-48 md:mr-auto mt-sm md:mt-0">
+<label class="block font-arabic-body text-label-md text-on-surface-variant mb-xs">نوع الخدمة</label>
+<div class="relative">
+<select class="w-full appearance-none border border-outline-variant rounded-lg bg-surface pl-md pr-sm py-2 text-body-md text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary cursor-pointer font-arabic-body">
+<option value="clinic">عيادة (Clinic)</option>
+<option selected="" value="video">استشارة فيديو</option>
+<option value="home">زيارة منزلية</option>
+</select>
+<span class="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-outline pointer-events-none" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Delete Action -->
+<button class="absolute top-md left-md md:static md:top-auto md:left-auto text-on-surface-variant hover:text-error hover:bg-error-container p-sm rounded-full transition-colors self-end md:self-auto mt-6 md:mt-0">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+</div>
+<!-- Add New Slot Button -->
+<button class="w-full py-md mt-md flex items-center justify-center gap-sm border-2 border-dashed border-outline-variant rounded-xl text-primary font-arabic-body font-semibold hover:bg-primary/5 hover:border-primary transition-all">
+<span class="material-symbols-outlined" data-icon="add_circle">add_circle</span>
+                    إضافة فترة جديدة
+                </button>
+</div>
+<!-- Save Action Area -->
+<div class="mt-xl pt-md border-t border-outline-variant flex justify-end gap-sm relative z-10">
+<button class="px-lg py-3 rounded-xl font-arabic-body font-semibold text-on-surface bg-surface border border-outline-variant hover:bg-surface-container-low transition-colors min-h-[48px]">
+                    إلغاء
+                </button>
+<button class="px-lg py-3 rounded-xl font-arabic-body font-semibold text-on-primary bg-primary hover:bg-surface-tint shadow-sm hover:shadow-md transition-all min-h-[48px]">
+                    حفظ التغييرات
+                </button>
+</div>
+</section>
+</main>
+<!-- BottomNavBar (Mobile Only based on layout logic, though hidden md:flex applies to TopAppBar cluster in logic, we'll keep mobile styling standard) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-surface-container-lowest dark:bg-inverse-surface shadow-[0px_-4px_20px_rgba(0,0,0,0.04)] rounded-t-xl transition-colors">
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all rounded-xl group">
+<span class="material-symbols-outlined mb-1 group-active:scale-90 duration-150 ease-in-out" data-icon="grid_view">grid_view</span>
+<span class="font-label-md text-label-md font-arabic-body">لوحة القيادة</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all rounded-xl group">
+<span class="material-symbols-outlined mb-1 group-active:scale-90 duration-150 ease-in-out" data-icon="receipt_long">receipt_long</span>
+<span class="font-label-md text-label-md font-arabic-body">الطلبات</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all rounded-xl group">
+<span class="material-symbols-outlined mb-1 group-active:scale-90 duration-150 ease-in-out" data-icon="account_balance_wallet">account_balance_wallet</span>
+<span class="font-label-md text-label-md font-arabic-body">المحفظة</span>
+</button>
+<!-- Active: Profile -->
+<button class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all group scale-90 duration-150 ease-in-out">
+<span class="material-symbols-outlined mb-1" data-icon="person" data-weight="fill" style="font-variation-settings: 'FILL' 1;">person</span>
+<span class="font-label-md text-label-md font-arabic-body">الملف الشخصي</span>
+</button>
+</nav>
+</body></html>

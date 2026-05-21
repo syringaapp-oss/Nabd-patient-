@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>معالجة الطلب الجزئي</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-tertiary-fixed": "#370e00",
+                      "on-secondary": "#ffffff",
+                      "tertiary-fixed": "#ffdbce",
+                      "on-tertiary-fixed-variant": "#773215",
+                      "secondary-fixed-dim": "#b4c5ff",
+                      "surface-variant": "#dee4e1",
+                      "on-error": "#ffffff",
+                      "surface-container": "#eaefed",
+                      "tertiary": "#924628",
+                      "on-error-container": "#93000a",
+                      "surface-dim": "#d6dbd9",
+                      "surface-container-lowest": "#ffffff",
+                      "background": "#f5faf8",
+                      "surface-container-highest": "#dee4e1",
+                      "surface": "#f5faf8",
+                      "inverse-surface": "#2c3130",
+                      "outline-variant": "#bcc9c6",
+                      "on-primary-fixed-variant": "#005049",
+                      "outline": "#6d7a77",
+                      "on-secondary-fixed": "#00174b",
+                      "primary-fixed-dim": "#6bd8cb",
+                      "on-tertiary": "#ffffff",
+                      "secondary": "#0051d5",
+                      "primary": "#00685f",
+                      "on-surface-variant": "#3d4947",
+                      "tertiary-container": "#b05e3d",
+                      "secondary-container": "#316bf3",
+                      "on-background": "#171d1c",
+                      "inverse-primary": "#6bd8cb",
+                      "on-surface": "#171d1c",
+                      "on-tertiary-container": "#fffbff",
+                      "primary-container": "#008378",
+                      "on-primary": "#ffffff",
+                      "on-secondary-fixed-variant": "#003ea8",
+                      "error-container": "#ffdad6",
+                      "on-primary-fixed": "#00201d",
+                      "inverse-on-surface": "#edf2f0",
+                      "tertiary-fixed-dim": "#ffb59a",
+                      "error": "#ba1a1a",
+                      "secondary-fixed": "#dbe1ff",
+                      "surface-tint": "#006a61",
+                      "surface-container-low": "#f0f5f2",
+                      "on-primary-container": "#f4fffc",
+                      "surface-bright": "#f5faf8",
+                      "on-secondary-container": "#fefcff",
+                      "surface-container-high": "#e4e9e7",
+                      "primary-fixed": "#89f5e7"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "xs": "4px",
+                      "xl": "32px",
+                      "lg": "24px",
+                      "sm": "8px",
+                      "margin-mobile": "16px",
+                      "2xl": "48px",
+                      "gutter": "20px",
+                      "base": "4px",
+                      "margin-desktop": "40px",
+                      "md": "16px"
+              },
+              "fontFamily": {
+                      "label-md": [
+                              "Inter"
+                      ],
+                      "arabic-body": [
+                              "IBM Plex Sans Arabic"
+                      ],
+                      "headline-lg": [
+                              "Inter"
+                      ],
+                      "arabic-headline": [
+                              "IBM Plex Sans Arabic"
+                      ],
+                      "body-sm": [
+                              "Inter"
+                      ],
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "headline-sm": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "headline-lg-mobile": [
+                              "Inter"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "label-md": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "arabic-body": [
+                              "16px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "40px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "arabic-headline": [
+                              "24px",
+                              {
+                                      "lineHeight": "36px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-sm": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "body-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-sm": [
+                              "20px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "400"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .filled-icon {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .ios-toggle:checked + div {
+            background-color: #00685f; /* primary */
+        }
+        .ios-toggle:checked + div > div {
+            transform: translateX(-100%);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-arabic-body min-h-screen flex flex-col pb-24 md:pb-0">
+<!-- TopAppBar -->
+<header class="flex items-center justify-between px-margin-mobile md:px-margin-desktop w-full h-16 fixed top-0 z-50 bg-surface border-b border-outline-variant shadow-sm transition-all duration-300" id="topAppBar">
+<div class="flex items-center gap-4">
+<button aria-label="العودة" class="p-2 -mr-2 rounded-full hover:bg-surface-container-low transition-colors text-primary">
+<span class="material-symbols-outlined transform scale-x-[-1]">arrow_back</span>
+</button>
+<h1 class="font-arabic-headline text-arabic-headline font-bold text-primary">CareMarket</h1>
+</div>
+<div class="flex items-center">
+<button aria-label="الإشعارات" class="p-2 rounded-full hover:bg-surface-container-low transition-colors text-primary">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-grow pt-24 px-margin-mobile md:px-margin-desktop max-w-5xl mx-auto w-full">
+<div class="mb-lg">
+<h2 class="font-arabic-headline text-arabic-headline mb-xs text-on-surface">معالجة الطلب #ORD-8492</h2>
+<p class="font-arabic-body text-arabic-body text-on-surface-variant">الرجاء تحديد حالة توفر الأدوية المطلوبة لتقديم عرضك.</p>
+</div>
+<!-- Order Items List -->
+<div class="flex flex-col gap-lg mb-xl">
+<!-- Item 1: Available -->
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-[0px_4px_20px_rgba(0,0,0,0.04)] border border-transparent transition-all hover:shadow-[0px_8px_30px_rgba(0,0,0,0.06)] relative overflow-hidden">
+<div class="absolute top-0 right-0 w-2 h-full bg-primary rounded-r-xl"></div>
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-md mb-md">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-base">Panadol Extra 500mg</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">الكمية: 2 عبوة • وصفة طبية غير مطلوبة</p>
+</div>
+<div class="flex items-center gap-4 bg-surface-container-low p-2 rounded-lg w-fit">
+<label class="flex items-center gap-2 cursor-pointer p-2 rounded-md transition-colors bg-primary-container text-on-primary-container">
+<input checked="" class="hidden" name="status-1" type="radio" value="available"/>
+<span class="material-symbols-outlined filled-icon text-lg">check_circle</span>
+<span class="font-label-md text-label-md">متوفر</span>
+</label>
+<label class="flex items-center gap-2 cursor-pointer p-2 rounded-md transition-colors hover:bg-error-container text-on-surface-variant hover:text-on-error-container">
+<input class="hidden" name="status-1" type="radio" value="unavailable"/>
+<span class="material-symbols-outlined text-lg">cancel</span>
+<span class="font-label-md text-label-md">غير متوفر</span>
+</label>
+</div>
+</div>
+<div class="flex items-center justify-between border-t border-outline-variant pt-md mt-sm">
+<span class="font-body-sm text-body-sm text-on-surface-variant">السعر للوحدة: 15.00 ريال</span>
+<span class="font-headline-sm text-headline-sm text-primary">30.00 ريال</span>
+</div>
+</div>
+<!-- Item 2: Not Available - Suggest Alternative -->
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-[0px_4px_20px_rgba(0,0,0,0.04)] border border-error-container transition-all hover:shadow-[0px_8px_30px_rgba(0,0,0,0.06)] relative overflow-hidden">
+<div class="absolute top-0 right-0 w-2 h-full bg-error rounded-r-xl"></div>
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-md mb-md">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-base">Augmentin 1g</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">الكمية: 1 عبوة • وصفة طبية مطلوبة</p>
+</div>
+<div class="flex items-center gap-4 bg-surface-container-low p-2 rounded-lg w-fit">
+<label class="flex items-center gap-2 cursor-pointer p-2 rounded-md transition-colors hover:bg-primary-container text-on-surface-variant hover:text-on-primary-container">
+<input class="hidden" name="status-2" type="radio" value="available"/>
+<span class="material-symbols-outlined text-lg">check_circle</span>
+<span class="font-label-md text-label-md">متوفر</span>
+</label>
+<label class="flex items-center gap-2 cursor-pointer p-2 rounded-md transition-colors bg-error-container text-on-error-container">
+<input checked="" class="hidden" name="status-2" type="radio" value="unavailable"/>
+<span class="material-symbols-outlined filled-icon text-lg">cancel</span>
+<span class="font-label-md text-label-md">غير متوفر</span>
+</label>
+</div>
+</div>
+<!-- Alternative Suggestion Section (Visible when Not Available is selected) -->
+<div class="bg-surface-container p-md rounded-lg mt-md border border-outline-variant/50">
+<div class="flex items-center justify-between mb-sm">
+<span class="font-arabic-body text-arabic-body text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">swap_horiz</span>
+                            اقتراح بديل
+                        </span>
+<button class="text-primary font-label-md text-label-md hover:underline">بحث متقدم</button><button class="flex items-center gap-1 text-tertiary font-label-md text-label-md hover:bg-tertiary-fixed-dim/20 px-2 py-1 rounded transition-colors"><span class="material-symbols-outlined text-sm">report_problem</span>بلاغ عن نقص في السوق</button>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined absolute right-3 top-1/2 transform -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="w-full pl-3 pr-10 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest focus:border-primary focus:ring-1 focus:ring-primary transition-all font-body-sm text-body-sm text-on-surface" placeholder="ابحث عن بديل مناسب..." type="text" value="Klavox 1g"/>
+</div>
+<!-- Suggested Alternative Details -->
+<div class="mt-sm flex justify-between items-center bg-surface-container-lowest p-sm rounded-md border border-outline-variant/30">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-primary-container/20 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-sm">medication</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Klavox 1g</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-[10px]">نفس المادة الفعالة</p>
+</div>
+</div>
+<span class="font-headline-sm text-headline-sm text-primary">45.00 ريال</span>
+</div>
+</div>
+<div class="flex items-center justify-between border-t border-outline-variant pt-md mt-md">
+<span class="font-body-sm text-body-sm text-on-surface-variant">السعر للبديل</span>
+<span class="font-headline-sm text-headline-sm text-primary">45.00 ريال</span>
+</div>
+</div>
+<!-- Item 3: Available -->
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-[0px_4px_20px_rgba(0,0,0,0.04)] border border-transparent transition-all hover:shadow-[0px_8px_30px_rgba(0,0,0,0.06)] relative overflow-hidden">
+<div class="absolute top-0 right-0 w-2 h-full bg-primary rounded-r-xl"></div>
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-md mb-md">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mb-base">Brufen 400mg</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">الكمية: 1 عبوة • وصفة طبية غير مطلوبة</p>
+</div>
+<div class="flex items-center gap-4 bg-surface-container-low p-2 rounded-lg w-fit">
+<label class="flex items-center gap-2 cursor-pointer p-2 rounded-md transition-colors bg-primary-container text-on-primary-container">
+<input checked="" class="hidden" name="status-3" type="radio" value="available"/>
+<span class="material-symbols-outlined filled-icon text-lg">check_circle</span>
+<span class="font-label-md text-label-md">متوفر</span>
+</label>
+<label class="flex items-center gap-2 cursor-pointer p-2 rounded-md transition-colors hover:bg-error-container text-on-surface-variant hover:text-on-error-container">
+<input class="hidden" name="status-3" type="radio" value="unavailable"/>
+<span class="material-symbols-outlined text-lg">cancel</span>
+<span class="font-label-md text-label-md">غير متوفر</span>
+</label>
+</div>
+</div>
+<div class="flex items-center justify-between border-t border-outline-variant pt-md mt-sm">
+<span class="font-body-sm text-body-sm text-on-surface-variant">السعر للوحدة: 12.50 ريال</span>
+<span class="font-headline-sm text-headline-sm text-primary">12.50 ريال</span>
+</div>
+</div>
+</div>
+</main>
+<!-- Footer Summary & Action -->
+<div class="fixed bottom-0 left-0 w-full z-40 bg-surface-container-lowest shadow-[0px_-10px_40px_rgba(0,0,0,0.08)] border-t border-outline-variant/30 pb-safe md:relative md:shadow-none md:border-t-0 md:bg-transparent md:mt-xl md:pb-xl">
+<div class="max-w-5xl mx-auto px-margin-mobile md:px-margin-desktop py-md">
+<div class="bg-surface-container-low rounded-xl p-md flex flex-col md:flex-row items-center justify-between gap-md border border-outline-variant/50">
+<div class="flex flex-col w-full md:w-auto">
+<div class="flex justify-between md:justify-start gap-xl mb-xs">
+<span class="font-arabic-body text-arabic-body text-on-surface-variant">إجمالي العناصر: 3</span>
+<span class="font-arabic-body text-arabic-body text-on-surface-variant">البدائل المقترحة: 1</span>
+</div>
+<div class="flex justify-between md:justify-start gap-xl items-center">
+<span class="font-arabic-headline text-arabic-headline text-on-surface">إجمالي العرض</span>
+<span class="font-headline-lg text-headline-lg text-primary">87.50 ريال</span>
+</div>
+</div>
+<button class="w-full md:w-auto min-h-[48px] bg-primary hover:bg-primary-container text-on-primary font-arabic-headline text-arabic-headline py-3 px-xl rounded-xl transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-2">
+<span class="material-symbols-outlined">send</span>
+                    تقديم العرض
+                </button>
+</div>
+</div>
+</div>
+</body></html>

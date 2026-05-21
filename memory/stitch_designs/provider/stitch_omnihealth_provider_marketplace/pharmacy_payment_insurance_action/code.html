@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CareMarket - New Pharmacy Request #1234</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-tertiary-fixed": "#370e00",
+                        "on-secondary": "#ffffff",
+                        "tertiary-fixed": "#ffdbce",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "surface-variant": "#dee4e1",
+                        "on-error": "#ffffff",
+                        "surface-container": "#eaefed",
+                        "tertiary": "#924628",
+                        "on-error-container": "#93000a",
+                        "surface-dim": "#d6dbd9",
+                        "surface-container-lowest": "#ffffff",
+                        "background": "#f5faf8",
+                        "surface-container-highest": "#dee4e1",
+                        "surface": "#f5faf8",
+                        "inverse-surface": "#2c3130",
+                        "outline-variant": "#bcc9c6",
+                        "on-primary-fixed-variant": "#005049",
+                        "outline": "#6d7a77",
+                        "on-secondary-fixed": "#00174b",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-tertiary": "#ffffff",
+                        "secondary": "#0051d5",
+                        "primary": "#00685f",
+                        "on-surface-variant": "#3d4947",
+                        "tertiary-container": "#b05e3d",
+                        "secondary-container": "#316bf3",
+                        "on-background": "#171d1c",
+                        "inverse-primary": "#6bd8cb",
+                        "on-surface": "#171d1c",
+                        "on-tertiary-container": "#fffbff",
+                        "primary-container": "#008378",
+                        "on-primary": "#ffffff",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "error-container": "#ffdad6",
+                        "on-primary-fixed": "#00201d",
+                        "inverse-on-surface": "#edf2f0",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "error": "#ba1a1a",
+                        "secondary-fixed": "#dbe1ff",
+                        "surface-tint": "#006a61",
+                        "surface-container-low": "#f0f5f2",
+                        "on-primary-container": "#f4fffc",
+                        "surface-bright": "#f5faf8",
+                        "on-secondary-container": "#fefcff",
+                        "surface-container-high": "#e4e9e7",
+                        "primary-fixed": "#89f5e7"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "xs": "4px",
+                        "xl": "32px",
+                        "lg": "24px",
+                        "sm": "8px",
+                        "margin-mobile": "16px",
+                        "2xl": "48px",
+                        "gutter": "20px",
+                        "base": "4px",
+                        "margin-desktop": "40px",
+                        "md": "16px"
+                    },
+                    "fontFamily": {
+                        "label-md": ["Inter", "sans-serif"],
+                        "arabic-body": ["IBM Plex Sans Arabic", "sans-serif"],
+                        "headline-lg": ["Inter", "sans-serif"],
+                        "arabic-headline": ["IBM Plex Sans Arabic", "sans-serif"],
+                        "body-sm": ["Inter", "sans-serif"],
+                        "body-lg": ["Inter", "sans-serif"],
+                        "headline-sm": ["Inter", "sans-serif"],
+                        "headline-md": ["Inter", "sans-serif"],
+                        "headline-lg-mobile": ["Inter", "sans-serif"],
+                        "body-md": ["Inter", "sans-serif"]
+                    },
+                    "fontSize": {
+                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "arabic-body": ["16px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "arabic-headline": ["24px", { "lineHeight": "36px", "fontWeight": "600" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen font-arabic-body selection:bg-primary-container selection:text-on-primary-container">
+<!-- Canvas area for focused task (no navigation shell) -->
+<main class="max-w-3xl mx-auto pt-8 pb-32 px-margin-mobile md:px-0">
+<!-- Header Section -->
+<header class="mb-lg flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+<div>
+<div class="inline-flex items-center gap-2 mb-2 px-3 py-1 bg-error-container text-on-error-container rounded-full">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">error</span>
+<span class="font-label-md text-label-md">طلب عاجل</span>
+</div>
+<h1 class="font-arabic-headline text-arabic-headline text-on-surface">New Pharmacy Request #1234</h1>
+<p class="font-arabic-body text-arabic-body text-on-surface-variant mt-1">تاريخ الطلب: اليوم، ١٠:٣٠ صباحاً</p>
+</div>
+<button class="md:hidden flex items-center justify-center gap-2 text-primary font-label-md text-label-md hover:bg-surface-container-low p-2 rounded-lg transition-colors">
+<span class="material-symbols-outlined">arrow_forward</span>
+                رجوع
+            </button>
+</header>
+<!-- Main Content Grid -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
+<!-- Left Column (Medications List) -->
+<div class="md:col-span-2 space-y-lg">
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-[0px_4px_20px_rgba(0,0,0,0.04)]">
+<h2 class="font-arabic-headline text-arabic-headline text-on-surface mb-md">الأدوية المطلوبة</h2>
+<ul class="space-y-4">
+<!-- Medication 1 -->
+<li class="flex items-start justify-between p-4 rounded-lg border border-outline-variant hover:border-primary transition-colors">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Amoxicillin</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">500mg, كبسولات</p>
+</div>
+<div class="text-left">
+<span class="font-headline-md text-headline-md text-primary">x2</span>
+<p class="font-label-md text-label-md text-on-surface-variant">الكمية</p>
+</div>
+</li>
+<!-- Medication 2 -->
+<li class="flex items-start justify-between p-4 rounded-lg border border-outline-variant hover:border-primary transition-colors">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Ibuprofen</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">400mg, أقراص</p>
+</div>
+<div class="text-left">
+<span class="font-headline-md text-headline-md text-primary">x1</span>
+<p class="font-label-md text-label-md text-on-surface-variant">الكمية</p>
+</div>
+</li>
+</ul>
+</div>
+<!-- Patient Notes -->
+<div class="bg-surface-container-low rounded-xl p-md border-l-4 border-error">
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-error mt-1">sticky_note_2</span>
+<div>
+<h4 class="font-headline-sm text-headline-sm text-on-surface mb-1">ملاحظات المريض</h4>
+<p class="font-arabic-body text-arabic-body text-on-surface-variant italic">"Need these delivered urgently"</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column (Prescription Image & Actions) -->
+<div class="space-y-lg">
+<!-- Prescription Image Card -->
+<div class="bg-surface-container-lowest rounded-xl p-md shadow-[0px_4px_20px_rgba(0,0,0,0.04)]">
+<h3 class="font-arabic-headline text-[18px] leading-[28px] font-semibold text-on-surface mb-3">صورة الوصفة</h3>
+<button class="w-full relative group rounded-lg overflow-hidden border border-outline-variant focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
+<img alt="Prescription document" class="w-full h-48 object-cover transition-transform duration-300 group-hover:scale-105" data-alt="A macro photography shot of a handwritten medical prescription pad on a clean, modern clinic desk. The focus is sharp on the doctor's handwriting and signature, with soft, high-key medical lighting in the background creating an airy, trustworthy clinical atmosphere. Subtle teal and white tones dominate the composition." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBiZ10pGr01Z9fgGn7Zgm-7UFY_gzW7d9qzLbsVIP5HV1Qjbwx6Qf86nL8nZaJmXFi9XQUycQ70YHtttpQkIbWySdJQv3CBcROrHiD1LLgM97NaMO9ZM3QoG1zVdfdfWD3SiTT1y9kMUCSPqEENYd5yk8Nax3JXCFNlaGYzrpMcV_Lf9wuqHg5TyvJxdLqsDTSHI1bdTG6cBHZSzcFuL1AwcLqhRx_cXtw0p1KFKmBk8u_v9LSUG0Gtl-e4z5iSWv_NtQEaQXwe8kcF"/>
+<div class="absolute inset-0 bg-on-background/20 group-hover:bg-on-background/10 transition-colors flex items-center justify-center">
+<div class="bg-surface-container-lowest/90 backdrop-blur-sm p-2 rounded-full shadow-lg">
+<span class="material-symbols-outlined text-primary">zoom_in</span>
+</div>
+</div>
+</button>
+</div>
+<!-- Action Panel (Desktop) -->
+<div class="hidden md:flex flex-col gap-3 sticky top-lg">
+<div class="flex flex-col gap-3 mb-4 p-4 bg-surface-container-low rounded-xl border border-outline-variant">
+<h4 class="font-arabic-headline text-[16px] leading-[24px] text-on-surface mb-2">الدفع والتأمين</h4>
+<button class="w-full py-3 px-4 bg-primary text-on-primary font-headline-sm text-headline-sm rounded-xl hover:bg-primary-container transition-colors shadow-sm flex justify-center items-center gap-2">
+<span class="material-symbols-outlined">account_balance_wallet</span>
+        إرسال للتأمين
+    </button>
+<button class="w-full py-3 px-4 bg-secondary-container text-on-secondary-container font-headline-sm text-headline-sm rounded-xl hover:bg-secondary transition-colors border border-outline-variant flex justify-center items-center gap-2">
+<span class="material-symbols-outlined">link</span>
+        إرسال رابط الدفع
+    </button>
+</div><button class="w-full py-3 px-4 bg-primary text-on-primary font-headline-sm text-headline-sm rounded-xl hover:bg-primary-container transition-colors shadow-sm flex justify-center items-center gap-2">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+                        Accept Full Order
+                    </button>
+<button class="w-full py-3 px-4 bg-[#EFF6FF] text-secondary font-headline-sm text-headline-sm rounded-xl hover:bg-secondary-fixed transition-colors border border-secondary/20 flex justify-center items-center gap-2">
+<span class="material-symbols-outlined">inventory_2</span>
+                        Check Availability
+                    </button>
+<button class="w-full py-3 px-4 mt-2 text-error font-headline-sm text-headline-sm rounded-xl hover:bg-error-container/50 transition-colors flex justify-center items-center gap-2">
+<span class="material-symbols-outlined">cancel</span>
+                        Reject
+                    </button>
+</div>
+</div>
+</div>
+</main>
+<!-- Mobile Action Bar (Fixed Bottom) -->
+<div class="md:hidden fixed bottom-0 left-0 w-full bg-surface-container-lowest border-t border-outline-variant shadow-[0px_-10px_40px_rgba(0,0,0,0.08)] px-margin-mobile py-3 pb-safe z-50">
+<div class="flex flex-col gap-2"><div class="grid grid-cols-2 gap-2 mb-2">
+<button class="py-3 px-4 bg-primary text-on-primary font-arabic-headline text-[14px] rounded-xl flex justify-center items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+        إرسال للتأمين
+    </button>
+<button class="py-3 px-4 bg-secondary-container text-on-secondary-container font-arabic-headline text-[14px] rounded-xl flex justify-center items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">link</span>
+        رابط الدفع
+    </button>
+</div><hr class="border-outline-variant mb-2"/>
+<button class="w-full py-3 px-4 bg-primary text-on-primary font-headline-sm text-[16px] leading-[24px] font-semibold rounded-xl hover:bg-primary-container transition-colors shadow-sm flex justify-center items-center gap-2">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+                Accept Full Order
+            </button>
+<div class="flex gap-2">
+<button class="flex-1 py-3 px-4 bg-[#EFF6FF] text-secondary font-headline-sm text-[16px] leading-[24px] font-semibold rounded-xl hover:bg-secondary-fixed transition-colors flex justify-center items-center gap-2">
+                    Availability
+                </button>
+<button class="flex-1 py-3 px-4 bg-error-container/30 text-error font-headline-sm text-[16px] leading-[24px] font-semibold rounded-xl hover:bg-error-container/50 transition-colors flex justify-center items-center gap-2">
+                    Reject
+                </button>
+</div>
+</div>
+</div>
+</body></html>

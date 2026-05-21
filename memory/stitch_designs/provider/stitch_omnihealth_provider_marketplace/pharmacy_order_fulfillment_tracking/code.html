@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>حالة الطلب</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "surface-variant": "#dee4e1",
+                      "secondary-fixed-dim": "#b4c5ff",
+                      "on-tertiary-fixed-variant": "#773215",
+                      "tertiary-fixed": "#ffdbce",
+                      "on-secondary": "#ffffff",
+                      "on-tertiary-fixed": "#370e00",
+                      "surface-container-highest": "#dee4e1",
+                      "background": "#f5faf8",
+                      "surface-dim": "#d6dbd9",
+                      "surface-container-lowest": "#ffffff",
+                      "tertiary": "#924628",
+                      "on-error-container": "#93000a",
+                      "surface-container": "#eaefed",
+                      "on-error": "#ffffff",
+                      "outline": "#6d7a77",
+                      "on-primary-fixed-variant": "#005049",
+                      "outline-variant": "#bcc9c6",
+                      "inverse-surface": "#2c3130",
+                      "surface": "#f5faf8",
+                      "secondary": "#0051d5",
+                      "on-tertiary": "#ffffff",
+                      "primary-fixed-dim": "#6bd8cb",
+                      "on-secondary-fixed": "#00174b",
+                      "secondary-container": "#316bf3",
+                      "tertiary-container": "#b05e3d",
+                      "primary": "#00685f",
+                      "on-surface-variant": "#3d4947",
+                      "on-surface": "#171d1c",
+                      "inverse-primary": "#6bd8cb",
+                      "on-background": "#171d1c",
+                      "secondary-fixed": "#dbe1ff",
+                      "error": "#ba1a1a",
+                      "tertiary-fixed-dim": "#ffb59a",
+                      "inverse-on-surface": "#edf2f0",
+                      "on-primary-fixed": "#00201d",
+                      "error-container": "#ffdad6",
+                      "primary-container": "#008378",
+                      "on-secondary-fixed-variant": "#003ea8",
+                      "on-primary": "#ffffff",
+                      "on-tertiary-container": "#fffbff",
+                      "primary-fixed": "#89f5e7",
+                      "surface-container-high": "#e4e9e7",
+                      "on-secondary-container": "#fefcff",
+                      "surface-bright": "#f5faf8",
+                      "on-primary-container": "#f4fffc",
+                      "surface-tint": "#006a61",
+                      "surface-container-low": "#f0f5f2"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "margin-mobile": "16px",
+                      "2xl": "48px",
+                      "md": "16px",
+                      "margin-desktop": "40px",
+                      "gutter": "20px",
+                      "base": "4px",
+                      "xs": "4px",
+                      "xl": "32px",
+                      "lg": "24px",
+                      "sm": "8px"
+              },
+              "fontFamily": {
+                      "label-md": [
+                              "Inter"
+                      ],
+                      "headline-lg": [
+                              "Inter"
+                      ],
+                      "arabic-body": [
+                              "IBM Plex Sans Arabic"
+                      ],
+                      "arabic-headline": [
+                              "IBM Plex Sans Arabic"
+                      ],
+                      "body-sm": [
+                              "Inter"
+                      ],
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "headline-sm": [
+                              "Inter"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "headline-lg-mobile": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "label-md": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "40px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "arabic-body": [
+                              "16px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "arabic-headline": [
+                              "24px",
+                              {
+                                      "lineHeight": "36px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-sm": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "body-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-sm": [
+                              "20px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "700"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+      </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-arabic-body min-h-screen pb-24">
+<!-- Top App Bar -->
+<header class="flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 bg-surface dark:bg-on-surface border-b border-outline-variant dark:border-outline shadow-sm dark:shadow-none">
+<div class="flex items-center gap-4">
+<button aria-label="Back" class="text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-full p-2">
+<span class="material-symbols-outlined transform scale-x-[-1]">arrow_back</span>
+</button>
+<h1 class="font-arabic-headline text-arabic-headline font-bold text-primary">تفاصيل الطلب #4920</h1>
+</div>
+<button class="text-primary hover:bg-surface-container-low transition-colors rounded-full p-2">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</header>
+<!-- Main Content -->
+<main class="pt-24 px-margin-mobile max-w-3xl mx-auto space-y-6">
+<!-- Status Card (Bento Style) -->
+<section class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg flex flex-col items-center justify-center text-center relative overflow-hidden">
+<div class="absolute inset-0 bg-gradient-to-br from-primary-fixed/20 to-transparent pointer-events-none"></div>
+<div class="w-20 h-20 bg-primary-container text-on-primary-container rounded-full flex items-center justify-center mb-4 z-10">
+<span class="material-symbols-outlined text-4xl" style="font-variation-settings: 'FILL' 1;">local_pharmacy</span>
+</div>
+<h2 class="font-arabic-headline text-arabic-headline text-on-surface mb-2 z-10">قيد التجهيز</h2>
+<p class="font-arabic-body text-arabic-body text-on-surface-variant z-10">الصيدلي يقوم بتجهيز الأدوية الخاصة بك الآن.</p>
+<div class="mt-6 flex gap-4 w-full justify-center z-10">
+<span class="px-4 py-2 bg-surface-container-high text-on-surface rounded-full font-label-md text-label-md flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">schedule</span>
+                    توقع التسليم: 45 دقيقة
+                </span>
+</div>
+</section><section class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg">
+<h3 class="font-arabic-headline text-arabic-headline text-on-surface mb-4">تحديث حالة الطلب (للصيدلي)</h3>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-surface-container-high text-on-surface rounded-lg font-arabic-body text-body-sm font-semibold hover:bg-primary hover:text-on-primary transition-colors border border-outline-variant">
+<span class="material-symbols-outlined text-lg">check_circle</span>
+                    تم الاستلام
+                </button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-primary text-on-primary rounded-lg font-arabic-body text-body-sm font-semibold shadow-md">
+<span class="material-symbols-outlined text-lg">pending</span>
+                    جاري التحضير
+                </button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-surface-container-high text-on-surface rounded-lg font-arabic-body text-body-sm font-semibold hover:bg-primary hover:text-on-primary transition-colors border border-outline-variant">
+<span class="material-symbols-outlined text-lg">inventory_2</span>
+                    جاهز للتسليم
+                </button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-surface-container-high text-on-surface rounded-lg font-arabic-body text-body-sm font-semibold hover:bg-primary hover:text-on-primary transition-colors border border-outline-variant">
+<span class="material-symbols-outlined text-lg">person_pin_circle</span>
+                    في انتظار المندوب
+                </button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-surface-container-high text-on-surface rounded-lg font-arabic-body text-body-sm font-semibold hover:bg-primary hover:text-on-primary transition-colors border border-outline-variant">
+<span class="material-symbols-outlined text-lg">local_shipping</span>
+                    خرج للتوصيل
+                </button>
+</div>
+</section>
+<!-- Vertical Timeline -->
+<section class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg">
+<h3 class="font-arabic-headline text-arabic-headline text-on-surface mb-6">سجل الطلب</h3>
+<div class="relative border-r-2 border-surface-container-high pr-6 space-y-8 ml-4">
+<!-- Step 1: Accepted (Completed) -->
+<div class="relative">
+<div class="absolute -right-[35px] top-1 w-6 h-6 bg-primary rounded-full flex items-center justify-center ring-4 ring-surface-container-lowest">
+<span class="material-symbols-outlined text-on-primary text-sm">check</span>
+</div>
+<div>
+<h4 class="font-arabic-headline text-body-lg font-bold text-on-surface">تم قبول الطلب</h4>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">10:30 صباحاً</p>
+</div>
+</div>
+<!-- Step 2: Paid (Completed) -->
+<div class="relative">
+<div class="absolute -right-[35px] top-1 w-6 h-6 bg-primary rounded-full flex items-center justify-center ring-4 ring-surface-container-lowest">
+<span class="material-symbols-outlined text-on-primary text-sm">check</span>
+</div>
+<div>
+<h4 class="font-arabic-headline text-body-lg font-bold text-on-surface">تم الدفع</h4>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">10:32 صباحاً</p>
+</div>
+</div>
+<!-- Step 3: Preparing (Current) -->
+<div class="relative">
+<div class="absolute -right-[35px] top-1 w-6 h-6 bg-primary-container rounded-full flex items-center justify-center ring-4 ring-surface-container-lowest animate-pulse">
+<div class="w-2 h-2 bg-on-primary-container rounded-full"></div>
+</div>
+<div>
+<h4 class="font-arabic-headline text-body-lg font-bold text-primary">جاري التجهيز</h4>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">يتم تجهيز الأدوية الآن...</p>
+</div>
+</div>
+<!-- Step 4: Ready (Pending) -->
+<div class="relative opacity-50">
+<div class="absolute -right-[35px] top-1 w-6 h-6 bg-surface-container-high rounded-full flex items-center justify-center ring-4 ring-surface-container-lowest">
+</div>
+<div>
+<h4 class="font-arabic-headline text-body-lg font-bold text-on-surface">جاهز للتوصيل</h4>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">في انتظار المندوب</p>
+</div>
+</div>
+<!-- Step 5: Delivered (Pending) -->
+<div class="relative opacity-50">
+<div class="absolute -right-[35px] top-1 w-6 h-6 bg-surface-container-high rounded-full flex items-center justify-center ring-4 ring-surface-container-lowest">
+</div>
+<div>
+<h4 class="font-arabic-headline text-body-lg font-bold text-on-surface">تم التوصيل</h4>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">--:--</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Order Summary & Map Bento Box -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Summary -->
+<section class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg flex flex-col justify-between">
+<div>
+<h3 class="font-arabic-headline text-arabic-headline text-on-surface mb-4">ملخص الطلب</h3>
+<ul class="space-y-4 mb-6">
+<li class="flex justify-between items-center border-b border-surface-container-high pb-2">
+<span class="font-arabic-body text-body-md text-on-surface">بنادول إكسترا - 500 مج (x2)</span>
+<span class="font-arabic-body text-body-md font-bold text-on-surface">30 ر.س</span>
+</li>
+<li class="flex justify-between items-center border-b border-surface-container-high pb-2">
+<span class="font-arabic-body text-body-md text-on-surface">فيتامين سي فوار (x1)</span>
+<span class="font-arabic-body text-body-md font-bold text-on-surface">25 ر.س</span>
+</li>
+</ul>
+</div>
+<div class="flex justify-between items-center mt-auto pt-4 border-t border-outline-variant">
+<span class="font-arabic-headline text-body-lg font-bold text-on-surface">الإجمالي</span>
+<span class="font-arabic-headline text-headline-sm font-bold text-primary">55 ر.س</span>
+</div>
+</section><section class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg">
+<h3 class="font-arabic-headline text-arabic-headline text-on-surface mb-4">تحديث حالة الطلب (للصيدلي)</h3>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-surface-container-high text-on-surface rounded-lg font-arabic-body text-body-sm font-semibold hover:bg-primary hover:text-on-primary transition-colors border border-outline-variant">
+<span class="material-symbols-outlined text-lg">check_circle</span>
+                    تم الاستلام
+                </button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-primary text-on-primary rounded-lg font-arabic-body text-body-sm font-semibold shadow-md">
+<span class="material-symbols-outlined text-lg">pending</span>
+                    جاري التحضير
+                </button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-surface-container-high text-on-surface rounded-lg font-arabic-body text-body-sm font-semibold hover:bg-primary hover:text-on-primary transition-colors border border-outline-variant">
+<span class="material-symbols-outlined text-lg">inventory_2</span>
+                    جاهز للتسليم
+                </button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-surface-container-high text-on-surface rounded-lg font-arabic-body text-body-sm font-semibold hover:bg-primary hover:text-on-primary transition-colors border border-outline-variant">
+<span class="material-symbols-outlined text-lg">person_pin_circle</span>
+                    في انتظار المندوب
+                </button>
+<button class="flex items-center justify-center gap-2 py-3 px-4 bg-surface-container-high text-on-surface rounded-lg font-arabic-body text-body-sm font-semibold hover:bg-primary hover:text-on-primary transition-colors border border-outline-variant">
+<span class="material-symbols-outlined text-lg">local_shipping</span>
+                    خرج للتوصيل
+                </button>
+</div>
+</section>
+<!-- Delivery Info & Map -->
+<section class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg flex flex-col">
+<h3 class="font-arabic-headline text-arabic-headline text-on-surface mb-4">عنوان التوصيل</h3>
+<div class="flex items-start gap-3 mb-4">
+<span class="material-symbols-outlined text-primary mt-1">location_on</span>
+<div>
+<p class="font-arabic-body text-body-md font-bold text-on-surface">المنزل</p>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">شارع العليا، حي الورود، مبنى 12، شقة 4، الرياض</p>
+</div>
+</div>
+<div class="w-full h-32 rounded-lg bg-surface-container-high overflow-hidden mt-auto relative">
+<img alt="Map" class="w-full h-full object-cover opacity-80" data-alt="A highly detailed overhead view of a clean, modern city map interface used in a premium delivery tracking app. The map features a soft, light-mode color palette with subtle teal accents for routes and location pins. The aesthetic is minimalist, clinical, and Apple-like, emphasizing clarity and whitespace over dense geographical information." data-location="Riyadh" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDpPhK-Jb9A7AuLZd2ELTG6C8PwG8_tERTSWNysE61Dz-4J-c-ZOBV2t1q83dyGqF-FqMV_btbFTUUoYwj2H2QdRdtu2TfFrSQkUuYdGlkD89mBAxs29_MZ0nk0xbRW_kP-np0JA_FGQlr7s-f-p1NV31AyMJJPp3coC4jIbq1rxZw4jNnVYEPFLzKlTAYIe2xrRAzRbvt5Dg_9hI6qsnKwZwXlNS_US6K80-wqvbwLiDOBjfhobvldtLCpJCT94FJpD7nySsR9y8ay"/>
+<div class="absolute inset-0 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary text-3xl drop-shadow-md" style="font-variation-settings: 'FILL' 1;">location_pin</span>
+</div>
+</div>
+</section>
+</div>
+<!-- Quick Actions -->
+<section class="flex flex-col sm:flex-row gap-4 pt-4">
+<button class="flex-1 flex items-center justify-center gap-2 h-12 bg-[#EFF6FF] text-[#0051d5] rounded-xl font-arabic-headline text-body-lg font-bold hover:bg-[#dbe1ff] transition-colors">
+<span class="material-symbols-outlined">chat</span>
+                محادثة الصيدلي
+            </button>
+<button class="flex-1 flex items-center justify-center gap-2 h-12 border border-outline text-on-surface rounded-xl font-arabic-headline text-body-lg font-bold hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined">call</span>
+                الدعم الفني
+            </button>
+</section>
+</main>
+<!-- Bottom Navigation Bar (Hidden on Desktop) -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-surface-container-lowest dark:bg-inverse-surface shadow-[0px_-4px_20px_rgba(0,0,0,0.04)] rounded-t-xl md:hidden">
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all">
+<span class="material-symbols-outlined mb-1">grid_view</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</button>
+<button class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-4 py-1 Active: scale-90 duration-150 ease-in-out">
+<span class="material-symbols-outlined mb-1" style="font-variation-settings: 'FILL' 1;">receipt_long</span>
+<span class="font-label-md text-label-md">Orders</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all">
+<span class="material-symbols-outlined mb-1">account_balance_wallet</span>
+<span class="font-label-md text-label-md">Wallet</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all">
+<span class="material-symbols-outlined mb-1">person</span>
+<span class="font-label-md text-label-md">Profile</span>
+</button>
+</nav>
+</body></html>

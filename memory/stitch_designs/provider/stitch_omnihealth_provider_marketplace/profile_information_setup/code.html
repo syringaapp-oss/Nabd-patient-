@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>إعداد الملف الشخصي - CareMarket</title>
+<!-- Google Fonts: Inter & IBM Plex Sans Arabic -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        /* Custom scrollbar for textareas */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #bcc9c6; /* outline-variant */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6d7a77; /* outline */
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "surface-variant": "#dee4e1",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "tertiary-fixed": "#ffdbce",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed": "#370e00",
+                        "surface-container-highest": "#dee4e1",
+                        "background": "#f5faf8",
+                        "surface-dim": "#d6dbd9",
+                        "surface-container-lowest": "#ffffff",
+                        "tertiary": "#924628",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#eaefed",
+                        "on-error": "#ffffff",
+                        "outline": "#6d7a77",
+                        "on-primary-fixed-variant": "#005049",
+                        "outline-variant": "#bcc9c6",
+                        "inverse-surface": "#2c3130",
+                        "surface": "#f5faf8",
+                        "secondary": "#0051d5",
+                        "on-tertiary": "#ffffff",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-secondary-fixed": "#00174b",
+                        "secondary-container": "#316bf3",
+                        "tertiary-container": "#b05e3d",
+                        "primary": "#00685f",
+                        "on-surface-variant": "#3d4947",
+                        "on-surface": "#171d1c",
+                        "inverse-primary": "#6bd8cb",
+                        "on-background": "#171d1c",
+                        "secondary-fixed": "#dbe1ff",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "inverse-on-surface": "#edf2f0",
+                        "on-primary-fixed": "#00201d",
+                        "error-container": "#ffdad6",
+                        "primary-container": "#008378",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "on-primary": "#ffffff",
+                        "on-tertiary-container": "#fffbff",
+                        "primary-fixed": "#89f5e7",
+                        "surface-container-high": "#e4e9e7",
+                        "on-secondary-container": "#fefcff",
+                        "surface-bright": "#f5faf8",
+                        "on-primary-container": "#f4fffc",
+                        "surface-tint": "#006a61",
+                        "surface-container-low": "#f0f5f2"
+                    },
+                    borderRadius: {
+                        DEFAULT: "0.25rem",
+                        lg: "0.5rem",
+                        xl: "0.75rem",
+                        full: "9999px"
+                    },
+                    spacing: {
+                        "margin-mobile": "16px",
+                        "2xl": "48px",
+                        "md": "16px",
+                        "margin-desktop": "40px",
+                        "gutter": "20px",
+                        "base": "4px",
+                        "xs": "4px",
+                        "xl": "32px",
+                        "lg": "24px",
+                        "sm": "8px"
+                    },
+                    fontFamily: {
+                        "label-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "arabic-body": ["IBM Plex Sans Arabic"],
+                        "arabic-headline": ["IBM Plex Sans Arabic"],
+                        "body-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-lg-mobile": ["Inter"]
+                    },
+                    fontSize: {
+                        "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.05em", fontWeight: "600" }],
+                        "headline-lg": ["32px", { lineHeight: "40px", letterSpacing: "-0.02em", fontWeight: "700" }],
+                        "arabic-body": ["16px", { lineHeight: "28px", fontWeight: "400" }],
+                        "arabic-headline": ["24px", { lineHeight: "36px", fontWeight: "600" }],
+                        "body-sm": ["14px", { lineHeight: "20px", fontWeight: "400" }],
+                        "body-lg": ["18px", { lineHeight: "28px", fontWeight: "400" }],
+                        "headline-md": ["24px", { lineHeight: "32px", fontWeight: "600" }],
+                        "headline-sm": ["20px", { lineHeight: "28px", fontWeight: "600" }],
+                        "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }],
+                        "headline-lg-mobile": ["24px", { lineHeight: "32px", fontWeight: "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-arabic-body text-arabic-body antialiased selection:bg-primary selection:text-on-primary min-h-screen">
+<!-- TopAppBar from JSON -->
+<header class="flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 bg-surface border-b border-outline-variant shadow-sm transition-colors duration-300">
+<!-- Leading: Avatar -->
+<div class="flex items-center gap-3 cursor-pointer hover:bg-surface-container-low transition-colors p-1 rounded-full">
+<div class="w-8 h-8 rounded-full bg-surface-container-high overflow-hidden border border-outline-variant flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface-variant text-sm">person</span>
+</div>
+<!-- Intentionally left blank as per leading_type: avatar implied simple icon if no image -->
+</div>
+<!-- Headline -->
+<div class="text-primary font-headline-md text-headline-md-mobile font-bold tracking-tight">
+            CareMarket
+        </div>
+<!-- Trailing: Icon -->
+<button class="w-10 h-10 flex items-center justify-center rounded-full text-primary hover:bg-surface-container-low transition-colors focus:outline-none focus:ring-2 focus:ring-primary">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<!-- Suppressed BottomNavBar as this is a linear "Setup" flow focusing on the form canvas -->
+<main class="pt-24 pb-2xl px-margin-mobile md:px-margin-desktop max-w-5xl mx-auto">
+<!-- Page Header -->
+<div class="mb-lg md:mb-xl flex flex-col md:flex-row md:items-end justify-between gap-4">
+<div>
+<h1 class="font-arabic-headline text-arabic-headline text-on-surface mb-2">إعداد الملف الشخصي للطبيب</h1>
+<p class="text-on-surface-variant text-sm md:text-base">يرجى إكمال بياناتك المهنية لتقديم نفسك للمرضى بشكل أفضل.</p>
+</div>
+</div>
+<form action="#" class="space-y-lg md:space-y-gutter" method="POST">
+<!-- Bento Grid Layout for Form -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-gutter">
+<!-- Left Column (Avatar & Basic Info) -->
+<div class="md:col-span-4 flex flex-col gap-gutter">
+<!-- Avatar Upload Card -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg flex flex-col items-center text-center">
+<div class="relative mb-4 group cursor-pointer">
+<div class="w-32 h-32 rounded-full overflow-hidden border-4 border-surface bg-surface-container-high flex items-center justify-center shadow-sm relative z-10">
+<span class="material-symbols-outlined text-4xl text-outline-variant group-hover:text-primary transition-colors">add_a_photo</span>
+<!-- Image placeholder for generated output -->
+<div class="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity bg-primary"></div>
+</div>
+<div class="absolute bottom-0 right-0 bg-primary text-on-primary w-10 h-10 rounded-full flex items-center justify-center shadow-md z-20 border-2 border-surface transition-transform group-hover:scale-110">
+<span class="material-symbols-outlined text-sm">edit</span>
+</div>
+</div>
+<h3 class="font-arabic-headline text-base font-semibold text-on-surface">الصورة الشخصية</h3>
+<p class="text-xs text-on-surface-variant mt-1">صورة احترافية واضحة تعزز ثقة المرضى.</p>
+</div>
+<!-- Experience Card -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg">
+<label class="block font-arabic-headline text-sm font-semibold text-on-surface mb-2" for="experience">سنوات الخبرة</label>
+<div class="relative">
+<input class="block w-full rounded-xl border-outline-variant bg-surface px-4 py-3 text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" id="experience" max="70" min="0" name="experience" placeholder="مثال: 15" type="number"/>
+<div class="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
+<span class="text-on-surface-variant text-sm">سنة</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column (Details & Bio) -->
+<div class="md:col-span-8 flex flex-col gap-gutter">
+<!-- Basic Information Card -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg">
+<h2 class="font-arabic-headline text-lg font-semibold text-on-surface mb-6 pb-4 border-b border-surface-container-high flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">badge</span>
+                            المعلومات الأساسية
+                        </h2>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-md">
+<!-- Full Name -->
+<div class="md:col-span-2">
+<label class="block font-arabic-headline text-sm font-semibold text-on-surface mb-2" for="fullName">الاسم الكامل (كما يظهر للمرضى)</label>
+<input class="block w-full rounded-xl border-outline-variant bg-surface px-4 py-3 text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all placeholder-on-surface-variant/50" id="fullName" name="fullName" placeholder="د. أحمد عبد الله" type="text"/>
+</div>
+<!-- Academic Degree -->
+<div>
+<label class="block font-arabic-headline text-sm font-semibold text-on-surface mb-2" for="degree">الدرجة العلمية</label>
+<div class="relative">
+<select class="block w-full rounded-xl border-outline-variant bg-surface px-4 py-3 text-on-surface appearance-none focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" id="degree" name="degree">
+<option disabled="" selected="" value="">اختر الدرجة العلمية</option>
+<option value="professor">أستاذ (Professor)</option>
+<option value="consultant">استشاري (Consultant)</option>
+<option value="specialist">أخصائي (Specialist)</option>
+<option value="resident">طبيب مقيم (Resident)</option>
+</select>
+<div class="pointer-events-none absolute inset-y-0 left-0 flex items-center px-4 text-on-surface-variant">
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Specialty -->
+<div>
+<label class="block font-arabic-headline text-sm font-semibold text-on-surface mb-2" for="specialty">التخصص الدقيق</label>
+<div class="relative">
+<select class="block w-full rounded-xl border-outline-variant bg-surface px-4 py-3 text-on-surface appearance-none focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" id="specialty" name="specialty">
+<option disabled="" selected="" value="">اختر التخصص</option>
+<option value="cardio">طب القلب والأوعية الدموية</option>
+<option value="neuro">طب الأعصاب</option>
+<option value="pedia">طب الأطفال</option>
+<option value="ortho">جراحة العظام</option>
+<option value="derma">الجلدية والتجميل</option>
+</select>
+<div class="pointer-events-none absolute inset-y-0 left-0 flex items-center px-4 text-on-surface-variant">
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Bio Card -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg">
+<h2 class="font-arabic-headline text-lg font-semibold text-on-surface mb-6 pb-4 border-b border-surface-container-high flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">description</span>
+                            نبذة تعريفية (Bio)
+                        </h2>
+<p class="text-sm text-on-surface-variant mb-4">اكتب نبذة مختصرة عن مسيرتك المهنية، اهتماماتك الطبية، وما يميزك كطبيب. سيساعد هذا المرضى في التعرف عليك بشكل أفضل.</p>
+<textarea class="block w-full rounded-xl border-outline-variant bg-surface px-4 py-3 text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-y placeholder-on-surface-variant/50" id="bio" name="bio" placeholder="أنا طبيب استشاري بخبرة تزيد عن 15 عاماً في..." rows="4"></textarea>
+</div>
+</div>
+</div>
+<!-- Certificates & Degrees Section (Full Width) -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] p-lg">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between mb-6 pb-4 border-b border-surface-container-high gap-4">
+<h2 class="font-arabic-headline text-lg font-semibold text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">workspace_premium</span>
+                        الشهادات والدرجات العلمية
+                    </h2>
+<button class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-surface-container hover:bg-surface-container-high text-primary rounded-xl font-arabic-headline text-sm transition-colors border border-outline-variant/30" onclick="document.getElementById('add-cert-form').classList.toggle('hidden')" type="button">
+<span class="material-symbols-outlined text-sm">add</span>
+                        إضافة شهادة
+                    </button>
+</div>
+<!-- Hidden form to add certificate -->
+<div class="hidden mb-6 p-4 bg-surface rounded-xl border border-outline-variant/50" id="add-cert-form">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+<div>
+<label class="block font-arabic-headline text-xs text-on-surface mb-1">اسم الشهادة / الدورة</label>
+<input class="block w-full rounded-lg border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none" placeholder="البورد الأمريكي في طب الأسرة" type="text"/>
+</div>
+<div>
+<label class="block font-arabic-headline text-xs text-on-surface mb-1">الجهة المانحة</label>
+<input class="block w-full rounded-lg border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none" placeholder="جامعة هارفارد" type="text"/>
+</div>
+</div>
+<div class="flex justify-end gap-2">
+<button class="px-3 py-1.5 text-sm text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors" onclick="document.getElementById('add-cert-form').classList.add('hidden')" type="button">إلغاء</button>
+<button class="px-3 py-1.5 text-sm bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-colors" type="button">حفظ الشهادة</button>
+</div>
+</div>
+<!-- Empty State / List -->
+<div class="flex flex-col items-center justify-center py-8 text-center bg-surface rounded-xl border border-dashed border-outline-variant">
+<span class="material-symbols-outlined text-4xl text-outline-variant mb-2">history_edu</span>
+<p class="text-on-surface-variant text-sm">لم تقم بإضافة أي شهادات إضافية بعد.</p>
+</div>
+</div>
+<!-- Action Bar -->
+<div class="flex flex-col-reverse sm:flex-row items-center justify-end gap-4 pt-6 mt-xl border-t border-surface-container-highest">
+<button class="w-full sm:w-auto px-6 py-3 font-arabic-headline text-base font-semibold text-on-surface-variant bg-transparent hover:bg-surface-container rounded-xl transition-all h-12" type="button">
+                    تخطي الآن
+                </button>
+<button class="w-full sm:w-auto px-8 py-3 font-arabic-headline text-base font-semibold text-on-primary bg-primary hover:bg-primary-container rounded-xl shadow-md transition-all h-12 flex items-center justify-center gap-2" type="submit">
+<span class="material-symbols-outlined text-sm">check_circle</span>
+                    حفظ الملف الشخصي
+                </button>
+</div>
+</form>
+</main>
+</body></html>

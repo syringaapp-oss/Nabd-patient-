@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>إتمام الاستشارة - CareMarket</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;family=Inter:wght@400;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-tertiary-fixed": "#370e00",
+                      "on-secondary": "#ffffff",
+                      "tertiary-fixed": "#ffdbce",
+                      "on-tertiary-fixed-variant": "#773215",
+                      "secondary-fixed-dim": "#b4c5ff",
+                      "surface-variant": "#dee4e1",
+                      "on-error": "#ffffff",
+                      "surface-container": "#eaefed",
+                      "tertiary": "#924628",
+                      "on-error-container": "#93000a",
+                      "surface-dim": "#d6dbd9",
+                      "surface-container-lowest": "#ffffff",
+                      "background": "#f5faf8",
+                      "surface-container-highest": "#dee4e1",
+                      "surface": "#f5faf8",
+                      "inverse-surface": "#2c3130",
+                      "outline-variant": "#bcc9c6",
+                      "on-primary-fixed-variant": "#005049",
+                      "outline": "#6d7a77",
+                      "on-secondary-fixed": "#00174b",
+                      "primary-fixed-dim": "#6bd8cb",
+                      "on-tertiary": "#ffffff",
+                      "secondary": "#0051d5",
+                      "primary": "#00685f",
+                      "on-surface-variant": "#3d4947",
+                      "tertiary-container": "#b05e3d",
+                      "secondary-container": "#316bf3",
+                      "on-background": "#171d1c",
+                      "inverse-primary": "#6bd8cb",
+                      "on-surface": "#171d1c",
+                      "on-tertiary-container": "#fffbff",
+                      "primary-container": "#008378",
+                      "on-primary": "#ffffff",
+                      "on-secondary-fixed-variant": "#003ea8",
+                      "error-container": "#ffdad6",
+                      "on-primary-fixed": "#00201d",
+                      "inverse-on-surface": "#edf2f0",
+                      "tertiary-fixed-dim": "#ffb59a",
+                      "error": "#ba1a1a",
+                      "secondary-fixed": "#dbe1ff",
+                      "surface-tint": "#006a61",
+                      "surface-container-low": "#f0f5f2",
+                      "on-primary-container": "#f4fffc",
+                      "surface-bright": "#f5faf8",
+                      "on-secondary-container": "#fefcff",
+                      "surface-container-high": "#e4e9e7",
+                      "primary-fixed": "#89f5e7"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "xs": "4px",
+                      "xl": "32px",
+                      "lg": "24px",
+                      "sm": "8px",
+                      "margin-mobile": "16px",
+                      "2xl": "48px",
+                      "gutter": "20px",
+                      "base": "4px",
+                      "margin-desktop": "40px",
+                      "md": "16px"
+              },
+              "fontFamily": {
+                      "label-md": [
+                              "Inter"
+                      ],
+                      "arabic-body": [
+                              "IBM Plex Sans Arabic"
+                      ],
+                      "headline-lg": [
+                              "Inter"
+                      ],
+                      "arabic-headline": [
+                              "IBM Plex Sans Arabic"
+                      ],
+                      "body-sm": [
+                              "Inter"
+                      ],
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "headline-sm": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "headline-lg-mobile": [
+                              "Inter"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "label-md": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "arabic-body": [
+                              "16px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "40px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "arabic-headline": [
+                              "24px",
+                              {
+                                      "lineHeight": "36px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-sm": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "body-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-sm": [
+                              "20px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "400"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+    </script>
+<style>
+        body { font-family: 'IBM Plex Sans Arabic', sans-serif; background-color: #f5faf8; }
+        .ambient-shadow-sm { box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.04); }
+        .ambient-shadow-md { box-shadow: 0px 10px 40px rgba(0, 0, 0, 0.08); }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background pb-[100px] md:pb-0 pt-16">
+<!-- TopAppBar JSON Executed -->
+<header class="flex items-center justify-between px-margin-mobile md:px-margin-desktop w-full h-16 fixed top-0 z-50 bg-surface dark:bg-on-surface border-b border-outline-variant dark:border-outline shadow-sm dark:shadow-none">
+<div class="flex items-center gap-4">
+<!-- Back Button Contextual (replaces avatar for transactional flow) -->
+<button class="text-on-surface-variant hover:bg-surface-container-low transition-colors p-2 rounded-full flex items-center justify-center h-10 w-10">
+<span class="material-symbols-outlined transform scale-x-[-1]" data-icon="arrow_back">arrow_back</span>
+</button>
+<h1 class="font-arabic-headline text-arabic-headline font-bold text-primary dark:text-primary-fixed-dim">إتمام الاستشارة</h1>
+</div>
+<div class="flex items-center">
+<button class="text-on-surface-variant hover:bg-surface-container-low transition-colors p-2 rounded-full flex items-center justify-center h-10 w-10">
+<span class="material-symbols-outlined" data-icon="close">close</span>
+</button>
+</div>
+</header>
+<main class="max-w-4xl mx-auto px-margin-mobile md:px-margin-desktop py-lg space-y-lg">
+<!-- Patient Info Header (Context) -->
+<section class="bg-surface-container-lowest rounded-xl ambient-shadow-sm p-lg flex items-center gap-lg">
+<div class="w-16 h-16 rounded-full bg-surface-container-high overflow-hidden flex-shrink-0">
+<img alt="Patient Avatar" class="w-full h-full object-cover" data-alt="A professional portrait photograph of a young woman with a serene expression. She has dark hair and is wearing a light-colored top. The background is a soft, blurred studio setting. The lighting is soft and flattering, creating a high-key, modern aesthetic suitable for a medical profile avatar." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCaeHGNM_mllxrk0_fOa87LIqdVPcsAq3idXXljAYzwh-wgliATibUZzHYXMcwlQAm0B2kq6NVtreI04nC5KUMw8WbHiytYmD0f6Afw2yM21YcSWyjv-BOFPy9Fv1Dt8qUTQ5FKiSxDoTVTe7QuoBkl-7MIwb6qXDwoQzw7cpTC5xot1GMnbOupaYJbJxq4pm56AH1K5YIuhWRtkoNYNQIWJxRbpg1mIPD-JFrWWUSIKRFHFMJktk8TEZ7RM-Av6YiRnVNe71MRT8Je"/>
+</div>
+<div>
+<h2 class="font-arabic-headline text-arabic-headline text-on-surface">سارة أحمد</h2>
+<p class="font-arabic-body text-arabic-body text-on-surface-variant">أنثى، ٢٨ سنة • رقم الملف: #89234</p>
+</div>
+</section>
+<!-- 1. Diagnosis Section -->
+<section class="bg-surface-container-lowest rounded-xl ambient-shadow-sm p-lg">
+<div class="flex items-center justify-between mb-sm">
+<h3 class="font-arabic-headline text-arabic-headline text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-primary" data-icon="clinical_notes">clinical_notes</span>
+                    التشخيص والملاحظات
+                </h3>
+</div>
+<div class="mb-sm flex gap-2 overflow-x-auto hide-scrollbar py-2">
+<button class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-arabic-body text-body-sm hover:bg-surface-variant transition-colors border border-outline-variant">
+                    + زكام شائع
+                </button>
+<button class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-arabic-body text-body-sm hover:bg-surface-variant transition-colors border border-outline-variant">
+                    + صداع نصفي
+                </button>
+<button class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-arabic-body text-body-sm hover:bg-surface-variant transition-colors border border-outline-variant">
+                    + التهاب حلق
+                </button>
+</div>
+<textarea class="w-full h-32 p-4 rounded-xl border border-outline-variant bg-surface-bright text-on-surface font-arabic-body text-arabic-body focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none transition-shadow resize-none" placeholder="أدخل تفاصيل التشخيص والأعراض هنا..."></textarea>
+</section>
+<!-- 2. Prescription Section -->
+<section class="bg-surface-container-lowest rounded-xl ambient-shadow-sm p-lg">
+<div class="flex items-center justify-between mb-md">
+<h3 class="font-arabic-headline text-arabic-headline text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-primary" data-icon="prescriptions">prescriptions</span>
+                    الوصفة الطبية
+                </h3>
+<button class="text-primary font-arabic-body text-body-md font-semibold hover:underline flex items-center gap-1">
+<span class="material-symbols-outlined text-[18px]" data-icon="add">add</span>
+                    إضافة دواء
+                </button>
+</div>
+<!-- Medication Item -->
+<div class="border border-outline-variant rounded-xl p-md bg-surface mb-sm relative">
+<button class="absolute top-md left-md text-on-surface-variant hover:text-error transition-colors">
+<span class="material-symbols-outlined" data-icon="delete">delete</span>
+</button>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-md mb-md">
+<div>
+<label class="block font-arabic-body text-body-sm text-on-surface-variant mb-1">اسم الدواء</label>
+<input class="w-full p-3 rounded-lg border border-outline-variant bg-surface-bright focus:ring-2 focus:ring-primary focus:border-primary outline-none text-left" dir="ltr" type="text" value="Paracetamol 500mg"/>
+</div>
+<div>
+<label class="block font-arabic-body text-body-sm text-on-surface-variant mb-1">الجرعة</label>
+<input class="w-full p-3 rounded-lg border border-outline-variant bg-surface-bright focus:ring-2 focus:ring-primary focus:border-primary outline-none font-arabic-body text-body-md" type="text" value="حبة واحدة"/>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-md">
+<div>
+<label class="block font-arabic-body text-body-sm text-on-surface-variant mb-1">التكرار</label>
+<select class="w-full p-3 rounded-lg border border-outline-variant bg-surface-bright focus:ring-2 focus:ring-primary focus:border-primary outline-none font-arabic-body text-body-md appearance-none">
+<option>كل ٨ ساعات</option>
+<option>مرتين يومياً</option>
+<option>عند اللزوم</option>
+</select>
+</div>
+<div>
+<label class="block font-arabic-body text-body-sm text-on-surface-variant mb-1">المدة</label>
+<input class="w-full p-3 rounded-lg border border-outline-variant bg-surface-bright focus:ring-2 focus:ring-primary focus:border-primary outline-none font-arabic-body text-body-md" type="text" value="٥ أيام"/>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Bottom Floating Action Bar for Desktop & Mobile -->
+<div class="fixed bottom-0 left-0 w-full z-40 bg-surface-container-lowest border-t border-outline-variant p-4 md:px-margin-desktop ambient-shadow-md pb-safe">
+<div class="max-w-4xl mx-auto flex flex-col sm:flex-row gap-4 items-center justify-between">
+<button class="w-full sm:w-auto px-6 py-3 rounded-xl bg-surface-container-high text-on-surface font-arabic-body text-arabic-body hover:bg-surface-variant transition-colors border border-outline-variant">
+                حفظ للمراجعة
+            </button>
+<div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+<button class="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#EFF6FF] text-secondary font-arabic-body text-arabic-body hover:bg-secondary-fixed transition-colors flex items-center justify-center gap-2">
+<span class="material-symbols-outlined" data-icon="local_pharmacy">local_pharmacy</span>
+                    إرسال للصيدلية
+                </button>
+<button class="w-full sm:w-auto px-6 py-3 rounded-xl bg-primary text-on-primary font-arabic-body text-arabic-body font-semibold hover:bg-primary-container transition-colors flex items-center justify-center gap-2">
+<span class="material-symbols-outlined" data-icon="send">send</span>
+                    إنهاء وإرسال للمريض
+                </button>
+</div>
+</div>
+</div>
+</body></html>

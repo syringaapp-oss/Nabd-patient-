@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>محادثة الطلب المخصص للصيدلية</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-variant": "#dee4e1",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "tertiary-fixed": "#ffdbce",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed": "#370e00",
+                        "surface-container-highest": "#dee4e1",
+                        "background": "#f5faf8",
+                        "surface-dim": "#d6dbd9",
+                        "surface-container-lowest": "#ffffff",
+                        "tertiary": "#924628",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#eaefed",
+                        "on-error": "#ffffff",
+                        "outline": "#6d7a77",
+                        "on-primary-fixed-variant": "#005049",
+                        "outline-variant": "#bcc9c6",
+                        "inverse-surface": "#2c3130",
+                        "surface": "#f5faf8",
+                        "secondary": "#0051d5",
+                        "on-tertiary": "#ffffff",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-secondary-fixed": "#00174b",
+                        "secondary-container": "#316bf3",
+                        "tertiary-container": "#b05e3d",
+                        "primary": "#00685f",
+                        "on-surface-variant": "#3d4947",
+                        "on-surface": "#171d1c",
+                        "inverse-primary": "#6bd8cb",
+                        "on-background": "#171d1c",
+                        "secondary-fixed": "#dbe1ff",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "inverse-on-surface": "#edf2f0",
+                        "on-primary-fixed": "#00201d",
+                        "error-container": "#ffdad6",
+                        "primary-container": "#008378",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "on-primary": "#ffffff",
+                        "on-tertiary-container": "#fffbff",
+                        "primary-fixed": "#89f5e7",
+                        "surface-container-high": "#e4e9e7",
+                        "on-secondary-container": "#fefcff",
+                        "surface-bright": "#f5faf8",
+                        "on-primary-container": "#f4fffc",
+                        "surface-tint": "#006a61",
+                        "surface-container-low": "#f0f5f2"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "margin-mobile": "16px",
+                        "2xl": "48px",
+                        "md": "16px",
+                        "margin-desktop": "40px",
+                        "gutter": "20px",
+                        "base": "4px",
+                        "xs": "4px",
+                        "xl": "32px",
+                        "lg": "24px",
+                        "sm": "8px"
+                    },
+                    "fontFamily": {
+                        "label-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "arabic-body": ["IBM Plex Sans Arabic"],
+                        "arabic-headline": ["IBM Plex Sans Arabic"],
+                        "body-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-lg-mobile": ["Inter"]
+                    },
+                    "fontSize": {
+                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "arabic-body": ["16px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "arabic-headline": ["24px", { "lineHeight": "36px", "fontWeight": "600" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { font-family: 'IBM Plex Sans Arabic', sans-serif; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background antialiased flex flex-col h-screen overflow-hidden">
+<!-- TopAppBar -->
+<header class="flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 bg-surface dark:bg-on-surface border-b border-outline-variant dark:border-outline shadow-sm dark:shadow-none">
+<div class="flex items-center gap-sm">
+<button class="p-sm text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-full flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="arrow_forward">arrow_forward</span>
+</button>
+<div class="flex items-center gap-sm">
+<div class="w-10 h-10 rounded-full bg-surface-container-high overflow-hidden flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="person">person</span>
+</div>
+<div>
+<h1 class="font-arabic-headline text-arabic-headline text-on-surface">أحمد محمود</h1>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">طلب #ORD-7892</p>
+</div>
+</div>
+</div>
+<button class="p-sm text-primary hover:bg-surface-container-low transition-colors rounded-full flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="more_vert">more_vert</span>
+</button>
+</header>
+<!-- Chat Area -->
+<main class="flex-1 overflow-y-auto mt-16 pb-48 px-margin-mobile md:px-margin-desktop py-lg space-y-lg flex flex-col">
+<!-- System Message / Order Received -->
+<div class="flex justify-center w-full">
+<div class="bg-surface-container-low text-on-surface-variant px-md py-sm rounded-full text-body-sm text-center shadow-sm">
+                تم استلام الطلب وبانتظار التأكيد من الصيدلية
+            </div>
+</div>
+<!-- Patient Message -->
+<div class="flex flex-col items-start max-w-[85%] md:max-w-md self-start gap-xs">
+<div class="bg-surface-container-highest text-on-surface p-md rounded-2xl rounded-tr-none shadow-sm relative">
+<p class="font-arabic-body text-arabic-body">السلام عليكم، هل دواء "بانادول أدفانس" متوفر؟ وأحتاج أيضاً مقياس حرارة.</p>
+<span class="text-[10px] text-on-surface-variant mt-sm block text-left">10:42 ص</span>
+</div>
+</div>
+<!-- Pharmacy Action Panel (Inside Chat) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md shadow-sm w-full md:max-w-2xl self-center my-md">
+<h3 class="font-arabic-headline text-headline-sm text-on-surface mb-sm flex items-center gap-xs">
+<span class="material-symbols-outlined text-primary" data-icon="inventory_2">inventory_2</span>
+                إجراءات الصيدلية
+            </h3>
+<p class="font-arabic-body text-body-md text-on-surface-variant mb-md">الرجاء التحقق من توفر العناصر المطلوبة وتحديد الأسعار.</p>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-sm">
+<button class="flex items-center justify-center gap-xs px-md py-sm bg-surface-container text-primary rounded-lg hover:bg-surface-container-high transition-colors font-arabic-body text-body-sm">
+<span class="material-symbols-outlined text-[20px]" data-icon="swap_horiz">swap_horiz</span>
+                    اقتراح بديل
+                </button>
+<button class="flex items-center justify-center gap-xs px-md py-sm bg-surface-container text-primary rounded-lg hover:bg-surface-container-high transition-colors font-arabic-body text-body-sm">
+<span class="material-symbols-outlined text-[20px]" data-icon="payments">payments</span>
+                    تحديث السعر
+                </button>
+<button class="flex items-center justify-center gap-xs px-md py-sm bg-surface-container text-primary rounded-lg hover:bg-surface-container-high transition-colors font-arabic-body text-body-sm">
+<span class="material-symbols-outlined text-[20px]" data-icon="add_circle">add_circle</span>
+                    إضافة عنصر جديد
+                </button>
+</div>
+</div>
+<!-- Pharmacy Reply -->
+<div class="flex flex-col items-end max-w-[85%] md:max-w-md self-end gap-xs">
+<div class="bg-primary text-on-primary p-md rounded-2xl rounded-tl-none shadow-sm relative">
+<p class="font-arabic-body text-arabic-body">وعليكم السلام. البانادول أدفانس غير متوفر حالياً، لكن لدينا "باراسيتامول" كبديل بنفس الفعالية. مقياس الحرارة متوفر.</p>
+<span class="text-[10px] text-primary-fixed-dim mt-sm block text-right">10:45 ص</span>
+</div>
+</div>
+</main>
+<!-- Bottom Action & Input Area -->
+<div class="fixed bottom-0 left-0 w-full z-40 bg-surface border-t border-outline-variant pb-safe shadow-[0px_-4px_20px_rgba(0,0,0,0.04)]">
+<!-- Persistent Action Button (Finalize) -->
+<div class="px-margin-mobile md:px-margin-desktop py-md bg-surface-container-lowest border-b border-outline-variant flex justify-center">
+<button class="w-full max-w-md bg-primary text-on-primary py-sm px-lg rounded-xl font-arabic-headline text-headline-sm shadow-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-sm">
+<span class="material-symbols-outlined" data-icon="send_money">send_money</span>
+                إرسال طلب الدفع
+            </button>
+</div>
+<!-- Chat Input -->
+<div class="px-margin-mobile md:px-margin-desktop py-md flex items-end gap-sm bg-surface-container-lowest">
+<button class="p-sm text-primary hover:bg-surface-container transition-colors rounded-full flex items-center justify-center shrink-0 h-12 w-12">
+<span class="material-symbols-outlined" data-icon="attach_file">attach_file</span>
+</button>
+<div class="flex-1 bg-surface-container-high rounded-xl px-md py-sm min-h-[48px] flex items-center border border-transparent focus-within:border-primary transition-colors">
+<textarea class="w-full bg-transparent border-none p-0 focus:ring-0 resize-none font-arabic-body text-arabic-body text-on-surface placeholder-on-surface-variant max-h-32" oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'" placeholder="اكتب رسالة..." rows="1"></textarea>
+</div>
+<button class="p-sm bg-primary text-on-primary hover:opacity-90 transition-opacity rounded-full flex items-center justify-center shrink-0 h-12 w-12 shadow-sm">
+<span class="material-symbols-outlined" data-icon="send" style="transform: scaleX(-1);">send</span>
+</button>
+</div>
+</div>
+</body></html>

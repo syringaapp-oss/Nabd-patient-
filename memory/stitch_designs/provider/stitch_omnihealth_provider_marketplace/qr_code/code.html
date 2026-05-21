@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+
+<html class="light" dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>QR Code Scanner - CareMarket</title>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Google Fonts & Material Symbols -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind Config -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline-variant": "#bcc9c6",
+                        "primary-container": "#008378",
+                        "on-tertiary-fixed": "#370e00",
+                        "on-primary-container": "#f4fffc",
+                        "secondary": "#0051d5",
+                        "on-secondary-fixed": "#00174b",
+                        "on-primary-fixed-variant": "#005049",
+                        "surface-container": "#eaefed",
+                        "surface-container-high": "#e4e9e7",
+                        "secondary-container": "#316bf3",
+                        "surface-dim": "#d6dbd9",
+                        "secondary-fixed": "#dbe1ff",
+                        "tertiary": "#924628",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "on-surface-variant": "#3d4947",
+                        "error": "#ba1a1a",
+                        "tertiary-container": "#b05e3d",
+                        "on-tertiary": "#ffffff",
+                        "inverse-on-surface": "#edf2f0",
+                        "surface-tint": "#006a61",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-tertiary-container": "#fffbff",
+                        "inverse-primary": "#6bd8cb",
+                        "surface-bright": "#f5faf8",
+                        "surface-container-highest": "#dee4e1",
+                        "on-surface": "#171d1c",
+                        "surface-container-low": "#f0f5f2",
+                        "on-error-container": "#93000a",
+                        "background": "#f5faf8",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "on-primary": "#ffffff",
+                        "error-container": "#ffdad6",
+                        "on-secondary": "#ffffff",
+                        "primary-fixed": "#89f5e7",
+                        "on-primary-fixed": "#00201d",
+                        "surface": "#f5faf8",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "on-error": "#ffffff",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "outline": "#6d7a77",
+                        "surface-variant": "#dee4e1",
+                        "primary": "#00685f",
+                        "on-secondary-container": "#fefcff",
+                        "on-background": "#171d1c",
+                        "surface-container-lowest": "#ffffff",
+                        "inverse-surface": "#2c3130",
+                        "tertiary-fixed": "#ffdbce"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "xs": "4px",
+                        "margin-mobile": "16px",
+                        "margin-desktop": "40px",
+                        "lg": "24px",
+                        "xl": "32px",
+                        "md": "16px",
+                        "sm": "8px",
+                        "gutter": "20px",
+                        "2xl": "48px",
+                        "base": "4px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "arabic-headline": ["IBM Plex Sans Arabic"],
+                        "body-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "arabic-body": ["IBM Plex Sans Arabic"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "arabic-headline": ["24px", { "lineHeight": "36px", "fontWeight": "600" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+                        "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "arabic-body": ["16px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        
+        /* Custom Scanning Animation */
+        @keyframes scan {
+            0% { top: 0; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .scan-line {
+            animation: scan 2s linear infinite;
+        }
+
+        /* Camera overlay cut-out effect */
+        .camera-overlay {
+            background: radial-gradient(circle at center, transparent 30%, rgba(23, 29, 28, 0.7) 120%);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-arabic-body min-h-screen flex flex-col antialiased selection:bg-primary-container selection:text-on-primary-container">
+<!-- TopAppBar -->
+<header class="flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 bg-surface border-b border-outline-variant shadow-sm transition-colors duration-200 hover:bg-surface-container-low">
+<!-- Leading: Avatar -->
+<button aria-label="Healthcare Provider Profile" class="w-8 h-8 rounded-full bg-surface-container-highest overflow-hidden flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 opacity-100 transition-all hover:scale-95">
+<img alt="Healthcare Provider Profile" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBFGajHORXha5xJBNaxCw9TiZL2OUMeoSb25oWz8ZndvQWHEdvhxCxxdny5vzfzLBnUgGJpYPtFXxo1gZrYYTQMlHKN6SPWLi0Iq0uK0iwUuf2ymWGUs-ZjWf0H_ZsxeX9rilr6hWrpaBABEOlL3Hxs3vWqhefQER3dJUAICJuG3UyZCk00bEHDeedkX7u8dZ13ZHR-ydU4GfK2_zu442ZdBIvEwFaflYFls7eHsyvD8KqgKR16pfWJbfDb-BrcUfFUPhdMTPeCmaJh"/>
+</button>
+<!-- Headline -->
+<h1 class="font-headline-md text-headline-md-mobile font-bold text-primary truncate">
+            CareMarket
+        </h1>
+<!-- Trailing: Icon -->
+<button aria-label="notifications" class="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-primary opacity-100 hover:scale-95">
+<span class="material-symbols-outlined text-primary">notifications</span>
+</button>
+</header>
+<!-- Main Content: Scanner Canvas (Task-Focused, suppresses Bottom Nav) -->
+<main class="flex-1 mt-16 relative flex flex-col overflow-hidden bg-inverse-surface">
+<!-- Simulated Camera Feed Background -->
+<div class="absolute inset-0 z-0">
+<img alt="Camera feed background" class="w-full h-full object-cover opacity-60 mix-blend-luminosity" data-alt="A softly blurred, out-of-focus view of a modern clinical environment serving as a background for a camera viewfinder. The scene suggests a clean, professional medical office with subtle lighting and muted colors. The aesthetic is clinical yet warm, fitting a high-end health application interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD5_M17gZwCrdckJmuJw-nxdF1jcRs5zZFhRKIiemH08evwtAwcLPuNzs-4S5rQkWPMhJeUdmyv_2K7J2qPqHrv7KFdbsMp0-XGwnVvbUZMpHRSDoZ4xEdWPEqXTLnazYN4hSVw8P8qcLfrgo_SG-QJWDDyzJnUXctmeNqzJUMrczuQx4oUjNFI977sO0EaZahKRv8E3LOMTCldvpMcOZrCSCeAIYIXJ9yZ7J46mtrXMIb_tgxDgwtGlMJvyKxM8-lqvl6bSRlInDyn"/>
+</div>
+<!-- Vignette Overlay -->
+<div class="absolute inset-0 z-0 camera-overlay"></div>
+<!-- Top Actions (Back button for task context) -->
+<div class="absolute top-md right-margin-mobile z-20">
+<button class="w-10 h-10 rounded-full bg-surface/20 backdrop-blur-md flex items-center justify-center text-on-primary hover:bg-surface/30 transition-colors border border-surface/10 shadow-sm">
+<span class="material-symbols-outlined" style="transform: scaleX(-1);">arrow_back</span>
+</button>
+</div>
+<!-- Viewfinder Reticle -->
+<div class="relative z-10 flex-1 flex flex-col items-center justify-center px-margin-mobile pb-32">
+<div class="relative w-64 h-64 md:w-80 md:h-80">
+<!-- Reticle Corners -->
+<div class="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-primary rounded-tr-lg shadow-[0_0_15px_rgba(0,104,95,0.4)]"></div>
+<div class="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-primary rounded-tl-lg shadow-[0_0_15px_rgba(0,104,95,0.4)]"></div>
+<div class="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-primary rounded-br-lg shadow-[0_0_15px_rgba(0,104,95,0.4)]"></div>
+<div class="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-primary rounded-bl-lg shadow-[0_0_15px_rgba(0,104,95,0.4)]"></div>
+<!-- Scanning Line -->
+<div class="absolute left-0 w-full h-[2px] bg-primary shadow-[0_0_8px_rgba(0,104,95,0.8)] z-20 scan-line rounded-full"></div>
+</div>
+<!-- Scanning Status Indicator -->
+<div class="mt-lg flex items-center gap-2 bg-surface/20 backdrop-blur-md px-4 py-2 rounded-full border border-surface/10">
+<div class="w-2 h-2 rounded-full bg-primary animate-pulse shadow-[0_0_5px_rgba(0,104,95,0.8)]"></div>
+<span class="font-arabic-body text-body-sm text-on-primary font-medium tracking-wide">جاري البحث عن رمز...</span>
+</div>
+</div>
+<!-- Bottom Instruction Panel -->
+<div class="absolute bottom-0 w-full bg-surface rounded-t-[24px] shadow-[0px_-10px_40px_rgba(0,0,0,0.12)] p-lg flex flex-col items-center gap-lg z-20 transform transition-transform duration-300 translate-y-0">
+<!-- Handle indicator for sliding feel -->
+<div class="w-12 h-1.5 bg-surface-variant rounded-full mt-[-8px] mb-2 opacity-60"></div>
+<!-- Instruction Text -->
+<div class="text-center space-y-1">
+<h2 class="font-arabic-headline text-headline-sm text-on-surface">التحقق من المريض</h2>
+<p class="font-arabic-body text-body-md text-on-surface-variant max-w-sm mx-auto leading-relaxed">
+                    Scan the patient's QR code to verify their identity and start the session.
+                </p>
+</div>
+<!-- Action Button -->
+<button class="w-full max-w-md h-12 bg-primary text-on-primary font-arabic-headline text-label-md flex items-center justify-center rounded-xl gap-sm hover:bg-surface-tint active:scale-[0.98] transition-all shadow-md mt-sm">
+<span class="material-symbols-outlined text-[20px]">qr_code_2</span>
+<span>My QR Code</span>
+</button>
+</div>
+</main>
+</body></html>

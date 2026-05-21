@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CareMarket - التسجيل - الموقع والتغطية</title>
+<!-- Google Fonts: IBM Plex Sans Arabic & Inter -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "surface-variant": "#dee4e1",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "tertiary-fixed": "#ffdbce",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed": "#370e00",
+                        "surface-container-highest": "#dee4e1",
+                        "background": "#f5faf8",
+                        "surface-dim": "#d6dbd9",
+                        "surface-container-lowest": "#ffffff",
+                        "tertiary": "#924628",
+                        "on-error-container": "#93000a",
+                        "surface-container": "#eaefed",
+                        "on-error": "#ffffff",
+                        "outline": "#6d7a77",
+                        "on-primary-fixed-variant": "#005049",
+                        "outline-variant": "#bcc9c6",
+                        "inverse-surface": "#2c3130",
+                        "surface": "#f5faf8",
+                        "secondary": "#0051d5",
+                        "on-tertiary": "#ffffff",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-secondary-fixed": "#00174b",
+                        "secondary-container": "#316bf3",
+                        "tertiary-container": "#b05e3d",
+                        "primary": "#00685f",
+                        "on-surface-variant": "#3d4947",
+                        "on-surface": "#171d1c",
+                        "inverse-primary": "#6bd8cb",
+                        "on-background": "#171d1c",
+                        "secondary-fixed": "#dbe1ff",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "inverse-on-surface": "#edf2f0",
+                        "on-primary-fixed": "#00201d",
+                        "error-container": "#ffdad6",
+                        "primary-container": "#008378",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "on-primary": "#ffffff",
+                        "on-tertiary-container": "#fffbff",
+                        "primary-fixed": "#89f5e7",
+                        "surface-container-high": "#e4e9e7",
+                        "on-secondary-container": "#fefcff",
+                        "surface-bright": "#f5faf8",
+                        "on-primary-container": "#f4fffc",
+                        "surface-tint": "#006a61",
+                        "surface-container-low": "#f0f5f2"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "margin-mobile": "16px",
+                        "2xl": "48px",
+                        "md": "16px",
+                        "margin-desktop": "40px",
+                        "gutter": "20px",
+                        "base": "4px",
+                        "xs": "4px",
+                        "xl": "32px",
+                        "lg": "24px",
+                        "sm": "8px"
+                    },
+                    fontFamily: {
+                        "label-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "arabic-body": ["IBM Plex Sans Arabic"],
+                        "arabic-headline": ["IBM Plex Sans Arabic"],
+                        "body-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-lg-mobile": ["Inter"]
+                    },
+                    fontSize: {
+                        "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.05em", fontWeight: "600" }],
+                        "headline-lg": ["32px", { lineHeight: "40px", letterSpacing: "-0.02em", fontWeight: "700" }],
+                        "arabic-body": ["16px", { lineHeight: "28px", fontWeight: "400" }],
+                        "arabic-headline": ["24px", { lineHeight: "36px", fontWeight: "600" }],
+                        "body-sm": ["14px", { lineHeight: "20px", fontWeight: "400" }],
+                        "body-lg": ["18px", { lineHeight: "28px", fontWeight: "400" }],
+                        "headline-md": ["24px", { lineHeight: "32px", fontWeight: "600" }],
+                        "headline-sm": ["20px", { lineHeight: "28px", fontWeight: "600" }],
+                        "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }],
+                        "headline-lg-mobile": ["24px", { lineHeight: "32px", fontWeight: "700" }]
+                    }
+                }
+            }
+        };
+    </script>
+<style>
+        /* Custom Premium Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid #00685f; /* primary */
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            transition: transform 0.1s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #dee4e1; /* surface-variant */
+            border-radius: 3px;
+        }
+        /* Style for the filled part of the track (managed via JS for precision, but basic CSS here) */
+        .slider-progress {
+            position: relative;
+            z-index: 1;
+            height: 6px;
+            background: #00685f; /* primary */
+            border-radius: 3px;
+            margin-bottom: -6px;
+            pointer-events: none;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-arabic-body min-h-screen flex flex-col antialiased">
+<!-- Suppressed TopAppBar & BottomNavBar for Linear/Transactional Flow (Registration) -->
+<!-- Minimal Registration Header -->
+<header class="w-full bg-surface-container-lowest border-b border-outline-variant/30 px-margin-mobile md:px-margin-desktop h-16 flex items-center justify-between sticky top-0 z-40">
+<div class="flex items-center gap-4">
+<button aria-label="العودة" class="w-10 h-10 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">arrow_forward</span>
+</button>
+<h1 class="font-headline-md text-headline-md text-primary font-bold tracking-tight">CareMarket</h1>
+</div>
+<div class="hidden md:flex gap-2 items-center">
+<span class="text-on-surface-variant font-label-md text-label-md">تحتاج مساعدة؟</span>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">help_outline</span>
+</div>
+</header>
+<main class="flex-grow w-full max-w-[800px] mx-auto px-margin-mobile md:px-0 py-lg md:py-2xl flex flex-col gap-lg md:gap-xl">
+<!-- Stepper Indicator -->
+<div class="flex flex-col gap-sm w-full">
+<div class="flex justify-between items-center text-on-surface-variant mb-1">
+<span class="font-arabic-body text-body-sm">الخطوة 3 من 4</span>
+<span class="font-arabic-body text-body-sm font-medium text-primary">الموقع والتغطية</span>
+</div>
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden flex" dir="ltr">
+<div class="h-full bg-primary w-[75%] rounded-full transition-all duration-500 ease-out"></div>
+</div>
+</div>
+<!-- Page Header -->
+<div class="flex flex-col gap-sm">
+<h2 class="font-arabic-headline text-arabic-headline text-on-surface">أين تقدم خدماتك؟</h2>
+<p class="font-arabic-body text-body-lg text-on-surface-variant">حدد موقعك الأساسي ونطاق التغطية الجغرافية للوصول إلى العملاء في منطقتك.</p>
+</div>
+<!-- Main Form Card (Bento/Glassmorphism inspired clean look) -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.03)] border border-outline-variant/20 p-lg md:p-xl flex flex-col gap-xl">
+<!-- Interactive Map Picker Mockup -->
+<div class="flex flex-col gap-md">
+<div class="flex justify-between items-end">
+<label class="font-arabic-body text-body-md font-semibold text-on-surface">الموقع على الخريطة</label>
+<button class="flex items-center gap-xs text-primary font-label-md text-label-md hover:opacity-80 transition-opacity">
+<span class="material-symbols-outlined text-[16px]">my_location</span>
+                        استخدام موقعي الحالي
+                    </button>
+</div>
+<div class="relative w-full h-[240px] md:h-[300px] rounded-lg overflow-hidden bg-surface-container-high border border-outline-variant/30 group">
+<!-- Map Image Placeholder -->
+<img alt="Map showing a city layout" class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-300" data-alt="A clean, minimalist digital map interface showing a stylized city layout in a light mode aesthetic. The map features soft gray roads, subtle green park areas, and white building footprints, conveying a modern and precise navigation tool. The lighting is bright and even, creating a professional and uncluttered mood perfect for a high-end application." data-location="Riyadh" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9SXGxKuj_KPxpdQ_eUNCbxtzxHd_BlabZJok3Qv3xtf6W4OMqtFVDlA_sIwToHoHGjTE4rjxGvbiV50JF0eWfvdLNSb2aBXn7BG2sQsuZIZorJTpmd38zyq_4xDobCs2dqUr69H79NMVE36RfUsRjS5StKXywYsZFykpLnnFry0CtvWM51muvAdWlDs1JQeA4Hwt9Yx_HCnu5s7QNRRKkE_UkfvuLJBQVTyElQJafK6RlZ05oBUZC5zPZSPKNxA0c0fgojyMEBftI"/>
+<!-- Map Pin -->
+<div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+<div class="bg-primary text-on-primary w-12 h-12 rounded-full flex items-center justify-center shadow-lg mb-1 animate-bounce" style="animation-duration: 2s;">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">location_on</span>
+</div>
+<div class="w-4 h-1 bg-black/20 rounded-[50%] blur-[2px]"></div>
+</div>
+</div>
+</div>
+<!-- Address Fields Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+<!-- City Field -->
+<div class="flex flex-col gap-sm relative">
+<label class="font-arabic-body text-body-sm font-medium text-on-surface" for="city">المدينة</label>
+<div class="relative">
+<select class="w-full h-12 bg-surface appearance-none border border-outline-variant rounded-lg px-4 text-on-surface font-arabic-body text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" id="city">
+<option selected="" value="riyadh">الرياض</option>
+<option value="jeddah">جدة</option>
+<option value="dammam">الدمام</option>
+</select>
+<span class="material-symbols-outlined absolute left-3 top-1/2 transform -translate-y-1/2 text-on-surface-variant pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- District Field -->
+<div class="flex flex-col gap-sm">
+<label class="font-arabic-body text-body-sm font-medium text-on-surface" for="district">الحي (اختياري)</label>
+<input class="w-full h-12 bg-surface border border-outline-variant rounded-lg px-4 text-on-surface placeholder:text-on-surface-variant/50 font-arabic-body text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" id="district" placeholder="أدخل اسم الحي" type="text"/>
+</div>
+</div>
+<!-- Divider -->
+<div class="w-full h-px bg-outline-variant/20"></div>
+<!-- Service Radius Slider -->
+<div class="flex flex-col gap-md">
+<div class="flex justify-between items-center">
+<div class="flex flex-col">
+<label class="font-arabic-body text-body-md font-semibold text-on-surface">نطاق التغطية</label>
+<span class="font-arabic-body text-body-sm text-on-surface-variant">المسافة القصوى للوصول للعملاء</span>
+</div>
+<div class="bg-primary/10 px-4 py-2 rounded-lg flex items-center gap-2">
+<span class="font-headline-md text-headline-sm text-primary" id="radius-value">15</span>
+<span class="font-arabic-body text-body-sm text-primary font-medium">كم</span>
+</div>
+</div>
+<div class="relative pt-4 pb-2" dir="ltr">
+<!-- Custom progress bar under the thumb -->
+<div class="slider-progress w-[30%]" id="slider-progress"></div>
+<input aria-label="Coverage Radius" id="radius-slider" max="50" min="0" step="1" type="range" value="15"/>
+<div class="flex justify-between w-full mt-2 px-1">
+<span class="font-arabic-body text-body-sm text-on-surface-variant text-[12px]">0 كم</span>
+<span class="font-arabic-body text-body-sm text-on-surface-variant text-[12px]">50 كم</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Bottom Bar (Inline for this flow) -->
+<div class="flex flex-col-reverse md:flex-row justify-between items-center gap-md mt-auto pt-lg">
+<button class="w-full md:w-auto h-12 px-8 rounded-xl font-label-md text-label-md text-on-surface-variant bg-surface hover:bg-surface-container-high border border-outline-variant/50 transition-all flex items-center justify-center">
+                السابق
+            </button>
+<button class="w-full md:w-auto h-12 px-8 rounded-xl font-label-md text-label-md text-on-primary bg-primary hover:bg-primary-container shadow-sm transition-all flex items-center justify-center gap-2">
+                متابعة
+                <span class="material-symbols-outlined text-[18px] transform rotate-180">arrow_forward</span>
+</button>
+</div>
+</main>
+<script>
+        // Interactive Slider Logic
+        const slider = document.getElementById('radius-slider');
+        const output = document.getElementById('radius-value');
+        const progress = document.getElementById('slider-progress');
+
+        function updateSlider() {
+            const val = slider.value;
+            const max = slider.max;
+            const percentage = (val / max) * 100;
+            
+            output.textContent = val;
+            progress.style.width = percentage + '%';
+        }
+
+        slider.addEventListener('input', updateSlider);
+        
+        // Initialize
+        updateSlider();
+    </script>
+</body></html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Insurance Settings</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-background": "#171d1c",
+                        "tertiary-fixed": "#ffdbce",
+                        "primary-container": "#008378",
+                        "error": "#ba1a1a",
+                        "tertiary": "#924628",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "on-surface": "#171d1c",
+                        "surface-container-highest": "#dee4e1",
+                        "secondary-container": "#316bf3",
+                        "on-tertiary-fixed": "#370e00",
+                        "error-container": "#ffdad6",
+                        "background": "#f5faf8",
+                        "secondary": "#0051d5",
+                        "on-secondary-container": "#fefcff",
+                        "outline": "#6d7a77",
+                        "on-tertiary-container": "#fffbff",
+                        "surface": "#f5faf8",
+                        "inverse-surface": "#2c3130",
+                        "surface-bright": "#f5faf8",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "inverse-primary": "#6bd8cb",
+                        "outline-variant": "#bcc9c6",
+                        "on-error-container": "#93000a",
+                        "surface-dim": "#d6dbd9",
+                        "surface-container-high": "#e4e9e7",
+                        "on-secondary-fixed": "#00174b",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary": "#ffffff",
+                        "primary-fixed": "#89f5e7",
+                        "surface-container-low": "#f0f5f2",
+                        "tertiary-container": "#b05e3d",
+                        "secondary-fixed": "#dbe1ff",
+                        "surface-variant": "#dee4e1",
+                        "on-surface-variant": "#3d4947",
+                        "on-primary-fixed-variant": "#005049",
+                        "surface-tint": "#006a61",
+                        "on-primary-container": "#f4fffc",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "primary": "#00685f",
+                        "surface-container-lowest": "#ffffff",
+                        "on-error": "#ffffff",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-primary-fixed": "#00201d",
+                        "on-primary": "#ffffff",
+                        "surface-container": "#eaefed",
+                        "inverse-on-surface": "#edf2f0"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "gutter": "20px",
+                        "2xl": "48px",
+                        "xl": "32px",
+                        "base": "4px",
+                        "lg": "24px",
+                        "sm": "8px",
+                        "md": "16px",
+                        "margin-desktop": "40px",
+                        "margin-mobile": "16px",
+                        "xs": "4px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "arabic-headline": ["IBM Plex Sans Arabic"],
+                        "headline-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "arabic-body": ["IBM Plex Sans Arabic"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "arabic-headline": ["24px", { "lineHeight": "36px", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "arabic-body": ["16px", { "lineHeight": "28px", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-arabic-body min-h-screen pb-24 md:pb-0 pt-16">
+<!-- TopAppBar (From JSON) -->
+<header class="flex items-center justify-between px-margin-mobile w-full h-16 fixed top-0 z-50 bg-surface dark:bg-on-surface border-b border-outline-variant dark:border-outline shadow-sm dark:shadow-none">
+<div class="flex items-center gap-md">
+<button aria-label="Back" class="p-2 rounded-full hover:bg-surface-container-low dark:hover:bg-surface-container-highest transition-colors flex items-center justify-center text-on-surface-variant dark:text-surface-variant">
+<span class="material-symbols-outlined scale-x-[-1]">arrow_back</span>
+</button>
+<h1 class="font-headline-md text-headline-md-mobile font-bold text-primary dark:text-primary-fixed-dim">CareMarket</h1>
+</div>
+<div class="flex items-center gap-md">
+<button aria-label="Notifications" class="p-2 rounded-full hover:bg-surface-container-low dark:hover:bg-surface-container-highest transition-colors flex items-center justify-center text-on-surface-variant dark:text-surface-variant">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="w-8 h-8 rounded-full overflow-hidden bg-surface-container-high border border-outline-variant flex-shrink-0">
+<img alt="Healthcare Provider Profile" class="w-full h-full object-cover" data-alt="A professional headshot of a female healthcare provider wearing a white coat, looking confidently at the camera against a bright, modern clinic background. The lighting is soft and even, typical of a high-end medical setting, adhering to a clean, clinical aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBfkjWrSbn-fW-Iuuh9uPTiVDLBxMj82wPAjigJ56qy9ZCvu8c1PwW_TckgfJpB5hFXHLY1AOXMpdt8KW7Sf-f9ggi3_hW2OcWuIvuB1Y--fGieDQU4ft0IBrhPmf_8EMn_1VPPPB1-n-UMnVb543yRWRrZxC0TlMoDgIMVyOzUl7tc-CJdM1AwDgLzWZYYHCpv00_56kcRIPsg2B_o6qUHwaK6MqmCjfpvjejyxuYoNxViPw7gCQPYcOthPq_ByGNbXsz5sNuRQQJg"/>
+</div>
+</div>
+</header>
+<main class="max-w-4xl mx-auto px-margin-mobile md:px-margin-desktop py-lg">
+<!-- Page Title & Toggle -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-md mb-xl">
+<div>
+<h2 class="font-arabic-headline text-arabic-headline text-on-background">إعدادات التأمين</h2>
+<p class="font-arabic-body text-arabic-body text-on-surface-variant mt-sm">إدارة شركات التأمين وفئات التغطية التي تقبلها.</p>
+</div>
+<div class="flex items-center gap-sm bg-surface-container-lowest p-md rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] border border-outline-variant">
+<label class="font-arabic-body text-arabic-body font-semibold text-on-surface cursor-pointer select-none" for="accept-insurance-toggle">قبول التأمين</label>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 bg-primary" id="accept-insurance-toggle" onclick="this.classList.toggle('bg-primary'); this.classList.toggle('bg-surface-container-highest'); this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); const span = this.querySelector('span'); span.classList.toggle('-translate-x-5'); span.classList.toggle('translate-x-0');" role="switch" type="button">
+<span aria-hidden="true" class="pointer-events-none inline-block h-5 w-5 -translate-x-5 transform rounded-full bg-surface-container-lowest shadow ring-0 transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+<!-- Search Bar -->
+<div class="relative mb-lg">
+<div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+<span class="material-symbols-outlined text-outline">search</span>
+</div>
+<input class="block w-full rounded-xl border-0 py-3 pr-10 pl-3 text-on-background ring-1 ring-inset ring-outline-variant placeholder:text-outline focus:ring-2 focus:ring-inset focus:ring-primary bg-surface-container-lowest font-arabic-body text-arabic-body shadow-[0px_4px_20px_rgba(0,0,0,0.04)]" id="search" name="search" placeholder="البحث عن شركات التأمين..." type="text"/>
+</div>
+<!-- Categories & List Container -->
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.04)] border border-outline-variant overflow-hidden">
+<!-- Filter Pills -->
+<div class="p-md border-b border-outline-variant bg-surface flex flex-wrap gap-sm">
+<button class="px-md py-sm rounded-full bg-primary-container text-on-primary-container font-arabic-body text-arabic-body text-sm font-semibold transition-colors">الكل</button>
+<button class="px-md py-sm rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-arabic-body text-arabic-body text-sm transition-colors">بلاتيني</button>
+<button class="px-md py-sm rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-arabic-body text-arabic-body text-sm transition-colors">ذهبي</button>
+<button class="px-md py-sm rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container-low font-arabic-body text-arabic-body text-sm transition-colors">فضي</button>
+</div>
+<!-- Insurance List -->
+<ul class="divide-y divide-outline-variant">
+<!-- Item 1 -->
+<li class="p-md flex items-center justify-between hover:bg-surface-container-low transition-colors group min-h-[64px]">
+<div class="flex items-center gap-md">
+<div class="w-12 h-12 rounded-lg bg-surface-container flex items-center justify-center border border-outline-variant shrink-0">
+<span class="material-symbols-outlined text-primary text-2xl">health_and_safety</span>
+</div>
+<div>
+<h3 class="font-arabic-body text-arabic-body font-semibold text-on-background">التعاونية للتأمين</h3>
+<div class="flex gap-2 mt-1">
+<span class="inline-flex items-center rounded-full bg-secondary-container/20 px-2 py-0.5 text-xs font-medium text-secondary">بلاتيني</span>
+<span class="inline-flex items-center rounded-full bg-secondary-container/20 px-2 py-0.5 text-xs font-medium text-secondary">ذهبي</span>
+</div>
+</div>
+</div>
+<div class="flex items-center h-5">
+<input checked="" class="h-5 w-5 rounded border-outline-variant text-primary focus:ring-primary cursor-pointer" id="insurance-1" name="insurance-1" type="checkbox"/>
+</div>
+</li>
+<!-- Item 2 -->
+<li class="p-md flex items-center justify-between hover:bg-surface-container-low transition-colors group min-h-[64px]">
+<div class="flex items-center gap-md">
+<div class="w-12 h-12 rounded-lg bg-surface-container flex items-center justify-center border border-outline-variant shrink-0">
+<span class="material-symbols-outlined text-primary text-2xl">shield_with_heart</span>
+</div>
+<div>
+<h3 class="font-arabic-body text-arabic-body font-semibold text-on-background">بوبا العربية</h3>
+<div class="flex gap-2 mt-1">
+<span class="inline-flex items-center rounded-full bg-secondary-container/20 px-2 py-0.5 text-xs font-medium text-secondary">بلاتيني</span>
+<span class="inline-flex items-center rounded-full bg-secondary-container/20 px-2 py-0.5 text-xs font-medium text-secondary">فضي</span>
+</div>
+</div>
+</div>
+<div class="flex items-center h-5">
+<input checked="" class="h-5 w-5 rounded border-outline-variant text-primary focus:ring-primary cursor-pointer" id="insurance-2" name="insurance-2" type="checkbox"/>
+</div>
+</li>
+<!-- Item 3 -->
+<li class="p-md flex items-center justify-between hover:bg-surface-container-low transition-colors group min-h-[64px]">
+<div class="flex items-center gap-md">
+<div class="w-12 h-12 rounded-lg bg-surface-container flex items-center justify-center border border-outline-variant shrink-0">
+<span class="material-symbols-outlined text-outline-variant text-2xl">verified_user</span>
+</div>
+<div>
+<h3 class="font-arabic-body text-arabic-body font-semibold text-on-background">ميدغلف</h3>
+<div class="flex gap-2 mt-1">
+<span class="inline-flex items-center rounded-full bg-secondary-container/20 px-2 py-0.5 text-xs font-medium text-secondary">ذهبي</span>
+<span class="inline-flex items-center rounded-full bg-secondary-container/20 px-2 py-0.5 text-xs font-medium text-secondary">فضي</span>
+</div>
+</div>
+</div>
+<div class="flex items-center h-5">
+<input class="h-5 w-5 rounded border-outline-variant text-primary focus:ring-primary cursor-pointer" id="insurance-3" name="insurance-3" type="checkbox"/>
+</div>
+</li>
+</ul>
+</div>
+<div class="mt-lg flex justify-end">
+<button class="bg-primary hover:bg-primary-container text-on-primary font-arabic-body text-arabic-body font-semibold py-3 px-6 rounded-xl transition-colors shadow-sm min-w-[120px]">حفظ التغييرات</button>
+</div>
+</main>
+<!-- BottomNavBar (From JSON) -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-surface-container-lowest dark:bg-inverse-surface shadow-[0px_-4px_20px_rgba(0,0,0,0.04)] rounded-t-xl md:hidden">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all" href="#">
+<span class="material-symbols-outlined mb-1">grid_view</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all" href="#">
+<span class="material-symbols-outlined mb-1">receipt_long</span>
+<span class="font-label-md text-label-md">Orders</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all" href="#">
+<span class="material-symbols-outlined mb-1">account_balance_wallet</span>
+<span class="font-label-md text-label-md">Wallet</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-4 py-1 opacity-80 scale-95 transition-all" href="#">
+<span class="material-symbols-outlined mb-1">person</span>
+<span class="font-label-md text-label-md">Profile</span>
+</a>
+</nav>
+</body></html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Live Medical Consultation</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-variant": "#dee4e1",
+                        "on-primary-container": "#f4fffc",
+                        "background": "#f5faf8",
+                        "on-tertiary-fixed-variant": "#773215",
+                        "tertiary-container": "#b05e3d",
+                        "secondary-fixed-dim": "#b4c5ff",
+                        "on-secondary": "#ffffff",
+                        "tertiary": "#924628",
+                        "on-background": "#171d1c",
+                        "primary-fixed": "#89f5e7",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "primary": "#00685f",
+                        "surface-container-high": "#e4e9e7",
+                        "on-tertiary-fixed": "#370e00",
+                        "on-surface": "#171d1c",
+                        "surface-bright": "#f5faf8",
+                        "secondary-container": "#316bf3",
+                        "surface-container": "#eaefed",
+                        "on-tertiary-container": "#fffbff",
+                        "outline-variant": "#bcc9c6",
+                        "tertiary-fixed": "#ffdbce",
+                        "outline": "#6d7a77",
+                        "inverse-surface": "#2c3130",
+                        "primary-container": "#008378",
+                        "secondary": "#0051d5",
+                        "on-secondary-container": "#fefcff",
+                        "surface-container-highest": "#dee4e1",
+                        "on-secondary-fixed": "#00174b",
+                        "on-secondary-fixed-variant": "#003ea8",
+                        "inverse-primary": "#6bd8cb",
+                        "surface-dim": "#d6dbd9",
+                        "on-tertiary": "#ffffff",
+                        "surface-tint": "#006a61",
+                        "secondary-fixed": "#dbe1ff",
+                        "surface-container-lowest": "#ffffff",
+                        "on-primary-fixed-variant": "#005049",
+                        "error-container": "#ffdad6",
+                        "on-primary-fixed": "#00201d",
+                        "on-surface-variant": "#3d4947",
+                        "surface": "#f5faf8",
+                        "error": "#ba1a1a",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f0f5f2",
+                        "inverse-on-surface": "#edf2f0",
+                        "primary-fixed-dim": "#6bd8cb",
+                        "on-primary": "#ffffff",
+                        "on-error": "#ffffff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "margin-mobile": "16px",
+                        "margin-desktop": "40px",
+                        "gutter": "20px",
+                        "base": "4px",
+                        "md": "16px",
+                        "lg": "24px",
+                        "2xl": "48px",
+                        "sm": "8px",
+                        "xs": "4px",
+                        "xl": "32px"
+                    },
+                    "fontFamily": {
+                        "headline-sm": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "arabic-body": ["IBM Plex Sans Arabic"],
+                        "headline-lg": ["Inter"],
+                        "arabic-headline": ["IBM Plex Sans Arabic"],
+                        "body-lg": ["Inter"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }],
+                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "arabic-body": ["16px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "arabic-headline": ["24px", { "lineHeight": "36px", "fontWeight": "600" }],
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-arabic-body h-screen flex flex-col overflow-hidden">
+<!-- Top App Bar -->
+<header class="bg-surface w-full top-0 sticky shadow-[0px_4px_20px_rgba(0,0,0,0.04)] shadow-sm z-10">
+<div class="flex justify-between items-center px-margin-mobile md:px-margin-desktop py-4 w-full">
+<div class="flex items-center gap-sm md:gap-md">
+<button class="text-on-surface-variant hover:bg-surface-container-low transition-colors rounded-full p-2 active:scale-95 duration-200">
+<span class="material-symbols-outlined" data-icon="arrow_forward">arrow_forward</span>
+</button>
+<div class="flex items-center gap-sm">
+<img alt="Doctor Avatar" class="w-10 h-10 md:w-12 md:h-12 rounded-full object-cover shadow-sm border border-outline-variant/30" data-alt="A professional headshot of a male doctor in his 40s wearing a white coat and stethoscope, smiling warmly in a brightly lit modern clinic. The background is slightly blurred to focus on the doctor. The lighting is soft and natural, creating a trustworthy and competent feel." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDMi5gEpexcxlCsIca5uv4JTb6mMFEKkQtzFjAtUSN-xFX8c46Ohi1qw1fFcPu6Pp8c_CVgCcQ05k2L_c_SQBbGDs4pCNdUX1dVFuNte92eNSranIuwtVSYU8xdpGhjvkmBVss3gyL1riuNRBv97Nja-YHgGMANvLkf7ax_wX_j9TCo99YBK6iN411I7mur2RmWef9jWchQ8jNw2_zdWVX1pbw-IMGxR42abaX5Pd0MAXuFGwH25vGnTaoM7A8JCXkBRlILGVE6nmdW"/>
+<div>
+<h1 class="text-headline-sm font-arabic-headline font-bold text-primary">د. أحمد محمود</h1>
+<p class="text-body-sm font-arabic-body text-on-surface-variant flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-green-500"></span> متصل الآن
+                        </p>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="w-10 h-10 md:w-12 md:h-12 rounded-full bg-surface-container hover:bg-surface-variant/50 flex items-center justify-center text-primary transition-colors active:scale-95">
+<span class="material-symbols-outlined" data-icon="videocam">videocam</span>
+</button>
+<button class="w-10 h-10 md:w-12 md:h-12 rounded-full bg-surface-container hover:bg-surface-variant/50 flex items-center justify-center text-primary transition-colors active:scale-95">
+<span class="material-symbols-outlined" data-icon="call">call</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Chat Canvas -->
+<main class="flex-1 overflow-y-auto px-margin-mobile md:px-margin-desktop py-lg space-y-lg scroll-smooth bg-surface-container-lowest">
+<!-- Date Divider -->
+<div class="flex justify-center">
+<span class="bg-surface-container-low text-on-surface-variant text-label-md font-arabic-body px-3 py-1 rounded-full shadow-sm">
+                اليوم، 10:30 صباحاً
+            </span>
+</div>
+<!-- System Message -->
+<div class="flex justify-center">
+<div class="bg-secondary-fixed/50 border border-secondary-fixed text-on-secondary-fixed-variant text-body-sm font-arabic-body px-4 py-2 rounded-lg text-center max-w-md shadow-sm">
+                بدأت الاستشارة المشفرة. تذكر ألا تشارك معلومات بطاقتك الائتمانية.
+            </div>
+</div>
+<!-- Doctor Message (Text) -->
+<div class="flex items-start gap-sm max-w-[85%] md:max-w-2xl">
+<img alt="Doctor Avatar" class="w-8 h-8 rounded-full object-cover hidden md:block" data-alt="A professional headshot of a male doctor in his 40s wearing a white coat and stethoscope, smiling warmly in a brightly lit modern clinic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAuNrt7sovG5WSty5ZM521lNylbAXt9wgfivWWHSG9HU_ac68KhiAx6IjmCcvbZtY-sh9dXPCFu0os8mvzUqlY5LNsBFMeRy6WttTSBk2pzMVpBvgOZIobiq8wxvWR7YvpPYwiErHMw18PPeEgSugSMWNvjmbp6hYr5E--3bi7-x7Wp8goY-sYNdSyClvbOLvL37Ozlo58azQIDEhqnWH7DeX_rXYhg6XyGZZ4H_mkRRf4NFRkV7BDIV8RBuTIMpf0rgfgC1uEYRdbg"/>
+<div class="bg-surface text-on-surface border border-outline-variant p-4 rounded-2xl rounded-tr-none shadow-[0px_4px_20px_rgba(0,0,0,0.04)]">
+<p class="text-body-md font-arabic-body leading-relaxed">
+                    مرحباً بك. لقد راجعت التحاليل التي أرسلتها بالأمس. مستوى السكر التراكمي أفضل بكثير. كيف تشعر اليوم؟
+                </p>
+<span class="text-[10px] text-on-surface-variant mt-2 block w-full text-left">10:32 ص</span>
+</div>
+</div>
+<!-- Patient Message (Text) -->
+<div class="flex items-start gap-sm flex-row-reverse max-w-[85%] md:max-w-2xl mr-auto">
+<div class="bg-primary text-on-primary p-4 rounded-2xl rounded-tl-none shadow-[0px_4px_20px_rgba(0,0,0,0.08)]">
+<p class="text-body-md font-arabic-body leading-relaxed">
+                    الحمد لله، أشعر بتحسن كبير. لكنني أعاني من بعض الصداع الخفيف في الصباح الباكر.
+                </p>
+<div class="flex items-center justify-end gap-1 mt-2">
+<span class="text-[10px] text-primary-fixed-dim">10:35 ص</span>
+<span class="material-symbols-outlined text-[14px] text-primary-fixed-dim" data-icon="done_all">done_all</span>
+</div>
+</div>
+</div>
+<!-- Doctor Message (Voice Note) -->
+<div class="flex items-start gap-sm max-w-[85%] md:max-w-2xl">
+<img alt="Doctor Avatar" class="w-8 h-8 rounded-full object-cover hidden md:block" data-alt="A professional headshot of a male doctor in his 40s wearing a white coat and stethoscope, smiling warmly in a brightly lit modern clinic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCq3WpYAna3_XMj0c63oXemfxm3KW45UBiBT72lHGtcs1FEjeqvtJC8J6PlQU2vph9m7eL_2WYYkOB2olq6UXiF9oPbQinqibymCnk2v33J0TY5Tr9HekT_c2RQEd5W0bYG2mZ_w8h533xuIJd4cVWlbCUjeiKX2d-aaL3QC6mduZMRpRNQkig4veOvudYesZMPTiSmTnp-rOK6OJPn_hD3tQdRgd734RH_wr9xGbk9h7svinQJjE4RAEUJd1Ai8c6amdW-YL3TfT_L"/>
+<div class="bg-surface text-on-surface border border-outline-variant p-3 rounded-2xl rounded-tr-none shadow-[0px_4px_20px_rgba(0,0,0,0.04)] flex items-center gap-3 min-w-[250px]">
+<button class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform">
+<span class="material-symbols-outlined" data-icon="play_arrow" data-weight="fill">play_arrow</span>
+</button>
+<div class="flex-1">
+<div class="h-2 bg-surface-variant rounded-full overflow-hidden w-full relative flex items-center">
+<div class="h-full bg-primary w-1/3 absolute left-0"></div>
+<!-- Simulated Waveform -->
+<div class="w-full flex justify-between items-center h-4 absolute px-1 opacity-50">
+<div class="w-0.5 h-1 bg-on-surface-variant rounded-full"></div>
+<div class="w-0.5 h-2 bg-on-surface-variant rounded-full"></div>
+<div class="w-0.5 h-3 bg-on-surface-variant rounded-full"></div>
+<div class="w-0.5 h-1 bg-on-surface-variant rounded-full"></div>
+<div class="w-0.5 h-4 bg-primary rounded-full"></div>
+<div class="w-0.5 h-2 bg-primary rounded-full"></div>
+<div class="w-0.5 h-3 bg-primary rounded-full"></div>
+<div class="w-0.5 h-1 bg-primary rounded-full"></div>
+</div>
+</div>
+<div class="flex justify-between items-center mt-1">
+<span class="text-[10px] text-on-surface-variant">0:45</span>
+<span class="text-[10px] text-on-surface-variant">10:38 ص</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Patient Message (Attachment) -->
+<div class="flex items-start gap-sm flex-row-reverse max-w-[85%] md:max-w-2xl mr-auto">
+<div class="bg-primary text-on-primary p-2 rounded-2xl rounded-tl-none shadow-[0px_4px_20px_rgba(0,0,0,0.08)]">
+<div class="relative rounded-xl overflow-hidden mb-2 group cursor-pointer">
+<img alt="Blood Pressure Monitor Reading" class="w-full max-w-[280px] h-auto object-cover" data-alt="A close-up shot of a modern digital blood pressure monitor displaying a normal reading. The monitor is resting on a clean white table in a softly lit room with teal accents. The aesthetic is clinical, clean, and high-tech." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDcMSTTNNaF_kzGS9uYwtHXH8YaSCxwLiAf4-1b_7w-o3ycIBVcjBbB2LIBpvD4uJWs7VStN0_3SnLHteZbgGFIL9ytt9Zc3EnzoimPU1hippJTirMUqRmY1yv7sdSxJRf1CZ6tqWIgLlmOm1IkY0F74eitm1yBqJQdXZ6b5f29pYuCVM-FKfVHrtvtc_gz_pmRsgHOknjELPSxaWhwmVwLjM4VrYjXD38TMpqN0scU-UgU2pgh4aC8apm9epvBksVyML6v8sGGqH0Q"/>
+<div class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-white text-3xl" data-icon="zoom_in">zoom_in</span>
+</div>
+</div>
+<p class="text-body-sm font-arabic-body px-2 pb-1">
+                    هذه قراءة الضغط هذا الصباح.
+                </p>
+<div class="flex items-center justify-end gap-1 px-2">
+<span class="text-[10px] text-primary-fixed-dim">10:42 ص</span>
+<span class="material-symbols-outlined text-[14px] text-primary-fixed-dim" data-icon="done_all">done_all</span>
+</div>
+</div>
+</div>
+<!-- Typing Indicator -->
+<div class="flex items-start gap-sm max-w-[85%] md:max-w-2xl">
+<img alt="Doctor Avatar" class="w-8 h-8 rounded-full object-cover hidden md:block" data-alt="A professional headshot of a male doctor in his 40s wearing a white coat and stethoscope, smiling warmly in a brightly lit modern clinic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBtuOPp3vcuy1PZrgtrvGzr9IwphLSEiqvyFeyosZIggfxTBv9cM6amRWxN1Y1A9xoW4JcnnHM8RYVhUYLdPaG4G6HUQgmkSoyKe0RxY_cBF4MMmTKoDauw2V8jdYIu9jUFRmAPllwpfUfkP3MHHIZVIHfBa-trFoSz-Os8YcNQlIy4jDJLadjn75CB2X3iIqJPcF8oI6z8vOd9R2asDBdUik9VQGflxnspKGVFZSvZ7-bvVY3sC7fT4P0JVoVT4s1bUT11njE72Tzb"/>
+<div class="bg-surface text-on-surface border border-outline-variant p-4 rounded-2xl rounded-tr-none shadow-sm flex items-center gap-1 w-16">
+<div class="w-2 h-2 bg-primary/60 rounded-full animate-bounce" style="animation-delay: 0ms;"></div>
+<div class="w-2 h-2 bg-primary/60 rounded-full animate-bounce" style="animation-delay: 150ms;"></div>
+<div class="w-2 h-2 bg-primary/60 rounded-full animate-bounce" style="animation-delay: 300ms;"></div>
+</div>
+</div>
+</main>
+<!-- Bottom Input Area -->
+<footer class="bg-surface w-full pb-safe px-margin-mobile md:px-margin-desktop py-3 border-t border-outline-variant/30">
+<div class="flex items-end gap-2 md:gap-4 max-w-4xl mx-auto">
+<!-- Attachment Button -->
+<button class="p-3 text-on-surface-variant hover:text-primary hover:bg-surface-container-low rounded-full transition-colors active:scale-95 flex-shrink-0" title="إرفاق ملف">
+<span class="material-symbols-outlined" data-icon="attach_file">attach_file</span>
+</button>
+<!-- Input Wrapper -->
+<div class="flex-1 bg-surface-container-low rounded-2xl border border-outline-variant/50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all flex items-end min-h-[48px] px-2 py-1">
+<textarea class="w-full bg-transparent border-none focus:ring-0 resize-none font-arabic-body text-body-md text-on-surface placeholder:text-on-surface-variant/70 py-2 px-2 max-h-32 overflow-y-auto" placeholder="اكتب رسالتك هنا..." rows="1"></textarea>
+<button class="p-2 text-on-surface-variant hover:text-primary transition-colors flex-shrink-0" title="إدراج صورة">
+<span class="material-symbols-outlined" data-icon="image">image</span>
+</button>
+</div>
+<!-- Send / Voice Note Button -->
+<button class="w-12 h-12 bg-primary text-on-primary rounded-full shadow-md hover:bg-primary-container hover:shadow-lg transition-all active:scale-95 flex items-center justify-center flex-shrink-0">
+<!-- Change icon to 'send' when typing -->
+<span class="material-symbols-outlined" data-icon="mic" data-weight="fill">mic</span>
+</button>
+</div>
+</footer>
+</body></html>

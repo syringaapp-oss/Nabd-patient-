@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+
+<html class="light" dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>إدارة الطلبات</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-background": "#171d1c",
+                      "tertiary-fixed": "#ffdbce",
+                      "primary-container": "#008378",
+                      "error": "#ba1a1a",
+                      "tertiary": "#924628",
+                      "on-tertiary-fixed-variant": "#773215",
+                      "on-secondary-fixed-variant": "#003ea8",
+                      "on-surface": "#171d1c",
+                      "surface-container-highest": "#dee4e1",
+                      "secondary-container": "#316bf3",
+                      "on-tertiary-fixed": "#370e00",
+                      "error-container": "#ffdad6",
+                      "background": "#f5faf8",
+                      "secondary": "#0051d5",
+                      "on-secondary-container": "#fefcff",
+                      "outline": "#6d7a77",
+                      "on-tertiary-container": "#fffbff",
+                      "surface": "#f5faf8",
+                      "inverse-surface": "#2c3130",
+                      "surface-bright": "#f5faf8",
+                      "secondary-fixed-dim": "#b4c5ff",
+                      "inverse-primary": "#6bd8cb",
+                      "outline-variant": "#bcc9c6",
+                      "on-error-container": "#93000a",
+                      "surface-dim": "#d6dbd9",
+                      "surface-container-high": "#e4e9e7",
+                      "on-secondary-fixed": "#00174b",
+                      "on-secondary": "#ffffff",
+                      "on-tertiary": "#ffffff",
+                      "primary-fixed": "#89f5e7",
+                      "surface-container-low": "#f0f5f2",
+                      "tertiary-container": "#b05e3d",
+                      "secondary-fixed": "#dbe1ff",
+                      "surface-variant": "#dee4e1",
+                      "on-surface-variant": "#3d4947",
+                      "on-primary-fixed-variant": "#005049",
+                      "surface-tint": "#006a61",
+                      "on-primary-container": "#f4fffc",
+                      "tertiary-fixed-dim": "#ffb59a",
+                      "primary": "#00685f",
+                      "surface-container-lowest": "#ffffff",
+                      "on-error": "#ffffff",
+                      "primary-fixed-dim": "#6bd8cb",
+                      "on-primary-fixed": "#00201d",
+                      "on-primary": "#ffffff",
+                      "surface-container": "#eaefed",
+                      "inverse-on-surface": "#edf2f0"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "gutter": "20px",
+                      "2xl": "48px",
+                      "xl": "32px",
+                      "base": "4px",
+                      "lg": "24px",
+                      "sm": "8px",
+                      "md": "16px",
+                      "margin-desktop": "40px",
+                      "margin-mobile": "16px",
+                      "xs": "4px"
+              },
+              "fontFamily": {
+                      "body-lg": ["Inter"],
+                      "headline-sm": ["Inter"],
+                      "headline-lg-mobile": ["Inter"],
+                      "body-sm": ["Inter"],
+                      "headline-md": ["Inter"],
+                      "arabic-headline": ["IBM Plex Sans Arabic"],
+                      "headline-lg": ["Inter"],
+                      "label-md": ["Inter"],
+                      "body-md": ["Inter"],
+                      "arabic-body": ["IBM Plex Sans Arabic"]
+              },
+              "fontSize": {
+                      "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                      "headline-sm": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                      "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "700"}],
+                      "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                      "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                      "arabic-headline": ["24px", {"lineHeight": "36px", "fontWeight": "600"}],
+                      "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                      "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                      "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                      "arabic-body": ["16px", {"lineHeight": "28px", "fontWeight": "400"}]
+              }
+            }
+          }
+        }
+    </script>
+<style>
+        body { font-family: 'IBM Plex Sans Arabic', sans-serif; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen flex flex-col pb-safe">
+<!-- TopAppBar -->
+<header class="flex items-center justify-between px-margin-mobile md:px-margin-desktop w-full h-16 fixed top-0 z-50 bg-surface dark:bg-on-surface shadow-sm dark:shadow-none transition-all duration-300">
+<div class="flex items-center gap-sm">
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-bold font-arabic-body text-body-md overflow-hidden">
+<img alt="Healthcare Provider Profile" class="w-full h-full object-cover" data-alt="A professional headshot of a healthcare provider wearing a white coat, looking confidently at the camera. Soft, natural lighting highlights a friendly and approachable expression. The background is a clean, bright medical clinic setting, slightly blurred to keep focus on the subject. High quality, realistic photograph." src="https://lh3.googleusercontent.com/aida-public/AB6AXuASqTlLdGhMnpRPnQ0IfcE-wvwgfKrFrmYVl3VkJiBtqlBbiT-PJJvhT5pX2o_-nwBKh0AFtub1UBLSnFQnUWUJISVFD3uvFppubKFHF6pn7Z4SS-34uWqNw4OaIqaSEw_ZT-FIgwiRJh6tvEtq71ncth0dQC3Q5qpvZ9vLVTZH72NxuHFG5U0txZXzqhO2YWK653PIyCPJEHPg6pFaMtAHmcI7OoXqKlBeR8tfpkU5r1o9kA2OnTTPCsALVhOexeNsuEc1HJJMup8s"/>
+</div>
+<h1 class="font-arabic-headline text-arabic-headline font-bold text-primary dark:text-primary-fixed-dim">CareMarket</h1>
+</div>
+<div class="flex items-center gap-md">
+<button aria-label="الإشعارات" class="p-sm rounded-full text-on-surface-variant hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined" data-icon="notifications" data-weight="regular">notifications</span>
+</button>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-grow pt-24 px-margin-mobile md:px-margin-desktop pb-32">
+<div class="max-w-4xl mx-auto w-full">
+<div class="mb-lg">
+<h2 class="font-arabic-headline text-arabic-headline text-on-background">إدارة الطلبات</h2>
+</div>
+<!-- Tabs -->
+<div class="flex gap-sm mb-lg overflow-x-auto hide-scrollbar pb-xs">
+<button class="flex items-center gap-xs px-md py-sm rounded-full bg-primary text-on-primary font-arabic-body text-body-md whitespace-nowrap transition-all shadow-[0px_4px_20px_rgba(0,0,0,0.04)]">
+                    نشط
+                </button>
+<button class="flex items-center gap-xs px-md py-sm rounded-full bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low font-arabic-body text-body-md whitespace-nowrap transition-all shadow-[0px_4px_20px_rgba(0,0,0,0.04)]">
+                    قيد الانتظار
+                </button>
+<button class="flex items-center gap-xs px-md py-sm rounded-full bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low font-arabic-body text-body-md whitespace-nowrap transition-all shadow-[0px_4px_20px_rgba(0,0,0,0.04)]">
+                    مكتمل
+                </button>
+</div>
+<!-- Order List -->
+<div class="grid gap-md">
+<!-- Order Card 1 -->
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-[0px_4px_20px_rgba(0,0,0,0.04)] hover:shadow-lg transition-shadow border border-transparent hover:border-outline-variant group">
+<div class="flex justify-between items-start mb-md">
+<div class="flex items-center gap-sm">
+<div class="w-10 h-10 rounded-full bg-secondary-container/20 text-secondary flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="pill" data-weight="fill">pill</span>
+</div>
+<div>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">طلب #ORD-7829</p>
+<h3 class="font-arabic-headline text-headline-sm text-on-background">أحمد محمود</h3>
+</div>
+</div>
+<span class="inline-flex items-center px-sm py-xs rounded-full bg-primary-container/10 text-primary font-arabic-body text-body-sm">
+                            نشط
+                        </span>
+</div>
+<div class="flex items-center gap-md text-on-surface-variant font-arabic-body text-body-sm">
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="calendar_today" data-weight="regular">calendar_today</span>
+<span>12 أكتوبر 2023</span>
+</div>
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="schedule" data-weight="regular">schedule</span>
+<span>10:30 صباحاً</span>
+</div>
+</div>
+</div>
+<!-- Order Card 2 -->
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-[0px_4px_20px_rgba(0,0,0,0.04)] hover:shadow-lg transition-shadow border border-transparent hover:border-outline-variant group">
+<div class="flex justify-between items-start mb-md">
+<div class="flex items-center gap-sm">
+<div class="w-10 h-10 rounded-full bg-tertiary-container/20 text-tertiary flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="stethoscope" data-weight="fill">stethoscope</span>
+</div>
+<div>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">طلب #ORD-7830</p>
+<h3 class="font-arabic-headline text-headline-sm text-on-background">سارة علي</h3>
+</div>
+</div>
+<span class="inline-flex items-center px-sm py-xs rounded-full bg-primary-container/10 text-primary font-arabic-body text-body-sm">
+                            نشط
+                        </span>
+</div>
+<div class="flex items-center gap-md text-on-surface-variant font-arabic-body text-body-sm">
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="calendar_today" data-weight="regular">calendar_today</span>
+<span>12 أكتوبر 2023</span>
+</div>
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="schedule" data-weight="regular">schedule</span>
+<span>11:15 صباحاً</span>
+</div>
+</div>
+</div>
+<!-- Order Card 3 -->
+<div class="bg-surface-container-lowest rounded-xl p-lg shadow-[0px_4px_20px_rgba(0,0,0,0.04)] hover:shadow-lg transition-shadow border border-transparent hover:border-outline-variant group">
+<div class="flex justify-between items-start mb-md">
+<div class="flex items-center gap-sm">
+<div class="w-10 h-10 rounded-full bg-secondary-container/20 text-secondary flex items-center justify-center">
+<span class="material-symbols-outlined" data-icon="pill" data-weight="fill">pill</span>
+</div>
+<div>
+<p class="font-arabic-body text-body-sm text-on-surface-variant">طلب #ORD-7831</p>
+<h3 class="font-arabic-headline text-headline-sm text-on-background">خالد عمر</h3>
+</div>
+</div>
+<span class="inline-flex items-center px-sm py-xs rounded-full bg-primary-container/10 text-primary font-arabic-body text-body-sm">
+                            نشط
+                        </span>
+</div>
+<div class="flex items-center gap-md text-on-surface-variant font-arabic-body text-body-sm">
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="calendar_today" data-weight="regular">calendar_today</span>
+<span>12 أكتوبر 2023</span>
+</div>
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="schedule" data-weight="regular">schedule</span>
+<span>01:00 مساءً</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-surface-container-lowest dark:bg-inverse-surface shadow-[0px_-4px_20px_rgba(0,0,0,0.04)] rounded-t-xl md:hidden">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all" href="#">
+<span class="material-symbols-outlined mb-1" data-icon="grid_view" data-weight="regular">grid_view</span>
+<span class="font-arabic-body text-label-md">لوحة القيادة</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-4 py-1 opacity-80 scale-95 transition-all" href="#">
+<span class="material-symbols-outlined mb-1" data-icon="receipt_long" data-weight="fill">receipt_long</span>
+<span class="font-arabic-body text-label-md">الطلبات</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all" href="#">
+<span class="material-symbols-outlined mb-1" data-icon="account_balance_wallet" data-weight="regular">account_balance_wallet</span>
+<span class="font-arabic-body text-label-md">المحفظة</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-4 py-1 hover:bg-surface-container-high dark:hover:bg-surface-variant transition-all" href="#">
+<span class="material-symbols-outlined mb-1" data-icon="person" data-weight="regular">person</span>
+<span class="font-arabic-body text-label-md">الحساب</span>
+</a>
+</nav>
+<!-- Desktop SideNav (Hidden on Mobile) -->
+<aside class="hidden md:flex flex-col w-64 h-screen fixed right-0 top-16 bg-surface-container-lowest shadow-[0px_4px_20px_rgba(0,0,0,0.04)] py-lg z-40">
+<nav class="flex flex-col gap-sm px-md">
+<a class="flex items-center gap-md px-md py-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="grid_view" data-weight="regular">grid_view</span>
+<span class="font-arabic-body text-body-md">لوحة القيادة</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm rounded-xl bg-secondary-container text-on-secondary-container transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long" data-weight="fill">receipt_long</span>
+<span class="font-arabic-body text-body-md font-bold">الطلبات</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="account_balance_wallet" data-weight="regular">account_balance_wallet</span>
+<span class="font-arabic-body text-body-md">المحفظة</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="person" data-weight="regular">person</span>
+<span class="font-arabic-body text-body-md">الحساب</span>
+</a>
+</nav>
+</aside>
+<style>
+        /* Hide scrollbar for Chrome, Safari and Opera */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        /* Hide scrollbar for IE, Edge and Firefox */
+        .hide-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+    </style>
+</body></html>
