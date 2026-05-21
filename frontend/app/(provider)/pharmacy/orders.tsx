@@ -108,7 +108,7 @@ export default function PharmacyOrders() {
             </GlassCard>
           }
           renderItem={({ item }) => (
-            <TouchableOpacity onPress={() => router.push(`/(provider)/pharmacy/items/${item.id}` as any)} activeOpacity={0.85}>
+            <TouchableOpacity onPress={() => router.push(`/(provider)/pharmacy/order/${item.id}` as any)} activeOpacity={0.85}>
               <GlassCard style={s.card}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                   <View style={s.cardIc}><Pill color={Theme.primary} size={18} /></View>

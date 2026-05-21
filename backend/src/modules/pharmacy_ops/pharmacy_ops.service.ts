@@ -208,4 +208,16 @@ export class PharmacyOpsService {
     this.events.emit('order.basket.rejected', { order_id: id, by: patient.id, reason });
     return o.toObject();
   }
+
+  /** Pharmacy sets insurance pre-auth status for the order. */
+  async setInsuranceStatus(pharmacy: any, id: string, status: 'approved' | 'rejected' | 'pending', reason?: string) {
+    const o = await this.orderModel.findOne({ id, pharmacy_id: pharmacy.id });
+    if (!o) throw new NotFoundException('order_not_found');
+    (o as any).insurance_status = status;
+    (o as any).insurance_decided_at = new Date();
+    if (status === 'rejected' && reason) (o as any).insurance_reject_reason = reason;
+    await o.save();
+    this.events.emit('order.insurance.updated', { order_id: id, status, by: pharmacy.id });
+    return o.toObject();
+  }
 }

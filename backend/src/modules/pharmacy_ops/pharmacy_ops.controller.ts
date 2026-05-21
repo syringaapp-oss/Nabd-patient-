@@ -39,4 +39,9 @@ export class PharmacyOpsController {
 
   // Basket review workflow
   @Post('orders/:id/submit-basket') submitBasket(@CurrentUser() u: any, @Param('id') id: string, @Body() b: { note?: string }) { return this.svc.submitBasket(u, id, b?.note); }
+
+  // Insurance pre-auth (pharmacy provider)
+  @Post('orders/:id/insurance') setInsurance(@CurrentUser() u: any, @Param('id') id: string, @Body() b: { status: 'approved' | 'rejected' | 'pending'; reason?: string }) {
+    return this.svc.setInsuranceStatus(u, id, b.status, b.reason);
+  }
 }

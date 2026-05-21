@@ -72,6 +72,13 @@ export class Order {
   @Prop() basket_submitted_at?: Date;
   @Prop() basket_decided_at?: Date;
   @Prop() pharmacy_basket_note?: string;
+  // ============ INSURANCE (pharmacy pre-auth) ============
+  @Prop({ type: String, enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' }) insurance_status: string;
+  @Prop() insurance_provider?: string;
+  @Prop() insurance_member_id?: string;
+  @Prop() insurance_card_image?: string;
+  @Prop() insurance_reject_reason?: string;
+  @Prop() insurance_decided_at?: Date;
 }
 export type OrderDocument = Order & Document;
 export const OrderSchema = SchemaFactory.createForClass(Order);

@@ -565,5 +565,13 @@ export const api = {
     inventory: () => request('GET', '/pharmacy/inventory'),
     setStock: (medicine_id: string, stock_qty: number, is_available = true) => request('POST', '/pharmacy/inventory/stock', { medicine_id, stock_qty, is_available }),
     addMedicine: (body: { name_ar: string; name_en?: string; active_ingredient?: string; price: number; stock_qty: number; category?: string; requires_prescription?: boolean }) => request('POST', '/pharmacy/inventory/add', body),
+    // Per-item operations
+    orderDetail: (id: string) => request('GET', `/pharmacy/orders/${id}`),
+    itemUnavailable: (id: string, idx: number) => request('POST', `/pharmacy/orders/${id}/items/${idx}/unavailable`),
+    itemRestore: (id: string, idx: number) => request('POST', `/pharmacy/orders/${id}/items/${idx}/restore`),
+    itemQty: (id: string, idx: number, qty: number) => request('POST', `/pharmacy/orders/${id}/items/${idx}/qty`, { qty }),
+    itemSubstitute: (id: string, idx: number, body: { name_ar: string; name_en?: string; medicine_id?: string; qty?: number; price?: number; note?: string }) => request('POST', `/pharmacy/orders/${id}/items/${idx}/substitute`, body),
+    submitBasket: (id: string, note?: string) => request('POST', `/pharmacy/orders/${id}/submit-basket`, { note }),
+    setInsuranceStatus: (id: string, status: 'approved' | 'rejected' | 'pending', reason?: string) => request('POST', `/pharmacy/orders/${id}/insurance`, { status, reason }),
   },
 };
