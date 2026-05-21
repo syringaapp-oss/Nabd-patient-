@@ -103,8 +103,11 @@ export default function ProviderDiagnosticInbox() {
                       {busyId === item.id ? <ActivityIndicator color={Theme.primary} size="small" /> : <><UserCheck color={Theme.primary} size={14} /><Text style={[s.btnTxt, { color: Theme.primary }]}>استلام</Text></>}
                     </TouchableOpacity>
                   )}
-                  <TouchableOpacity onPress={() => setUploadFor(item)} style={[s.btn, { backgroundColor: Theme.success, flex: 1 }]}>
-                    <Upload color="#fff" size={14} /><Text style={[s.btnTxt, { color: '#fff' }]}>رفع تقرير</Text>
+                  <TouchableOpacity onPress={() => router.push(`/(provider)/diagnostics/result/${item.id}?kind=${kind}` as any)} style={[s.btn, { backgroundColor: Theme.primary, flex: 1.4 }]}>
+                    <FileText color="#fff" size={14} /><Text style={[s.btnTxt, { color: '#fff' }]}>إدخال النتائج</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setUploadFor(item)} style={[s.btn, { backgroundColor: Theme.bgSoft }]}>
+                    <Upload color={Theme.text} size={14} />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => router.push(`/chat/${kind}/${item.id}` as any)} style={[s.btn, { backgroundColor: Theme.bgSoft }]}>
                     <Text style={[s.btnTxt, { color: Theme.text }]}>دردشة</Text>

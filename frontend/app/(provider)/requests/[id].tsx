@@ -184,7 +184,13 @@ export default function RequestDetail() {
         </>)}
         {req.status === 'in_progress' && (<>
           <ActionBtn icon={PauseCircle} label="إلغاء" color={Theme.danger} bg={Theme.dangerSoft} onPress={() => setCancelOpen(true)} disabled={busy} />
-          <ActionBtn icon={CheckCircle2} label="إتمام" color={'#fff'} bg={Theme.success} onPress={() => doAction('complete')} disabled={busy} loading={busy} primary />
+          {req.type === 'doctor' ? (
+            <ActionBtn icon={CheckCircle2} label="إكمال الاستشارة" color={'#fff'} bg={Theme.success} onPress={() => router.push(`/(provider)/care/complete/${req.payload?.appointment_id || req.id}` as any)} disabled={busy} primary />
+          ) : (req.type === 'lab' || req.type === 'radiology') ? (
+            <ActionBtn icon={CheckCircle2} label="إدخال النتائج" color={'#fff'} bg={Theme.success} onPress={() => router.push(`/(provider)/diagnostics/result/${req.payload?.booking_id || req.id}?kind=${req.type}` as any)} disabled={busy} primary />
+          ) : (
+            <ActionBtn icon={CheckCircle2} label="إتمام" color={'#fff'} bg={Theme.success} onPress={() => doAction('complete')} disabled={busy} loading={busy} primary />
+          )}
         </>)}
         {(req.status === 'completed' || req.status === 'rejected' || req.status === 'cancelled') && (
           <View style={[styles.terminalBox, { backgroundColor: statusSoftBg(req.status), borderColor: statusColor(req.status) + '30' }]}>

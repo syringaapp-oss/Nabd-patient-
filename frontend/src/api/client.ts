@@ -150,6 +150,12 @@ export const api = {
     mine: () => request('GET', '/prescriptions/mine'),
     one: (id: string) => request('GET', `/prescriptions/${id}`),
     upload: (image_base64: string, items?: any[]) => request('POST', '/prescriptions/upload', { upload_image: image_base64, items: items || [] }),
+    // Doctor creates a prescription for an appointment
+    create: (body: { patient_id: string; appointment_id?: string; items: any[]; diagnosis?: string; notes?: string }) => request('POST', '/prescriptions/create', body),
+    // Doctor sends a prescription to a pharmacy (optional)
+    sendToPharmacy: (id: string, pharmacy_id: string) => request('POST', `/prescriptions/${id}/send`, { pharmacy_id }),
+    transition: (id: string, to: string) => request('POST', `/prescriptions/${id}/transition`, { to }),
+    doctorMine: () => request('GET', '/prescriptions/doctor/mine'),
   },
   notifications: {
     list: () => request('GET', '/notifications'),
@@ -337,6 +343,12 @@ export const api = {
       const q = new URLSearchParams(Object.fromEntries(Object.entries(filter).filter(([_, v]) => v)) as any);
       return request('GET', `/radiology/admin/all${q.toString() ? '?' + q : ''}`);
     },
+  },
+  /** Lab Results — provider creates, patient reads. */
+  labResults: {
+    create: (body: { booking_id: string; type: string; service_name_ar?: string; service_name_en?: string; entries?: any[]; attachments?: any[]; findings?: string; impression?: string; recommendations?: string; notes?: string }) => request('POST', '/lab-results', body),
+    byBooking: (booking_id: string) => request('GET', `/lab-results/by-booking/${booking_id}`),
+    one: (id: string) => request('GET', `/lab-results/${id}`),
   },
   serviceCatalog: {
     mine: (type: 'lab' | 'radiology') => request('GET', `/service-catalog/mine/${type}`),
