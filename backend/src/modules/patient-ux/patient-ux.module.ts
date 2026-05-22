@@ -61,6 +61,35 @@ export class PatientUxService {
     return this.refunds.find({ patient_id: user.id }).sort({ createdAt: -1 }).lean();
   }
 
+  /** ADMIN: list all refund requests with optional status filter. */
+  async adminListRefunds(status?: string) {
+    const filter: any = {};
+    if (status) filter.status = status;
+    return this.refunds.find(filter).sort({ createdAt: -1 }).limit(500).lean();
+  }
+
+  /** ADMIN: decide on a refund request (approve / reject). */
+  async adminDecideRefund(admin: any, id: string, decision: 'approved' | 'rejected', note?: string, amount?: number) {
+    const r: any = await this.refunds.findOne({ id });
+    if (!r) throw new NotFoundException('refund_not_found');
+    if (r.status !== 'requested') throw new BadRequestException('not_pending');
+    r.status = decision;
+    r.decided_at = new Date();
+    r.decided_by = admin.id;
+    if (note) r.admin_note = note;
+    if (decision === 'approved' && amount) r.amount = amount;
+    await r.save();
+    // If approved, mark booking payment status (best-effort)
+    if (decision === 'approved') {
+      try {
+        const M = this.model(r.booking_kind);
+        await M.updateOne({ id: r.booking_id }, { $set: { payment_status: 'refunded', refunded_at: new Date(), refund_amount: r.amount } });
+      } catch {}
+    }
+    this.events.emit('refund.decided', { id, decision });
+    return r.toObject();
+  }
+
   /** Re-book a previous booking (clones core fields). */
   async rebook(user: any, body: { booking_kind: string; booking_id: string; scheduled_at: string }) {
     const M = this.model(body.booking_kind);
@@ -89,6 +118,25 @@ export class PatientUxController {
   @Post('rebook') rebook(@CurrentUser() u: any, @Body() b: any) { return this.svc.rebook(u, b); }
 }
 
+/** Admin queue for refund requests (approve / reject). */
+@Controller('admin/refunds')
+@UseGuards(JwtAuthGuard)
+export class AdminRefundsController {
+  constructor(private svc: PatientUxService) {}
+  @Get() list(@CurrentUser() u: any) {
+    if (u.role !== 'admin') throw new BadRequestException('admin_only');
+    return this.svc.adminListRefunds();
+  }
+  @Get('pending') pending(@CurrentUser() u: any) {
+    if (u.role !== 'admin') throw new BadRequestException('admin_only');
+    return this.svc.adminListRefunds('requested');
+  }
+  @Post(':id/decide') decide(@CurrentUser() u: any, @Param('id') id: string, @Body() body: { decision: 'approved' | 'rejected'; note?: string; amount?: number }) {
+    if (u.role !== 'admin') throw new BadRequestException('admin_only');
+    return this.svc.adminDecideRefund(u, id, body.decision, body.note, body.amount);
+  }
+}
+
 @Module({
   imports: [MongooseModule.forFeature([
     { name: 'Review', schema: ReviewSchema },
@@ -99,7 +147,7 @@ export class PatientUxController {
     { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
     { name: Appointment.name, schema: AppointmentSchema },
   ])],
-  controllers: [PatientUxController],
+  controllers: [PatientUxController, AdminRefundsController],
   providers: [PatientUxService],
   exports: [PatientUxService],
 })

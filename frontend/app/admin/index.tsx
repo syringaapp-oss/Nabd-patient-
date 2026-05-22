@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Radio, Package, Truck, CheckCircle2, AlertTriangle, Activity, FileSearch, Heart, ListTree, LogOut, FlaskConical, Pill, Shield } from 'lucide-react-native';import { ScreenGradient } from '@/src/components/ScreenGradient';
+import { Radio, Package, Truck, CheckCircle2, AlertTriangle, Activity, FileSearch, Heart, ListTree, LogOut, FlaskConical, Pill, Shield, DollarSign, RotateCcw } from 'lucide-react-native';import { ScreenGradient } from '@/src/components/ScreenGradient';
 import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { pharmacyApi } from '@/src/api/pharmacy';
@@ -64,6 +64,8 @@ export default function AdminOverview() {
             <NavCard icon={Activity} color={Theme.success} label="أداء المزودين" sub="درجة · قبول · إكمال · تأخر · استجابة" onPress={() => router.push('/admin/providers-performance' as any)} />
             <NavCard icon={Shield} color={Theme.primary} label="اعتماد المزودين" sub="موافقة · رفض · إيقاف · سيرة المزودين" onPress={() => router.push('/admin/providers' as any)} />
             <NavCard icon={Heart} color={Theme.accent} label="ملف المريض 360" sub="طلبات نشطة · سجل · تأمين · إنفاق" onPress={() => router.push('/admin/patient' as any)} />
+            <NavCard icon={DollarSign} color={Theme.success} label="التحكم المالي" sub="إيرادات · معاملات · استرداد" onPress={() => router.push('/admin/finance' as any)} />
+            <NavCard icon={RotateCcw} color={Theme.warning} label="طابور الاسترداد" sub="اعتماد / رفض طلبات الاسترداد" onPress={() => router.push('/admin/refunds' as any)} />
 
             <Text style={styles.section}>آخر 5 أحداث</Text>
             {events.slice(0, 5).map((e: any) => (

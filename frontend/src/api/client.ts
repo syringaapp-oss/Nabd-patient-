@@ -398,6 +398,12 @@ export const api = {
     me: () => request('GET', '/provider/profile'),
     update: (body: any) => request('PATCH', '/provider/profile', body),
   },
+  /** Admin: refund queue (approve / reject). */
+  adminRefunds: {
+    list: () => request('GET', '/admin/refunds'),
+    pending: () => request('GET', '/admin/refunds/pending'),
+    decide: (id: string, body: { decision: 'approved' | 'rejected'; note?: string; amount?: number }) => request('POST', `/admin/refunds/${id}/decide`, body),
+  },
   unifiedSearch: {
     providers: (q: { service?: string; type?: string; city?: string; home_visit?: boolean; insurance?: string }) => {
       const params = new URLSearchParams();
