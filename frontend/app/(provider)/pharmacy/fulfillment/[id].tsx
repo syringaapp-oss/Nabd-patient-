@@ -14,6 +14,8 @@ import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
 import { isRTL } from '@/src/i18n';
+import { useSocketEvent } from '@/src/hooks/useSocket';
+import { ErrorState, LoadingState } from '@/src/components/StateViews';
 
 const TEAL = '#00685f';
 const TEAL_SOFT = '#E0F2F0';
@@ -35,24 +37,31 @@ export default function OrderFulfillmentTracking() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
   const pollRef = useRef<any>(null);
 
   const load = useCallback(async (silent = false) => {
-    try { setO(await api.pharmacyOps.orderDetail(String(id))); }
-    catch (e: any) { if (!silent) Alert.alert('خطأ', e?.message || ''); }
+    try { setO(await api.pharmacyOps.orderDetail(String(id))); setErr(null); }
+    catch (e: any) { if (!silent) setErr(e?.message || 'تعذر التحميل'); }
     finally { setLoading(false); setRefreshing(false); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  // Real-time order updates via Socket.IO (replaces 8s polling)
+  useSocketEvent('order_event', (payload: any) => {
+    if (payload?.order_id === String(id) || payload?.id === String(id)) load(true);
+  });
+  // Light fallback poll every 30s to catch missed events
   useEffect(() => {
-    pollRef.current = setInterval(() => load(true), 8000);
+    pollRef.current = setInterval(() => load(true), 30000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, [load]);
 
   const markPreparing = async () => { setBusy('prep'); try { await api.pharmacyOps.markPreparing(String(id)); await load(true); } catch (e: any) { Alert.alert('خطأ', e?.message || ''); } finally { setBusy(null); } };
   const markReady = async () => { setBusy('ready'); try { await api.pharmacyOps.markReady(String(id)); await load(true); } catch (e: any) { Alert.alert('خطأ', e?.message || ''); } finally { setBusy(null); } };
 
-  if (loading) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={TEAL} /></View></ScreenGradient>;
-  if (!o) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><Text style={{ color: Theme.textMuted }}>الطلب غير موجود</Text></View></ScreenGradient>;
+  if (loading) return <ScreenGradient><LoadingState message="جارٍ تحميل الطلب..." /></ScreenGradient>;
+  if (err && !o) return <ScreenGradient><ErrorState message={err} onRetry={() => { setLoading(true); load(); }} /></ScreenGradient>;
+  if (!o) return <ScreenGradient><ErrorState message="الطلب غير موجود" onRetry={() => { setLoading(true); load(); }} /></ScreenGradient>;
 
   const Back = isRTL() ? ChevronRight : ChevronLeft;
   const currentIdx = STAGES.findIndex((st) => st.key === o.state);

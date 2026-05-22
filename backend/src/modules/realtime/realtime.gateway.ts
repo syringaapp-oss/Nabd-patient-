@@ -99,4 +99,19 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     if (payload.doctor_user_id) this.realtime.emitToUser(payload.doctor_user_id, 'appointment_event', payload);
     this.realtime.emitToRole('admin', 'appointment_event', payload);
   }
+  // Chat messages → fan out to both participants
+  @OnEvent('chat.*')
+  onChat(payload: any) {
+    if (!payload) return;
+    if (payload.patient_id) this.realtime.emitToUser(payload.patient_id, 'chat_event', payload);
+    if (payload.provider_id) this.realtime.emitToUser(payload.provider_id, 'chat_event', payload);
+  }
+  // Provider request lifecycle → patient + provider
+  @OnEvent('provider.request.*')
+  onProviderRequest(payload: any) {
+    if (!payload) return;
+    if (payload.patient_id) this.realtime.emitToUser(payload.patient_id, 'request_event', payload);
+    if (payload.provider_account_id) this.realtime.emitToUser(payload.provider_account_id, 'request_event', payload);
+    this.realtime.emitToRole('admin', 'request_event', payload);
+  }
 }

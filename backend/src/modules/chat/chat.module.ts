@@ -139,7 +139,16 @@ export class ChatService {
       $set: { last_message: (body.body || '[مرفق]').slice(0, 120), last_message_at: new Date() },
       $inc: { [unreadField]: 1 },
     });
-    this.bus.emit({ type: 'chat.message_sent', entity_type: 'chat_message', entity_id: msg.id, actor_account_id: user.id, actor_role: role, meta: { thread_id: t.id, booking_kind: kind, booking_id: bookingId } } as any).catch(() => null);
+    this.bus.emit({
+      type: 'chat.message_sent',
+      entity_type: 'chat_message',
+      entity_id: msg.id,
+      actor_account_id: user.id,
+      actor_role: role,
+      patient_id: t.patient_id,
+      provider_id: t.provider_id,
+      meta: { thread_id: t.id, booking_kind: kind, booking_id: bookingId, body: (body.body || '').slice(0, 120), kind: msg.kind, sender_role: role, sender_id: user.id, msg_id: msg.id, created_at: new Date() },
+    } as any).catch(() => null);
     return msg.toObject();
   }
 

@@ -27,6 +27,7 @@ import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
 import { isRTL } from '@/src/i18n';
 import { useApp } from '@/src/contexts/AppContext';
+import { useSocketEvent } from '@/src/hooks/useSocket';
 
 const TEAL = '#00685f';
 const TEAL_SOFT = '#E0F2F0';
@@ -58,8 +59,20 @@ export default function PharmacyOrderChat() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+  // Real-time chat & order updates via Socket.IO (replaces aggressive polling)
+  useSocketEvent('chat_event', (payload: any) => {
+    if (payload?.meta?.booking_kind === 'pharmacy' && payload?.meta?.booking_id === String(id)) {
+      load(true);
+    }
+  });
+  useSocketEvent('order_event', (payload: any) => {
+    if (payload?.order_id === String(id) || payload?.id === String(id)) {
+      load(true);
+    }
+  });
+  // Light fallback poll every 30s (in case socket dropped) — much less aggressive than before
   useEffect(() => {
-    const t = setInterval(() => load(true), 5000);
+    const t = setInterval(() => load(true), 30000);
     return () => clearInterval(t);
   }, [load]);
 

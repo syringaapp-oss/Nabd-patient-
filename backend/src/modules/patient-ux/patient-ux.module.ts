@@ -10,6 +10,8 @@ import { RadiologyBookingSchema } from '../../schemas/radiology.schema';
 import { HomeCareBookingSchema } from '../../schemas/home-care.schema';
 import { Appointment, AppointmentSchema } from '../../schemas/appointment.schema';
 import { JwtAuthGuard, CurrentUser } from '../../common/auth.guard';
+import { EventsModule } from '../events/events.module';
+import { EventBusService } from '../events/event-bus.service';
 
 /** Reviews + Refund Requests + Rebook */
 @Injectable()
@@ -23,6 +25,7 @@ export class PatientUxService {
     @InjectModel('HomeCareBooking') private home: Model<any>,
     @InjectModel(Appointment.name) private appts: Model<any>,
     private events: EventEmitter2,
+    private bus: EventBusService,
   ) {}
 
   private model(k: string): Model<any> {
@@ -86,6 +89,17 @@ export class PatientUxService {
         await M.updateOne({ id: r.booking_id }, { $set: { payment_status: 'refunded', refunded_at: new Date(), refund_amount: r.amount } });
       } catch {}
     }
+    // Persistent audit log entry (visible in admin events/audit feed)
+    this.bus.emit({
+      type: `refund.${decision}`,
+      entity_type: 'refund_request',
+      entity_id: r.id,
+      actor_account_id: admin.id,
+      actor_role: 'admin',
+      patient_account_id: r.patient_id,
+      reason_code: r.reason,
+      meta: { booking_kind: r.booking_kind, booking_id: r.booking_id, amount: r.amount, note },
+    }).catch(() => null);
     this.events.emit('refund.decided', { id, decision });
     return r.toObject();
   }
@@ -146,7 +160,7 @@ export class AdminRefundsController {
     { name: 'RadiologyBooking', schema: RadiologyBookingSchema },
     { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
     { name: Appointment.name, schema: AppointmentSchema },
-  ])],
+  ]), EventsModule],
   controllers: [PatientUxController, AdminRefundsController],
   providers: [PatientUxService],
   exports: [PatientUxService],

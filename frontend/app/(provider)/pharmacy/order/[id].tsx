@@ -15,6 +15,8 @@ import { GlassCard } from '@/src/components/GlassCard';
 import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
 import { isRTL } from '@/src/i18n';
+import { useSocketEvent } from '@/src/hooks/useSocket';
+import { ErrorState, LoadingState } from '@/src/components/StateViews';
 
 const TEAL = '#00685f';
 const TEAL_SOFT = '#E0F2F0';
@@ -31,13 +33,18 @@ export default function IncomingOrderDetail() {
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setO(await api.pharmacyOps.orderDetail(String(id))); }
-    catch (e: any) { Alert.alert('خطأ', e?.message || 'تعذر تحميل الطلب'); }
+    try { setO(await api.pharmacyOps.orderDetail(String(id))); setErr(null); }
+    catch (e: any) { setErr(e?.message || 'تعذر تحميل الطلب'); }
     finally { setLoading(false); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  // Real-time order state updates: if patient cancels or basket is changed
+  useSocketEvent('order_event', (payload: any) => {
+    if (payload?.order_id === String(id) || payload?.id === String(id)) load();
+  });
 
   const acceptFull = async () => {
     setBusy('accept');
@@ -59,8 +66,9 @@ export default function IncomingOrderDetail() {
     finally { setBusy(null); }
   };
 
-  if (loading) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={TEAL} /></View></ScreenGradient>;
-  if (!o) return <ScreenGradient><View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><Text style={{ color: Theme.textMuted }}>الطلب غير موجود</Text></View></ScreenGradient>;
+  if (loading) return <ScreenGradient><LoadingState message="جارٍ تحميل الطلب..." /></ScreenGradient>;
+  if (err && !o) return <ScreenGradient><ErrorState message={err} onRetry={() => { setLoading(true); load(); }} /></ScreenGradient>;
+  if (!o) return <ScreenGradient><ErrorState message="الطلب غير موجود أو ليس لديك صلاحية" onRetry={() => { setLoading(true); load(); }} /></ScreenGradient>;
 
   const Back = isRTL() ? ChevronRight : ChevronLeft;
   const isUrgent = o.priority === 'urgent' || o.is_urgent || !!o.urgent;

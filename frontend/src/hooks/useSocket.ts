@@ -30,7 +30,7 @@ function ensureSocket(token: string | null): Socket | null {
   _socket.on('connect', () => { /* connected */ });
   _socket.on('disconnect', () => { /* disconnected */ });
   // Bridge to local listeners
-  ['appointment_event', 'order_event', 'notification', 'prescription_event', 'delivery_event', 'medication_event', 'medicine_event'].forEach((ev) => {
+  ['appointment_event', 'order_event', 'notification', 'prescription_event', 'delivery_event', 'medication_event', 'medicine_event', 'chat_event', 'request_event', 'emergency_event'].forEach((ev) => {
     _socket!.on(ev, (payload: any) => {
       _listeners.get(ev)?.forEach((cb) => { try { cb(payload); } catch {} });
     });

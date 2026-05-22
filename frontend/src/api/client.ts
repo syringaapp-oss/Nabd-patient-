@@ -29,31 +29,44 @@ export async function setToken(t: string | null) {
   } catch {}
 }
 
-async function request<T = any>(method: string, path: string, body?: any, opts: { silent?: boolean } = {}): Promise<T> {
+async function request<T = any>(method: string, path: string, body?: any, opts: { silent?: boolean; retries?: number; timeout?: number } = {}): Promise<T> {
   const url = `${API_BASE}${path}`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
   const token = await getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  let res: Response;
-  try {
-    res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  } catch (e: any) {
-    const err = new ApiError('network', e?.message || 'Network error', 0);
-    if (!opts.silent) { try { showGlobalToast('فشل الاتصال بالخادم', 'error'); } catch {} }
-    throw err;
+  const maxRetries = opts.retries ?? (method === 'GET' ? 1 : 0); // Auto-retry idempotent GETs once on network failure
+  let attempt = 0;
+  while (true) {
+    let res: Response;
+    const controller = new AbortController();
+    const timeoutMs = opts.timeout ?? 25000;
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal });
+    } catch (e: any) {
+      clearTimeout(timer);
+      const isTimeout = e?.name === 'AbortError';
+      if (attempt < maxRetries) { attempt++; await new Promise(r => setTimeout(r, 800 * attempt)); continue; }
+      const err = new ApiError('network', isTimeout ? 'انتهت مهلة الاتصال' : (e?.message || 'Network error'), 0);
+      if (!opts.silent) { try { showGlobalToast(isTimeout ? 'انتهت مهلة الاتصال' : 'فشل الاتصال بالخادم', 'error'); } catch {} }
+      throw err;
+    }
+    clearTimeout(timer);
+    const text = await res.text();
+    let data: any = null;
+    if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+    if (!res.ok) {
+      // Retry on 502/503/504 for GETs
+      if (method === 'GET' && [502, 503, 504].includes(res.status) && attempt < maxRetries) {
+        attempt++; await new Promise(r => setTimeout(r, 800 * attempt)); continue;
+      }
+      const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
+      const finalMsg = Array.isArray(msg) ? msg.join(', ') : String(msg);
+      if (!opts.silent && res.status >= 500) { try { showGlobalToast(finalMsg, 'error'); } catch {} }
+      throw new ApiError('api', finalMsg, res.status, data);
+    }
+    return data as T;
   }
-  const text = await res.text();
-  let data: any = null;
-  if (text) {
-    try { data = JSON.parse(text); } catch { data = text; }
-  }
-  if (!res.ok) {
-    const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
-    const finalMsg = Array.isArray(msg) ? msg.join(', ') : String(msg);
-    if (!opts.silent && res.status >= 500) { try { showGlobalToast(finalMsg, 'error'); } catch {} }
-    throw new ApiError('api', finalMsg, res.status, data);
-  }
-  return data as T;
 }
 
 export class ApiError extends Error {
