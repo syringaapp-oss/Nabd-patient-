@@ -10,6 +10,7 @@ import { ErrorState, LoadingState } from '@/src/components/States';
 import { Theme, STATE_COLOR, ORDER_FLOW } from '@/src/theme';
 import { t, isRTL } from '@/src/i18n';
 import { api } from '@/src/api/client';
+import { useSocketEvent } from '@/src/hooks/useSocket';
 
 export default function OrderTrack() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,11 +30,14 @@ export default function OrderTrack() {
 
   useEffect(() => {
     load();
-    // Polling fallback (Realtime via WS is layered later)
-    poll.current = setInterval(() => load(true), 5000);
+    // Light fallback polling — real-time updates come via Socket.IO below
+    poll.current = setInterval(() => load(true), 30000);
     return () => clearInterval(poll.current);
     // eslint-disable-next-line
   }, [id]);
+  useSocketEvent('order_event', (payload: any) => {
+    if (payload?.order_id === String(id) || payload?.id === String(id)) load(true);
+  });
 
   const cancel = async () => {
     Alert.alert(t('orders.cancel'), 'تأكيد إلغاء الطلب؟', [

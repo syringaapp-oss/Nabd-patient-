@@ -64,8 +64,9 @@ export default function Tracking() {
   const { connected } = useRealtimeBooking(type, id, load, 12000);
 
   useEffect(() => { load(); }, [load]);
+  // Reduced fallback polling — primary updates come via useRealtimeBooking (SSE/socket)
   useEffect(() => {
-    const iv = setInterval(load, 12000); // soft polling
+    const iv = setInterval(load, 45000);
     return () => clearInterval(iv);
   }, [load]);
 

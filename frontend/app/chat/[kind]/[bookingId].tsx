@@ -7,6 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Theme } from '@/src/theme';
 import { api } from '@/src/api/client';
 import { useApp } from '@/src/contexts/AppContext';
+import { useSocketEvent } from '@/src/hooks/useSocket';
 
 export default function ChatThreadScreen() {
   const { kind, bookingId } = useLocalSearchParams<{ kind: string; bookingId: string }>();
@@ -31,8 +32,12 @@ export default function ChatThreadScreen() {
   }, [kind, bookingId]);
 
   useEffect(() => { load(); }, [load]);
+  // Realtime: socket events for chat + 30s fallback poll (was 5s polling)
+  useSocketEvent('chat_event', (payload: any) => {
+    if (payload?.meta?.booking_kind === String(kind) && payload?.meta?.booking_id === String(bookingId)) load();
+  });
   useEffect(() => {
-    const id = setInterval(load, 5000);
+    const id = setInterval(load, 30000);
     return () => clearInterval(id);
   }, [load]);
 

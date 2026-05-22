@@ -29,7 +29,25 @@ export async function setToken(t: string | null) {
   } catch {}
 }
 
-async function request<T = any>(method: string, path: string, body?: any, opts: { silent?: boolean; retries?: number; timeout?: number } = {}): Promise<T> {
+async function request<T = any>(method: string, path: string, body?: any, opts: { silent?: boolean; retries?: number; timeout?: number; idempotent?: boolean } = {}): Promise<T> {
+  // Idempotency dedup for critical POSTs (e.g., double-tap accept/reject/decide).
+  // If the same method+path+body is in-flight, return the same promise.
+  if ((opts.idempotent ?? (method === 'POST')) && method !== 'GET') {
+    const key = `${method}:${path}:${body ? JSON.stringify(body) : ''}`;
+    const existing = inflightMap.get(key);
+    if (existing) return existing as Promise<T>;
+    const p = doRequest<T>(method, path, body, opts).finally(() => {
+      setTimeout(() => inflightMap.delete(key), 800); // tiny grace window
+    });
+    inflightMap.set(key, p);
+    return p;
+  }
+  return doRequest<T>(method, path, body, opts);
+}
+
+const inflightMap = new Map<string, Promise<any>>();
+
+async function doRequest<T = any>(method: string, path: string, body?: any, opts: { silent?: boolean; retries?: number; timeout?: number } = {}): Promise<T> {
   const url = `${API_BASE}${path}`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
   const token = await getToken();
@@ -416,6 +434,12 @@ export const api = {
     list: () => request('GET', '/admin/refunds'),
     pending: () => request('GET', '/admin/refunds/pending'),
     decide: (id: string, body: { decision: 'approved' | 'rejected'; note?: string; amount?: number }) => request('POST', `/admin/refunds/${id}/decide`, body),
+  },
+  /** Admin: manual overrides for orders / payments. Every action is audit-logged. */
+  adminOverride: {
+    cancel: (body: { kind: string; id: string; reason: string }) => request('POST', '/admin/override/cancel', body),
+    transition: (body: { kind: string; id: string; state: string; reason: string }) => request('POST', '/admin/override/transition', body),
+    payment: (body: { kind: string; id: string; payment_status: 'paid' | 'refunded' | 'failed'; amount?: number; reason: string }) => request('POST', '/admin/override/payment', body),
   },
   unifiedSearch: {
     providers: (q: { service?: string; type?: string; city?: string; home_visit?: boolean; insurance?: string }) => {

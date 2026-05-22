@@ -9,7 +9,8 @@ import { LabBookingSchema } from '../../schemas/lab.schema';
 import { RadiologyBookingSchema } from '../../schemas/radiology.schema';
 import { HomeCareBookingSchema } from '../../schemas/home-care.schema';
 import { Appointment, AppointmentSchema } from '../../schemas/appointment.schema';
-import { JwtAuthGuard, CurrentUser } from '../../common/auth.guard';
+import { JwtAuthGuard, CurrentUser, Roles } from '../../common/auth.guard';
+import { UserRole } from '../../common/enums';
 import { EventsModule } from '../events/events.module';
 import { EventBusService } from '../events/event-bus.service';
 
@@ -135,19 +136,139 @@ export class PatientUxController {
 /** Admin queue for refund requests (approve / reject). */
 @Controller('admin/refunds')
 @UseGuards(JwtAuthGuard)
+@Roles(UserRole.ADMIN)
 export class AdminRefundsController {
   constructor(private svc: PatientUxService) {}
-  @Get() list(@CurrentUser() u: any) {
-    if (u.role !== 'admin') throw new BadRequestException('admin_only');
-    return this.svc.adminListRefunds();
-  }
-  @Get('pending') pending(@CurrentUser() u: any) {
-    if (u.role !== 'admin') throw new BadRequestException('admin_only');
-    return this.svc.adminListRefunds('requested');
-  }
+  @Get() list() { return this.svc.adminListRefunds(); }
+  @Get('pending') pending() { return this.svc.adminListRefunds('requested'); }
   @Post(':id/decide') decide(@CurrentUser() u: any, @Param('id') id: string, @Body() body: { decision: 'approved' | 'rejected'; note?: string; amount?: number }) {
-    if (u.role !== 'admin') throw new BadRequestException('admin_only');
     return this.svc.adminDecideRefund(u, id, body.decision, body.note, body.amount);
+  }
+}
+
+/**
+ * Admin Manual Override Controller — used to manually intervene in orders / payments
+ * when automated flows get stuck. Every action is logged to the persistent audit log.
+ */
+@Injectable()
+export class AdminOverrideService {
+  constructor(
+    @InjectModel('Order') private orders: Model<any>,
+    @InjectModel('LabBooking') private labs: Model<any>,
+    @InjectModel('RadiologyBooking') private rads: Model<any>,
+    @InjectModel('HomeCareBooking') private home: Model<any>,
+    @InjectModel(Appointment.name) private appts: Model<any>,
+    private bus: EventBusService,
+  ) {}
+  private modelFor(kind: string): Model<any> | null {
+    switch (kind) {
+      case 'pharmacy': return this.orders;
+      case 'lab': return this.labs;
+      case 'radiology': return this.rads;
+      case 'nursing': case 'home_care': return this.home;
+      case 'care': case 'consultation': return this.appts;
+      default: return null;
+    }
+  }
+  async forceCancel(admin: any, kind: string, id: string, reason: string) {
+    const M = this.modelFor(kind);
+    if (!M) throw new BadRequestException('invalid_kind');
+    const doc: any = await M.findOne({ id });
+    if (!doc) throw new NotFoundException('not_found');
+    const before = { state: doc.state, status: doc.status, payment_status: doc.payment_status };
+    doc.state = 'CANCELLED';
+    doc.status = 'cancelled';
+    doc.cancelled_at = new Date();
+    doc.cancel_reason = `admin_override: ${reason}`;
+    doc.admin_override_at = new Date();
+    doc.admin_override_by = admin.id;
+    await doc.save();
+    this.bus.emit({
+      type: 'admin.override.cancel',
+      entity_type: kind === 'pharmacy' ? 'order' : 'booking',
+      entity_id: id,
+      actor_account_id: admin.id,
+      actor_role: 'admin',
+      reason_code: reason,
+      patient_account_id: doc.patient_id,
+      before,
+      after: { state: 'CANCELLED', status: 'cancelled' },
+      meta: { kind, reason },
+    }).catch(() => null);
+    return doc.toObject();
+  }
+  async forceTransition(admin: any, kind: string, id: string, state: string, reason: string) {
+    const M = this.modelFor(kind);
+    if (!M) throw new BadRequestException('invalid_kind');
+    const doc: any = await M.findOne({ id });
+    if (!doc) throw new NotFoundException('not_found');
+    const before = { state: doc.state, status: doc.status };
+    doc.state = state;
+    doc.status = state.toLowerCase();
+    doc.admin_override_at = new Date();
+    doc.admin_override_by = admin.id;
+    await doc.save();
+    this.bus.emit({
+      type: 'admin.override.transition',
+      entity_type: kind === 'pharmacy' ? 'order' : 'booking',
+      entity_id: id,
+      actor_account_id: admin.id,
+      actor_role: 'admin',
+      reason_code: reason,
+      patient_account_id: doc.patient_id,
+      before,
+      after: { state, status: state.toLowerCase() },
+      meta: { kind, target_state: state, reason },
+    }).catch(() => null);
+    return doc.toObject();
+  }
+  async markPayment(admin: any, kind: string, id: string, payment_status: 'paid' | 'refunded' | 'failed', reason: string, amount?: number) {
+    const M = this.modelFor(kind);
+    if (!M) throw new BadRequestException('invalid_kind');
+    const doc: any = await M.findOne({ id });
+    if (!doc) throw new NotFoundException('not_found');
+    const before = { payment_status: doc.payment_status, amount: doc.amount_total };
+    doc.payment_status = payment_status;
+    if (payment_status === 'refunded') { doc.refunded_at = new Date(); if (amount) doc.refund_amount = amount; }
+    if (payment_status === 'paid') doc.paid_at = new Date();
+    doc.admin_override_at = new Date();
+    doc.admin_override_by = admin.id;
+    await doc.save();
+    this.bus.emit({
+      type: `admin.override.payment_${payment_status}`,
+      entity_type: 'payment',
+      entity_id: id,
+      actor_account_id: admin.id,
+      actor_role: 'admin',
+      reason_code: reason,
+      patient_account_id: doc.patient_id,
+      before,
+      after: { payment_status, amount },
+      meta: { kind, amount, reason },
+    }).catch(() => null);
+    return doc.toObject();
+  }
+}
+
+@Controller('admin/override')
+@UseGuards(JwtAuthGuard)
+@Roles(UserRole.ADMIN)
+export class AdminOverrideController {
+  constructor(private svc: AdminOverrideService) {}
+  /** Force-cancel any order/booking. */
+  @Post('cancel') cancel(@CurrentUser() u: any, @Body() body: { kind: string; id: string; reason: string }) {
+    if (!body?.reason) throw new BadRequestException('reason_required');
+    return this.svc.forceCancel(u, body.kind, body.id, body.reason);
+  }
+  /** Force any order/booking to a specific state (e.g., COMPLETED, DELIVERED). */
+  @Post('transition') transition(@CurrentUser() u: any, @Body() body: { kind: string; id: string; state: string; reason: string }) {
+    if (!body?.reason || !body?.state) throw new BadRequestException('reason_and_state_required');
+    return this.svc.forceTransition(u, body.kind, body.id, body.state, body.reason);
+  }
+  /** Manually mark a payment as paid / refunded / failed. */
+  @Post('payment') markPayment(@CurrentUser() u: any, @Body() body: { kind: string; id: string; payment_status: 'paid' | 'refunded' | 'failed'; amount?: number; reason: string }) {
+    if (!body?.reason || !body?.payment_status) throw new BadRequestException('reason_and_status_required');
+    return this.svc.markPayment(u, body.kind, body.id, body.payment_status, body.reason, body.amount);
   }
 }
 
@@ -161,8 +282,8 @@ export class AdminRefundsController {
     { name: 'HomeCareBooking', schema: HomeCareBookingSchema },
     { name: Appointment.name, schema: AppointmentSchema },
   ]), EventsModule],
-  controllers: [PatientUxController, AdminRefundsController],
-  providers: [PatientUxService],
+  controllers: [PatientUxController, AdminRefundsController, AdminOverrideController],
+  providers: [PatientUxService, AdminOverrideService],
   exports: [PatientUxService],
 })
 export class PatientUxModule {}

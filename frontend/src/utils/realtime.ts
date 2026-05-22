@@ -1,48 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSocketEvent } from '@/src/hooks/useSocket';
 
 /**
- * Lightweight SSE subscription with auto-reconnect + polling fallback.
- * On native Expo where EventSource isn't built-in, we degrade to polling.
+ * Booking realtime hook backed by Socket.IO (primary) + light polling fallback.
+ * Replaces the old SSE flow which 404'd in production.
  */
-export function useRealtimeBooking(type?: string | null, id?: string | null, pollFn?: () => void | Promise<void>, intervalMs = 12000) {
+export function useRealtimeBooking(type?: string | null, id?: string | null, pollFn?: () => void | Promise<void>, intervalMs = 30000) {
   const [connected, setConnected] = useState(false);
-  const esRef = useRef<any>(null);
   const pollRef = useRef<any>(null);
+
+  // Map booking kind to the right socket event name
+  const eventName = type === 'pharmacy' ? 'order_event' :
+    (type === 'lab' || type === 'radiology') ? 'booking_event' :
+    (type === 'nursing' || type === 'home_care') ? 'booking_event' :
+    'appointment_event';
+
+  useSocketEvent(eventName as any, (payload: any) => {
+    if (!type || !id) return;
+    const matches = payload?.id === String(id) || payload?.order_id === String(id) || payload?.booking_id === String(id);
+    if (matches) { setConnected(true); pollFn?.(); }
+  });
 
   useEffect(() => {
     if (!type || !id) return;
-    let stopped = false;
-    const cleanup = () => {
-      if (esRef.current) { try { esRef.current.close(); } catch {} esRef.current = null; }
-      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
-    };
-    const startPolling = () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-      pollRef.current = setInterval(() => { if (!stopped) pollFn?.(); }, intervalMs);
-    };
-    if (Platform.OS === 'web' && typeof (globalThis as any).EventSource !== 'undefined') {
-      try {
-        // We piggy-back on the global EventSource only on the web preview
-        const url = `/api/realtime/booking/${type}/${id}`;
-        const es = new (globalThis as any).EventSource(url);
-        esRef.current = es;
-        es.onopen = () => setConnected(true);
-        es.onerror = () => { setConnected(false); startPolling(); };
-        es.addEventListener('booking.updated', () => pollFn?.());
-        es.addEventListener('payment.updated', () => pollFn?.());
-        es.addEventListener('provider.location.updated', () => pollFn?.());
-      } catch {
-        startPolling();
-      }
-    } else {
-      // Native / fallback
-      startPolling();
-    }
-    return () => { stopped = true; cleanup(); };
+    // Light fallback poll (was 12s — now 30s)
+    pollRef.current = setInterval(() => pollFn?.(), intervalMs);
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, id]);
+  }, [type, id, intervalMs]);
 
   return { connected };
 }
