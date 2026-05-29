@@ -79,7 +79,7 @@ export default function MyHealth() {
   return (
     <SafeAreaView style={[s.root, { backgroundColor: th.bg }]}>
       <StatusBar style={dk ? "light" : "dark"} />
-      {view === "hub" && <Hub user={user} profile={profile} reminders={reminders} vitals={vitals} dk={dk} th={th} go={go} onRefresh={onRefresh} refreshing={refreshing} />}
+      {view === "hub" && <Hub user={user} profile={profile} reminders={reminders} vitals={vitals} rxs={rxs} labs={labs} orders={orders} dk={dk} th={th} go={go} onRefresh={onRefresh} refreshing={refreshing} />}
       {view === "meds" && <Meds reminders={reminders} dk={dk} th={th} onBack={back} reload={load} />}
       {view === "sugar" && <VitalsView type="glucose" rows={vitals.glucose || []} dk={dk} th={th} onBack={back} reload={load} />}
       {view === "bp" && <VitalsView type="blood_pressure" rows={vitals.blood_pressure || []} dk={dk} th={th} onBack={back} reload={load} />}
@@ -98,7 +98,7 @@ export default function MyHealth() {
 }
 
 // ═══════ HUB ═══════
-function Hub({ user, profile, reminders, vitals, th, dk, go, onRefresh, refreshing }: any) {
+function Hub({ user, profile, reminders, vitals, rxs, labs, orders, th, dk, go, onRefresh, refreshing }: any) {
   const nextRem = reminders[0];
   const sugarLast = vitals.glucose?.[0];
   const bpLast = vitals.blood_pressure?.[0];

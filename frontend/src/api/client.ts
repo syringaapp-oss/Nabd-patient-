@@ -271,7 +271,6 @@ export const api = {
     updateReminder: (id: string, patch: any) => request('PATCH', `/health/reminders/${id}`, patch),
     deleteReminder: (id: string) => request('DELETE', `/health/reminders/${id}`),
     toggleReminder: (id: string, active: boolean) => request('PATCH', `/health/reminders/${id}`, { active }),
-    deleteReminder: (id: string) => request('DELETE', `/health/reminders/${id}`),
   },
   support: {
     create: (data: any) => request('POST', '/support/requests', data),
@@ -375,12 +374,7 @@ export const api = {
       return request('GET', `/radiology/admin/all${q.toString() ? '?' + q : ''}`);
     },
   },
-  /** Lab Results — provider creates, patient reads. */
-  labResults: {
-    create: (body: { booking_id: string; type: string; service_name_ar?: string; service_name_en?: string; entries?: any[]; attachments?: any[]; findings?: string; impression?: string; recommendations?: string; notes?: string }) => request('POST', '/lab-results', body),
-    byBooking: (booking_id: string) => request('GET', `/lab-results/by-booking/${booking_id}`),
-    one: (id: string) => request('GET', `/lab-results/${id}`),
-  },
+  /** Lab Results — provider creates, patient reads (consolidated above). */
   serviceCatalog: {
     mine: (type: 'lab' | 'radiology') => request('GET', `/service-catalog/mine/${type}`),
     create: (type: 'lab' | 'radiology', body: any) => request('POST', `/service-catalog/mine/${type}`, body),
