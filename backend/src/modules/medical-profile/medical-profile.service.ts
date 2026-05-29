@@ -20,7 +20,7 @@ export class MedicalProfileService {
   }
 
   async update(user: any, body: any) {
-    const allowed = ['blood_type', 'height_cm', 'weight_kg', 'birth_date', 'gender', 'is_pregnant', 'pregnancy_weeks', 'is_breastfeeding', 'is_smoker', 'drinks_alcohol', 'chronic_diseases', 'allergies', 'surgeries', 'long_term_medications', 'family_history', 'emergency_contact', 'notes'];
+    const allowed = ['blood_type', 'height_cm', 'weight_kg', 'birth_date', 'gender', 'is_pregnant', 'pregnancy_weeks', 'is_breastfeeding', 'is_smoker', 'drinks_alcohol', 'chronic_diseases', 'allergies', 'surgeries', 'long_term_medications', 'family_history', 'dependents', 'emergency_contact', 'notes'];
     const $set: any = { last_updated_at: new Date(), last_updated_by_id: user.id };
     for (const k of allowed) if (body[k] !== undefined) $set[k] = body[k];
     const p = await this.model.findOneAndUpdate({ patient_id: user.id }, { $set }, { new: true, upsert: true });
