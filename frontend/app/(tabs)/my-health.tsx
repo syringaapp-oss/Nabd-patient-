@@ -1,831 +1,1327 @@
 /**
- * صحتي — Patient Health Hub (REAL backend wired).
- * Replaces the static Stitch design with the same look + full backend integration.
- *
- * REAL APIs used:
- *   - api.medicalProfile.{get, update, add/del Chronic/Allergy/LongTermMed}
- *   - api.health.{vitals, addVital, deleteVital, reminders, createReminder, updateReminder, deleteReminder, logReminder}
- *   - api.prescriptions.mine()
- *   - api.labResults.mine()
- *   - api.orders.{mine, reorder, cancel}
- *   - api.cart.{add, replace, clear}  (re-order full / partial)
- *   - api.medicalProfile.update({ dependents })  (family card)
- *   - api.notifications + expo-notifications  (local reminders)
- *
- * Chronic auto pre-order:
- *   Each long_term_medication holds: { qty_remaining, daily_consumption, reminder_days_before, next_refill_date, auto_reorder_enabled }
- *   Client computes when to alert; user can: Order Now (broadcast), Postpone, Cancel.
+ * صحتي — My Health Hub (Real System, fully wired to NestJS backend).
+ * UI: Stitch-inspired iOS-style. Data: live from APIs.
+ * - medicalProfile: chronic diseases, allergies, surgeries, long-term meds
+ * - health.vitals: glucose / bp / weight readings
+ * - health.reminders: medication reminders (chronic flag → refill alerts)
+ * - orders: history + reorder (full/partial)
+ * - prescriptions / lab-results: read-only listings
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import {
-  StyleSheet, Text, View, ScrollView, TouchableOpacity, SafeAreaView, Dimensions, Platform,
-  Modal, TextInput, ActivityIndicator, Alert, RefreshControl, Switch,
+  StyleSheet, Text, View, ScrollView, TouchableOpacity, SafeAreaView,
+  Platform, Modal, TextInput, ActivityIndicator, RefreshControl, Alert, Switch,
+  KeyboardAvoidingView,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { useRouter } from "expo-router";
-import { useApp } from "@/src/contexts/AppContext";
+import { router } from "expo-router";
 import { api } from "@/src/api/client";
+import { useApp } from "@/src/contexts/AppContext";
+import { showGlobalToast } from "@/src/components/Toast";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+// ═════ COLORS & THEME ═════
+const C = {
+  blue: "#007AFF", blueDk: "#0055D4", green: "#34C759", red: "#FF3B30",
+  orange: "#FF9500", purple: "#AF52DE", yellow: "#FFCC00", teal: "#30B0C7",
+  pink: "#FF2D55", indigo: "#5856D6",
+};
+const getTheme = (dk: boolean) => dk ? {
+  bg: "#000", s1: "#1C1C1E", s2: "#2C2C2E", s3: "#3A3A3C",
+  t1: "#FFF", t2: "rgba(255,255,255,0.75)", t3: "rgba(255,255,255,0.45)", t4: "rgba(255,255,255,0.18)",
+  sep: "rgba(255,255,255,0.1)", glass: "rgba(28,28,30,0.85)",
+} : {
+  bg: "#F2F2F7", s1: "#FFF", s2: "#F2F2F7", s3: "#E5E5EA",
+  t1: "#000", t2: "rgba(0,0,0,0.6)", t3: "#8E8E93", t4: "#C7C7CC",
+  sep: "rgba(60,60,67,0.12)", glass: "rgba(255,255,255,0.9)",
+};
 
-const C = { blue: "#007AFF", blueDk: "#0055D4", green: "#34C759", red: "#FF3B30", orange: "#FF9500", purple: "#AF52DE", yellow: "#FFCC00", teal: "#30B0C7", pink: "#FF2D55", indigo: "#5856D6" };
-const getTheme = (dk: boolean) => dk ? { bg: "#000", s1: "#1C1C1E", s2: "#2C2C2E", s3: "#3A3A3C", t1: "#FFF", t2: "rgba(255,255,255,0.75)", t3: "rgba(255,255,255,0.45)", t4: "rgba(255,255,255,0.18)", sep: "rgba(255,255,255,0.1)", glass: "rgba(28,28,30,0.85)" } : { bg: "#F2F2F7", s1: "#FFF", s2: "#F2F2F7", s3: "#E5E5EA", t1: "#000", t2: "rgba(0,0,0,0.6)", t3: "#8E8E93", t4: "#C7C7CC", sep: "rgba(60,60,67,0.12)", glass: "rgba(255,255,255,0.9)" };
+// Vital types used by backend (see health.service VALID_TYPES)
+const V_GLUCOSE = "glucose"; const V_BP = "bp"; const V_WEIGHT = "weight";
 
-// ═══════ ROOT ═══════
-export default function MyHealth() {
+// helpers
+const fmtDate = (d: any) => {
+  if (!d) return "—";
+  try {
+    const dt = new Date(d);
+    return dt.toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
+  } catch { return String(d); }
+};
+const fmtTimeShort = (d: any) => {
+  if (!d) return "";
+  try {
+    return new Date(d).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  } catch { return ""; }
+};
+const daysBetween = (a: any, b: any = new Date()) => {
+  if (!a) return null;
+  return Math.ceil((new Date(a).getTime() - new Date(b).getTime()) / 86400000);
+};
+
+// ═════ Reusable ═════
+function Header({ dk, title, onBack, rightButton }: any) {
+  const th = getTheme(dk);
+  return (
+    <View style={[styles.headerContainer, { borderBottomColor: th.sep, backgroundColor: th.bg }]}>
+      <TouchableOpacity onPress={onBack} style={[styles.backButton, { backgroundColor: th.s3 }]}>
+        <Text style={{ color: C.blue, fontSize: 20, fontWeight: "bold" }}>➔</Text>
+      </TouchableOpacity>
+      <Text style={[styles.headerTitle, { color: th.t1 }]}>{title}</Text>
+      {rightButton ? rightButton : <View style={{ width: 38 }} />}
+    </View>
+  );
+}
+function MiniChart({ data, color }: { data: number[]; color: string }) {
+  if (!data?.length) return <View style={[styles.chartContainer, { opacity: 0.3 }]} />;
+  const max = Math.max(...data, 1);
+  return (
+    <View style={styles.chartContainer}>
+      {data.map((val, idx) => {
+        const h = Math.min(Math.max((val / max) * 100, 20), 100);
+        return (
+          <View key={idx} style={styles.chartBarWrapper}>
+            <View style={[styles.chartBar, { height: `${h}%`, backgroundColor: color }]} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+function EmptyState({ icon = "📭", text, dk }: any) {
+  const th = getTheme(dk);
+  return (
+    <View style={{ alignItems: "center", padding: 32, opacity: 0.7 }}>
+      <Text style={{ fontSize: 40, marginBottom: 8 }}>{icon}</Text>
+      <Text style={{ color: th.t3, fontSize: 13, textAlign: "center" }}>{text}</Text>
+    </View>
+  );
+}
+
+// ═════ MAIN ═════
+export default function MyHealthPage() {
   const { user } = useApp();
-  const router = useRouter();
   const [dk, setDk] = useState(false);
-  const [view, setView] = useState("hub");
+  const [view, setView] = useState<string>("hub");
   const [refreshing, setRefreshing] = useState(false);
+
+  // Shared data (loaded once, mutated by sub-screens via callbacks)
   const [profile, setProfile] = useState<any>(null);
   const [reminders, setReminders] = useState<any[]>([]);
-  const [vitals, setVitals] = useState<Record<string, any[]>>({});
-  const [rxs, setRxs] = useState<any[]>([]);
-  const [labs, setLabs] = useState<any[]>([]);
+  const [glucose, setGlucose] = useState<any[]>([]);
+  const [bp, setBp] = useState<any[]>([]);
+  const [weight, setWeight] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
+  const [prescriptions, setPrescriptions] = useState<any[]>([]);
+  const [labResults, setLabResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
   const th = getTheme(dk);
 
-  const load = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     try {
-      const [p, rmd, sug, bp, w, rx, lb, ord] = await Promise.all([
-        api.medicalProfile.get().catch(() => ({})),
-        api.health.reminders(true).catch(() => []),
-        api.health.vitals('glucose', 30).catch(() => []),
-        api.health.vitals('blood_pressure', 30).catch(() => []),
-        api.health.vitals('weight', 10).catch(() => []),
-        api.prescriptions.mine().catch(() => []),
-        api.labResults.mine().catch(() => []),
-        api.orders.mine().catch(() => []),
+      const [p, rem, g, b, w, o, rx, lr] = await Promise.allSettled([
+        api.medicalProfile.get(),
+        api.health.reminders(true),
+        api.health.vitals(V_GLUCOSE, 30),
+        api.health.vitals(V_BP, 30),
+        api.health.vitals(V_WEIGHT, 10),
+        api.orders.mine(),
+        api.prescriptions.mine(),
+        api.labResults.mine(),
       ]);
-      setProfile(p || {});
-      setReminders(Array.isArray(rmd) ? rmd : []);
-      setVitals({ glucose: Array.isArray(sug) ? sug : [], blood_pressure: Array.isArray(bp) ? bp : [], weight: Array.isArray(w) ? w : [] });
-      setRxs(Array.isArray(rx) ? rx : (rx?.items || []));
-      setLabs(Array.isArray(lb) ? lb : []);
-      setOrders(Array.isArray(ord) ? ord : []);
-    } finally { setLoading(false); setRefreshing(false); }
+      if (p.status === "fulfilled") setProfile(p.value);
+      if (rem.status === "fulfilled") setReminders(Array.isArray(rem.value) ? rem.value : (rem.value?.items || []));
+      if (g.status === "fulfilled") setGlucose(Array.isArray(g.value) ? g.value : []);
+      if (b.status === "fulfilled") setBp(Array.isArray(b.value) ? b.value : []);
+      if (w.status === "fulfilled") setWeight(Array.isArray(w.value) ? w.value : []);
+      if (o.status === "fulfilled") setOrders(Array.isArray(o.value) ? o.value : []);
+      if (rx.status === "fulfilled") setPrescriptions(Array.isArray(rx.value) ? rx.value : []);
+      if (lr.status === "fulfilled") setLabResults(Array.isArray(lr.value) ? lr.value : []);
+    } catch (e) {
+      // silent — individual screens show empty states
+    } finally {
+      setLoading(false);
+    }
   }, []);
-  useEffect(() => { load(); }, [load]);
 
-  const onRefresh = () => { setRefreshing(true); load(); };
+  useEffect(() => { loadAll(); }, [loadAll]);
 
-  if (loading) return <SafeAreaView style={[s.root, { backgroundColor: th.bg }]}><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.blue} size="large" /></View></SafeAreaView>;
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadAll();
+    setRefreshing(false);
+  };
 
-  const go = (v: string) => setView(v);
-  const back = () => setView("hub");
+  // ── Renderer ──
+  const renderView = () => {
+    const shared = { dk, profile, setProfile, reminders, setReminders, glucose, setGlucose, bp, setBp, weight, setWeight, orders, setOrders, prescriptions, labResults, refreshAll: loadAll, user };
+    switch (view) {
+      case "hub": return <HubScreen {...shared} go={setView} />;
+      case "meds": return <MedsScreen {...shared} onBack={() => setView("hub")} />;
+      case "sugar": return <SugarScreen {...shared} onBack={() => setView("hub")} />;
+      case "bp": return <BPScreen {...shared} onBack={() => setView("hub")} />;
+      case "chronic": return <ChronicScreen {...shared} onBack={() => setView("hub")} />;
+      case "allergies": return <AllergiesScreen {...shared} onBack={() => setView("hub")} />;
+      case "surgeries": return <SurgeriesScreen {...shared} onBack={() => setView("hub")} />;
+      case "rxs": return <RxScreen {...shared} onBack={() => setView("hub")} />;
+      case "labs": return <LabsScreen {...shared} onBack={() => setView("hub")} />;
+      case "orders": return <OrdersHistoryScreen {...shared} onBack={() => setView("hub")} />;
+      case "settings": return <SettingsScreen {...shared} onBack={() => setView("hub")} toggleDk={() => setDk(!dk)} />;
+      default: return <HubScreen {...shared} go={setView} />;
+    }
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: th.bg, alignItems: "center", justifyContent: "center" }]}>
+        <ActivityIndicator size="large" color={C.blue} />
+        <Text style={{ color: th.t2, marginTop: 12 }}>تحميل ملفك الصحي...</Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <SafeAreaView style={[s.root, { backgroundColor: th.bg }]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: th.bg }]}>
       <StatusBar style={dk ? "light" : "dark"} />
-      {view === "hub" && <Hub user={user} profile={profile} reminders={reminders} vitals={vitals} rxs={rxs} labs={labs} orders={orders} dk={dk} th={th} go={go} onRefresh={onRefresh} refreshing={refreshing} />}
-      {view === "meds" && <Meds reminders={reminders} dk={dk} th={th} onBack={back} reload={load} />}
-      {view === "sugar" && <VitalsView type="glucose" rows={vitals.glucose || []} dk={dk} th={th} onBack={back} reload={load} />}
-      {view === "bp" && <VitalsView type="blood_pressure" rows={vitals.blood_pressure || []} dk={dk} th={th} onBack={back} reload={load} />}
-      {view === "chronic" && <ChronicView profile={profile} dk={dk} th={th} onBack={back} reload={load} />}
-      {view === "chronicMeds" && <ChronicMedsView profile={profile} dk={dk} th={th} onBack={back} reload={load} reminders={reminders} />}
-      {view === "allergies" && <AllergiesView profile={profile} dk={dk} th={th} onBack={back} reload={load} />}
-      {view === "rxs" && <RxsView rxs={rxs} dk={dk} th={th} onBack={back} />}
-      {view === "labs" && <LabsView labs={labs} dk={dk} th={th} onBack={back} />}
-      {view === "orders" && <OrdersView orders={orders} dk={dk} th={th} onBack={back} reload={load} router={router} />}
-      {view === "family" && <FamilyView profile={profile} dk={dk} th={th} onBack={back} reload={load} />}
-      {view === "qr" && <QrView user={user} profile={profile} dk={dk} th={th} onBack={back} />}
-      {view === "settings" && <SettingsView dk={dk} th={th} onBack={back} toggleDk={() => setDk(!dk)} />}
-      {view === "emergency" && <EmergencyView dk={dk} th={th} onBack={back} />}
+      <ScrollView
+        style={{ flex: 1, width: "100%" }}
+        contentContainerStyle={{ paddingBottom: 80 }}
+        refreshControl={view === "hub" ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderView()}
+      </ScrollView>
+
+      {/* Floating quick nav pills */}
+      <View style={[styles.devPillsContainer, { backgroundColor: th.s1, borderTopColor: th.sep }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10 }}>
+          {[
+            { id: "hub", name: "الملف" }, { id: "meds", name: "الأدوية" },
+            { id: "sugar", name: "السكر" }, { id: "bp", name: "الضغط" },
+            { id: "chronic", name: "المزمنة" }, { id: "allergies", name: "الحساسية" },
+            { id: "orders", name: "طلباتي" }, { id: "settings", name: "الإعدادات" },
+          ].map((pill) => (
+            <TouchableOpacity key={pill.id} style={[styles.devPill, { backgroundColor: view === pill.id ? C.blue : th.s3 }]} onPress={() => setView(pill.id)}>
+              <Text style={{ color: view === pill.id ? "#fff" : th.t1, fontSize: 12, fontWeight: "600" }}>{pill.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
 
-// ═══════ HUB ═══════
-function Hub({ user, profile, reminders, vitals, rxs, labs, orders, th, dk, go, onRefresh, refreshing }: any) {
-  const nextRem = reminders[0];
-  const sugarLast = vitals.glucose?.[0];
-  const bpLast = vitals.blood_pressure?.[0];
-  const wLast = vitals.weight?.[0];
-  const sugarSeries = (vitals.glucose || []).slice(0, 5).reverse().map((v: any) => v.value || 0);
-  const bpSeries = (vitals.blood_pressure || []).slice(0, 5).reverse().map((v: any) => v.systolic || 0);
-  const wSeries = (vitals.weight || []).slice(0, 5).reverse().map((v: any) => v.value || 0);
+// ═════ HUB ═════
+function HubScreen({ dk, profile, reminders, glucose, bp, weight, orders, user, go }: any) {
+  const th = getTheme(dk);
+  const latestGlucose = glucose[0];
+  const latestBp = bp[0];
+  const latestWeight = weight[0];
+  // refill alerts
+  const refillAlerts = useMemo(() =>
+    reminders.filter((r: any) => r.chronic && r.refill_date && (daysBetween(r.refill_date) ?? 99) <= 3),
+    [reminders]
+  );
+
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-      {/* Header */}
-      <View style={[s.brandHeader, { borderBottomColor: th.sep }]}>
-        <Text style={[s.brandTitle, { color: th.t1 }]}>نبض بلس · الروابط الذكية</Text>
-        {!!nextRem && <Text style={{ color: C.orange, fontSize: 18 }}>⏰</Text>}
-      </View>
-      {/* Profile */}
-      <View style={[s.profileCard, { backgroundColor: th.s1 }]}>
-        <View style={[s.avatar, { backgroundColor: C.blue + '22' }]}><Text style={{ fontSize: 28 }}>👤</Text></View>
-        <View style={{ flex: 1 }}>
-          <Text style={[s.profileName, { color: th.t1 }]}>{user?.full_name || 'مريض'}</Text>
-          <Text style={[s.profileMeta, { color: th.t2 }]}>
-            {profile?.gender === 'female' ? 'أنثى' : profile?.gender === 'male' ? 'ذكر' : '—'} • {profile?.blood_type || '—'}
-          </Text>
-          <Text style={[s.profileInsurance, { color: C.blue }]}>📋 {profile?.insurance?.company || 'لا يوجد تأمين مسجّل'}</Text>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={[s.fileLbl, { color: th.t3 }]}>رقم الملف</Text>
-          <Text style={[s.fileNo, { color: th.t1 }]}>{String(user?.id || '').slice(0, 8).toUpperCase()}</Text>
+    <View style={{ padding: 16 }}>
+      <View style={styles.brandingRow}>
+        <View style={styles.brandingBadge}>
+          <Text style={styles.brandingText}>نبض بلس · الملف الصحي</Text>
         </View>
       </View>
-      {/* Next reminder */}
-      {!!nextRem && (
-        <TouchableOpacity onPress={() => go('meds')} style={[s.remCard, { backgroundColor: C.orange + '15', borderColor: C.orange }]}>
-          <Text style={{ fontSize: 22 }}>⏰</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.remTitle, { color: th.t1 }]}>جرعة قادمة</Text>
-            <Text style={[s.remSub, { color: th.t2 }]}>{nextRem.title || nextRem.medication_name || 'تذكير'}</Text>
+
+      <View style={[styles.profileCard, { backgroundColor: C.blue }]}>
+        <View style={styles.profileHeader}>
+          <View style={styles.avatarCircle}><Text style={{ fontSize: 32 }}>👤</Text></View>
+          <View style={{ flex: 1, marginRight: 12 }}>
+            <Text style={styles.profileName}>{user?.full_name || "—"}</Text>
+            <Text style={styles.profileMeta}>
+              {profile?.gender === "male" ? "ذكر" : profile?.gender === "female" ? "أنثى" : "—"}
+              {profile?.blood_type ? ` • ${profile.blood_type}` : ""}
+              {profile?.height_cm ? ` • ${profile.height_cm}سم` : ""}
+            </Text>
+            <Text style={styles.profileInsurance}>📱 {user?.phone || "—"}</Text>
           </View>
-          <Text style={{ color: C.orange }}>◀</Text>
-        </TouchableOpacity>
-      )}
-      {/* Vitals */}
-      <Text style={[s.sectTitle, { color: th.t1 }]}>المؤشرات الحيوية</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 10 }}>
-        <VitalCard label="السكر" val={sugarLast ? String(sugarLast.value) : '—'} unit="mg/dL" icon="🩸" color={C.green} data={sugarSeries.length ? sugarSeries : [0]} th={th} onPress={() => go('sugar')} />
-        <VitalCard label="الضغط" val={bpLast ? `${bpLast.systolic}/${bpLast.diastolic}` : '—'} unit="mmHg" icon="🫀" color={C.blue} data={bpSeries.length ? bpSeries : [0]} th={th} onPress={() => go('bp')} />
-        <VitalCard label="الوزن" val={wLast ? String(wLast.value) : '—'} unit="كجم" icon="⚖️" color={C.teal} data={wSeries.length ? wSeries : [0]} th={th} onPress={() => go('hub')} />
-      </ScrollView>
-      {/* Menu */}
-      <Text style={[s.sectTitle, { color: th.t1 }]}>الملف الصحي والأدوات</Text>
-      {([
-        { icon: "💊", label: "أدويتي وتذكيراتي", sub: `${reminders.length} تذكير نشط`, target: "meds", color: C.blue },
-        { icon: "🔁", label: "الأدوية المزمنة", sub: `${(profile?.long_term_medications || []).length} دواء مزمن (طلب تلقائي)`, target: "chronicMeds", color: C.indigo },
-        { icon: "🏥", label: "الأمراض المزمنة", sub: `${(profile?.chronic_diseases || []).length} حالة مسجّلة`, target: "chronic", color: C.red },
-        { icon: "⚠️", label: "الحساسية", sub: `${(profile?.allergies || []).length} حساسية`, target: "allergies", color: C.orange },
-        { icon: "📄", label: "الروشتات الرقمية", sub: `${rxs.length} وصفة`, target: "rxs", color: C.indigo },
-        { icon: "🔬", label: "نتائج التحاليل", sub: `${labs.length} تقرير`, target: "labs", color: C.teal },
-        { icon: "📦", label: "طلبات الصيدلية السابقة", sub: `${orders.length} طلب — إعادة الطلب`, target: "orders", color: C.green },
-        { icon: "👨‍👩‍👧", label: "كارت العائلة", sub: `${(profile?.dependents || []).length} تابع`, target: "family", color: C.pink },
-        { icon: "📱", label: "ملفي الطبي QR", sub: "كود المسح السريع", target: "qr", color: C.blue },
-        { icon: "⚙️", label: "الإعدادات", sub: "وضع داكن، إشعارات، لغة", target: "settings", color: C.teal },
-      ]).map((item, idx) => (
-        <TouchableOpacity key={idx} style={[s.menuRow, { backgroundColor: th.s1 }]} onPress={() => go(item.target)}>
-          <View style={[s.menuIc, { backgroundColor: item.color + '20' }]}><Text style={{ fontSize: 18 }}>{item.icon}</Text></View>
+        </View>
+        <View style={styles.fileNoContainer}>
+          <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>المعرف:</Text>
+          <Text style={styles.fileNoText}>{(user?.id || "—").slice(0, 8).toUpperCase()}</Text>
+        </View>
+      </View>
+
+      {refillAlerts.length > 0 && (
+        <TouchableOpacity style={[styles.reminderBar, { backgroundColor: th.s1, borderColor: C.orange }]} onPress={() => go("meds")}>
+          <Text style={{ fontSize: 18, marginLeft: 8 }}>⚠️</Text>
           <View style={{ flex: 1 }}>
-            <Text style={[s.menuLbl, { color: th.t1 }]}>{item.label}</Text>
-            <Text style={[s.menuSub, { color: th.t2 }]}>{item.sub}</Text>
+            <Text style={{ color: C.orange, fontWeight: "700", fontSize: 14 }}>تنبيه إعادة طلب — {refillAlerts.length} دواء</Text>
+            <Text style={{ color: th.t3, fontSize: 12 }}>{refillAlerts[0].medicine_name_ar} — متبقي {daysBetween(refillAlerts[0].refill_date) ?? "—"} أيام</Text>
           </View>
           <Text style={{ color: th.t3 }}>◀</Text>
         </TouchableOpacity>
-      ))}
-      {/* SOS */}
-      <TouchableOpacity onPress={() => go('emergency')} style={[s.sosBtn, { backgroundColor: C.red }]}>
-        <Text style={{ fontSize: 22 }}>🚨</Text>
-        <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800' }}>استغاثة SOS</Text>
-      </TouchableOpacity>
-    </ScrollView>
+      )}
+
+      {/* Vitals */}
+      <Text style={[styles.sectionTitle, { color: th.t1 }]}>المؤشرات الحيوية</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 20 }}>
+        <VitalCard dk={dk} label="السكر" icon="🩸" color={C.green}
+          val={latestGlucose ? String(latestGlucose.value) : "—"} unit="mg/dL"
+          data={glucose.slice(0, 6).reverse().map((v: any) => Number(v.value) || 0)}
+          onPress={() => go("sugar")} />
+        <VitalCard dk={dk} label="الضغط" icon="🫀" color={C.blue}
+          val={latestBp ? String(latestBp.value) : "—"} unit="mmHg"
+          data={bp.slice(0, 6).reverse().map((v: any) => Number(String(v.value).split("/")[0]) || 0)}
+          onPress={() => go("bp")} />
+        <VitalCard dk={dk} label="الوزن" icon="⚖️" color={C.teal}
+          val={latestWeight ? String(latestWeight.value) : "—"} unit="كجم"
+          data={weight.slice(0, 6).reverse().map((v: any) => Number(v.value) || 0)}
+          onPress={() => { /* future */ }} />
+      </ScrollView>
+
+      {/* Menu */}
+      <Text style={[styles.sectionTitle, { color: th.t1 }]}>الملف الصحي والأدوات</Text>
+      <View style={[styles.menuListContainer, { backgroundColor: th.s1 }]}>
+        {[
+          { icon: "💊", label: "أدويتي وتذكيراتي", sub: `${reminders.length} دواء نشط`, target: "meds", color: C.blue },
+          { icon: "🏥", label: "الأمراض المزمنة", sub: `${profile?.chronic_diseases?.length || 0} حالة مسجلة`, target: "chronic", color: C.red },
+          { icon: "⚠️", label: "الحساسية", sub: `${profile?.allergies?.length || 0} حالة حساسية`, target: "allergies", color: C.orange },
+          { icon: "🔪", label: "العمليات الجراحية", sub: `${profile?.surgeries?.length || 0} عملية مسجلة`, target: "surgeries", color: C.purple },
+          { icon: "📄", label: "الروشتات الرقمية", sub: `${prescriptions.length} وصفة`, target: "rxs", color: C.indigo },
+          { icon: "🔬", label: "نتائج التحاليل", sub: `${0} تقرير مخبري`, target: "labs", color: C.teal },
+          { icon: "📦", label: "طلباتي السابقة", sub: `${orders.length} طلب — إعادة الطلب`, target: "orders", color: C.pink },
+          { icon: "⚙️", label: "الإعدادات العامة", sub: "الوضع الداكن واللغة", target: "settings", color: C.teal },
+        ].map((item, idx) => (
+          <TouchableOpacity key={idx} style={[styles.menuItem, { borderBottomColor: th.sep }]} onPress={() => go(item.target)}>
+            <View style={[styles.menuItemIconBg, { backgroundColor: `${item.color}15` }]}>
+              <Text style={{ fontSize: 18 }}>{item.icon}</Text>
+            </View>
+            <View style={{ flex: 1, marginRight: 12 }}>
+              <Text style={[styles.menuItemLabel, { color: th.t1 }]}>{item.label}</Text>
+              <Text style={[styles.menuItemSub, { color: th.t3 }]}>{item.sub}</Text>
+            </View>
+            <Text style={{ color: th.t4, fontSize: 16 }}>◀</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <View style={styles.emergencyContainer}>
+        <TouchableOpacity style={styles.emergencyButton} onPress={() => router.push("/sos" as any)}>
+          <Text style={{ fontSize: 28 }}>🚨</Text>
+          <Text style={styles.emergencyButtonText}>استغاثة SOS</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
-function VitalCard({ label, val, unit, icon, color, data, th, onPress }: any) {
-  const max = Math.max(...data, 1);
+function VitalCard({ dk, label, icon, color, val, unit, data, onPress }: any) {
+  const th = getTheme(dk);
   return (
-    <TouchableOpacity onPress={onPress} style={[s.vitalCard, { backgroundColor: th.s1, borderColor: color + '40' }]}>
-      <Text style={{ fontSize: 18 }}>{icon}</Text>
-      <Text style={[s.vitalLbl, { color: th.t2 }]}>{label}</Text>
-      <Text style={[s.vitalVal, { color: th.t1 }]}>{val}</Text>
-      <Text style={[s.vitalUnit, { color: th.t3 }]}>{unit}</Text>
-      <View style={s.miniChart}>
-        {data.map((v: number, i: number) => (
-          <View key={i} style={[s.bar, { backgroundColor: color, height: Math.max(8, (v / max) * 30) }]} />
-        ))}
+    <TouchableOpacity style={[styles.vitalMiniCard, { backgroundColor: th.s1 }]} onPress={onPress}>
+      <View style={styles.vitalMiniHeader}>
+        <Text style={{ fontSize: 18 }}>{icon}</Text>
+        <Text style={[styles.vitalLabel, { color: th.t3 }]}>{label}</Text>
       </View>
+      <Text style={[styles.vitalValue, { color: th.t1 }]}>{val} <Text style={{ fontSize: 11, color: th.t3 }}>{unit}</Text></Text>
+      <MiniChart data={data} color={color} />
     </TouchableOpacity>
   );
 }
 
-// ═══════ MEDS / REMINDERS ═══════
-function Meds({ reminders, dk, th, onBack, reload }: any) {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
-  const open = (item?: any) => { setEditing(item || null); setModalOpen(true); };
-  const log = async (id: string, status: 'taken' | 'skipped') => { try { await api.health.logReminder(id, status); reload(); } catch (e: any) { Alert.alert('خطأ', e?.message || ''); } };
-  const del = async (id: string) => {
-    Alert.alert('حذف', 'حذف هذا التذكير؟', [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'حذف', style: 'destructive', onPress: async () => { try { await api.health.deleteReminder(id); reload(); } catch (e: any) { Alert.alert('خطأ', e?.message || ''); } } },
+// ═════ MEDS SCREEN ═════
+function MedsScreen({ dk, reminders, setReminders, refreshAll, onBack, user }: any) {
+  const th = getTheme(dk);
+  const [showAdd, setShowAdd] = useState(false);
+
+  const handleRefillBroadcast = async (rem: any) => {
+    Alert.alert(
+      "إعادة طلب الدواء",
+      `هل تريد بث طلب إعادة صرف "${rem.medicine_name_ar}" إلى أقرب الصيدليات الآن؟`,
+      [
+        { text: "إلغاء", style: "cancel" },
+        {
+          text: "اطلب الآن", onPress: async () => {
+            try {
+              // Direct order to nearest pharmacy using current delivery profile from user
+              router.push({
+                pathname: "/order/composer" as any,
+                params: { medicine_name: rem.medicine_name_ar, medicine_id: rem.medicine_id || "", qty: "1" }
+              } as any);
+            } catch (e: any) {
+              showGlobalToast(e?.message || "تعذر إرسال الطلب", "error");
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleSnooze = async (rem: any) => {
+    try {
+      const newDate = new Date(Date.now() + 3 * 86400000).toISOString();
+      await api.health.updateReminder(rem.id, { refill_date: newDate });
+      showGlobalToast("تم تأجيل التنبيه 3 أيام", "success");
+      refreshAll();
+    } catch (e: any) { showGlobalToast(e?.message || "فشلت العملية", "error"); }
+  };
+
+  const handleDelete = async (rem: any) => {
+    Alert.alert("حذف الدواء", `حذف "${rem.medicine_name_ar}" من تذكيراتك؟`, [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "حذف", style: "destructive", onPress: async () => {
+          try {
+            await api.health.deleteReminder(rem.id);
+            setReminders((prev: any[]) => prev.filter(x => x.id !== rem.id));
+            showGlobalToast("تم الحذف", "success");
+          } catch (e: any) { showGlobalToast(e?.message || "فشل الحذف", "error"); }
+        }
+      }
     ]);
   };
-  const toggle = async (id: string, v: boolean) => { try { await api.health.toggleReminder(id, v); reload(); } catch {} };
+
+  const handleToggleChronic = async (rem: any) => {
+    try {
+      await api.health.updateReminder(rem.id, { chronic: !rem.chronic });
+      setReminders((prev: any[]) => prev.map(x => x.id === rem.id ? { ...x, chronic: !rem.chronic } : x));
+    } catch (e: any) { showGlobalToast(e?.message || "فشلت العملية", "error"); }
+  };
+
+  const handleLog = async (rem: any, status: "taken" | "skipped") => {
+    try {
+      await api.health.logReminder(rem.id, status, "");
+      showGlobalToast(status === "taken" ? "تم تسجيل أخذ الجرعة" : "تم التخطي", "success");
+      refreshAll();
+    } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+  };
+
   return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="أدويتي وتذكيراتي" onBack={onBack} rightLabel="+ إضافة" onRight={() => open()} />
-      {reminders.length === 0 && <Empty th={th} icon="💊" text="لا توجد تذكيرات. أضف أول دواء" />}
-      {reminders.map((r: any) => (
-        <View key={r.id} style={[s.medCard, { backgroundColor: th.s1 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={[s.medIc, { backgroundColor: C.blue + '20' }]}><Text style={{ fontSize: 20 }}>💊</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={[s.medName, { color: th.t1 }]}>{r.title || r.medication_name}</Text>
-              <Text style={[s.medSub, { color: th.t2 }]}>{r.dosage || ''} {r.frequency ? `· ${r.frequency}` : ''}</Text>
-              {!!(r.times && r.times.length) && <Text style={[s.medTimes, { color: C.blue }]}>{r.times.join(' · ')}</Text>}
+    <View>
+      <Header dk={dk} title="أدويتي وتذكيراتي" onBack={onBack}
+        rightButton={
+          <TouchableOpacity onPress={() => setShowAdd(true)} style={[styles.backButton, { backgroundColor: C.blue + "20" }]}>
+            <Text style={{ color: C.blue, fontSize: 22, fontWeight: "700" }}>+</Text>
+          </TouchableOpacity>
+        } />
+      <View style={{ padding: 16 }}>
+        {reminders.length === 0 ? (
+          <EmptyState dk={dk} icon="💊" text="لا توجد أدوية مسجلة. اضغط + لإضافة دواء وتذكير." />
+        ) : reminders.map((med: any) => {
+          const daysLeft = med.refill_date ? daysBetween(med.refill_date) : null;
+          const needsRefill = med.chronic && daysLeft !== null && daysLeft <= 3;
+          return (
+            <View key={med.id} style={[styles.subScreenCard, { backgroundColor: th.s1, borderLeftWidth: needsRefill ? 4 : 0, borderLeftColor: C.orange }]}>
+              <View style={styles.cardHeaderRow}>
+                <View style={[styles.cardIconBox, { backgroundColor: C.blue + "15" }]}>
+                  <Text style={{ fontSize: 22 }}>💊</Text>
+                </View>
+                <View style={{ flex: 1, marginRight: 12 }}>
+                  <Text style={[styles.medNameText, { color: th.t1 }]}>{med.medicine_name_ar}</Text>
+                  <Text style={{ color: th.t3, fontSize: 12 }}>{med.dose} • {med.frequency || "يومياً"}</Text>
+                </View>
+                <TouchableOpacity onPress={() => handleDelete(med)} style={{ padding: 6 }}>
+                  <Text style={{ color: C.red, fontSize: 18 }}>🗑️</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.medTimesRow}>
+                {(med.times || []).map((t: string, i: number) => (
+                  <View key={i} style={[styles.timeBadge, { backgroundColor: C.blue + "15" }]}>
+                    <Text style={{ color: C.blue, fontSize: 11, fontWeight: "600" }}>⏰ {t}</Text>
+                  </View>
+                ))}
+                {med.instructions_ar ? (
+                  <View style={[styles.timeBadge, { backgroundColor: C.green + "15" }]}>
+                    <Text style={{ color: C.green, fontSize: 11, fontWeight: "600" }}>📝 {med.instructions_ar}</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {needsRefill && (
+                <View style={{ marginTop: 12, padding: 10, backgroundColor: C.orange + "10", borderRadius: 10 }}>
+                  <Text style={{ color: C.orange, fontWeight: "700", fontSize: 12, marginBottom: 8 }}>
+                    ⚠️ متبقي {daysLeft} أيام — يُنصح بإعادة الطلب الآن
+                  </Text>
+                  <View style={{ flexDirection: "row-reverse", gap: 6 }}>
+                    <TouchableOpacity onPress={() => handleRefillBroadcast(med)} style={{ flex: 1, backgroundColor: C.orange, padding: 8, borderRadius: 8, alignItems: "center" }}>
+                      <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>اطلب الآن</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => handleSnooze(med)} style={{ flex: 1, backgroundColor: th.s3, padding: 8, borderRadius: 8, alignItems: "center" }}>
+                      <Text style={{ color: th.t1, fontWeight: "700", fontSize: 12 }}>أجّل 3 أيام</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              <View style={{ flexDirection: "row-reverse", marginTop: 10, gap: 6 }}>
+                <TouchableOpacity onPress={() => handleLog(med, "taken")} style={{ flex: 1, backgroundColor: C.green + "20", padding: 8, borderRadius: 8, alignItems: "center" }}>
+                  <Text style={{ color: C.green, fontWeight: "700", fontSize: 12 }}>✓ أخذتها</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handleLog(med, "skipped")} style={{ flex: 1, backgroundColor: C.red + "10", padding: 8, borderRadius: 8, alignItems: "center" }}>
+                  <Text style={{ color: C.red, fontWeight: "700", fontSize: 12 }}>تخطّي</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handleToggleChronic(med)} style={{ flex: 1, backgroundColor: med.chronic ? C.purple + "20" : th.s3, padding: 8, borderRadius: 8, alignItems: "center" }}>
+                  <Text style={{ color: med.chronic ? C.purple : th.t2, fontWeight: "700", fontSize: 12 }}>{med.chronic ? "✓ مزمن" : "تحديد مزمن"}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-            <Switch value={!!r.active} onValueChange={(v) => toggle(r.id, v)} />
-          </View>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-            <TouchableOpacity onPress={() => log(r.id, 'taken')} style={[s.miniBtn, { backgroundColor: C.green + '20' }]}><Text style={{ color: C.green, fontWeight: '700', fontSize: 12 }}>✓ أخذت</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => log(r.id, 'skipped')} style={[s.miniBtn, { backgroundColor: C.orange + '20' }]}><Text style={{ color: C.orange, fontWeight: '700', fontSize: 12 }}>تخطي</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => open(r)} style={[s.miniBtn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontSize: 12 }}>تعديل</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => del(r.id)} style={[s.miniBtn, { backgroundColor: C.red + '15' }]}><Text style={{ color: C.red, fontSize: 12 }}>🗑</Text></TouchableOpacity>
-          </View>
-        </View>
-      ))}
-      <ReminderEditor open={modalOpen} editing={editing} th={th} onClose={() => setModalOpen(false)} onSaved={() => { setModalOpen(false); reload(); }} />
-    </ScrollView>
+          );
+        })}
+      </View>
+      <AddReminderModal visible={showAdd} onClose={() => setShowAdd(false)} onSaved={refreshAll} dk={dk} />
+    </View>
   );
 }
 
-function ReminderEditor({ open, editing, th, onClose, onSaved }: any) {
-  const [title, setTitle] = useState('');
-  const [dosage, setDosage] = useState('');
-  const [frequency, setFrequency] = useState('مرة يومياً');
-  const [times, setTimes] = useState('08:00');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    setTitle(editing?.title || editing?.medication_name || '');
-    setDosage(editing?.dosage || '');
-    setFrequency(editing?.frequency || 'مرة يومياً');
-    setTimes(((editing?.times || []) as string[]).join(', ') || '08:00');
-  }, [editing, open]);
-  const save = async () => {
-    if (!title.trim()) { Alert.alert('الاسم إجباري'); return; }
-    setBusy(true);
-    const body = { title: title.trim(), medication_name: title.trim(), dosage: dosage.trim(), frequency: frequency.trim(), times: times.split(',').map(t => t.trim()).filter(Boolean), active: true };
-    try {
-      if (editing?.id) await api.health.updateReminder(editing.id, body);
-      else await api.health.createReminder(body);
-      onSaved();
-    } catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-    finally { setBusy(false); }
+// ═════ Vitals: SUGAR ═════
+function SugarScreen({ dk, glucose, setGlucose, refreshAll, onBack, user }: any) {
+  const th = getTheme(dk);
+  const [showAdd, setShowAdd] = useState(false);
+
+  const handleDelete = async (id: string) => {
+    Alert.alert("حذف القراءة", "تأكيد الحذف؟", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "حذف", style: "destructive", onPress: async () => {
+          try {
+            await api.health.deleteVital(id);
+            setGlucose((prev: any[]) => prev.filter(x => x.id !== id));
+            showGlobalToast("تم الحذف", "success");
+          } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+        }
+      }
+    ]);
   };
+
+  const chartData = glucose.slice(0, 7).reverse().map((g: any) => Number(g.value) || 0);
   return (
-    <Modal transparent visible={open} animationType="slide" onRequestClose={onClose}>
-      <View style={s.modalOv}>
-        <View style={[s.modalCard, { backgroundColor: th.s1 }]}>
-          <Text style={[s.modalTitle, { color: th.t1 }]}>{editing ? 'تعديل تذكير' : 'تذكير جديد'}</Text>
-          <Field th={th} label="اسم الدواء" value={title} onChange={setTitle} />
-          <Field th={th} label="الجرعة" value={dosage} onChange={setDosage} placeholder="مثل: حبة واحدة" />
-          <Field th={th} label="التكرار" value={frequency} onChange={setFrequency} />
-          <Field th={th} label="الأوقات (مفصولة بفاصلة)" value={times} onChange={setTimes} placeholder="08:00, 20:00" />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <TouchableOpacity onPress={onClose} style={[s.btn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontWeight: '700' }}>إلغاء</Text></TouchableOpacity>
-            <TouchableOpacity onPress={save} disabled={busy} style={[s.btn, { backgroundColor: C.blue, flex: 1.5 }]}>{busy ? <ActivityIndicator color="#FFF" /> : <Text style={{ color: '#FFF', fontWeight: '800' }}>حفظ</Text>}</TouchableOpacity>
+    <View>
+      <Header dk={dk} title="قراءات سكر الدم" onBack={onBack}
+        rightButton={
+          <TouchableOpacity onPress={() => setShowAdd(true)} style={[styles.backButton, { backgroundColor: C.blue + "20" }]}>
+            <Text style={{ color: C.blue, fontSize: 22, fontWeight: "700" }}>+</Text>
+          </TouchableOpacity>
+        } />
+      <View style={{ padding: 16 }}>
+        <View style={[styles.subScreenCard, { backgroundColor: th.s1 }]}>
+          <Text style={[styles.cardTitle, { color: th.t1 }]}>مخطط آخر 7 قراءات</Text>
+          <MiniChart data={chartData} color={C.blue} />
+        </View>
+        {glucose.length === 0 ? (
+          <EmptyState dk={dk} icon="🩸" text="لم تسجّل أي قراءة بعد. اضغط + لإضافة قراءة." />
+        ) : glucose.map((r: any) => (
+          <TouchableOpacity key={r.id} onLongPress={() => handleDelete(r.id)} style={[styles.readingRowItem, { backgroundColor: th.s1 }]}>
+            <View>
+              <Text style={[styles.badgeType, { backgroundColor: C.orange + "15", color: C.orange }]}>{r.context || "قراءة"}</Text>
+              <Text style={{ color: th.t3, fontSize: 11, marginTop: 4 }}>{fmtDate(r.measured_at)} • {fmtTimeShort(r.measured_at)}</Text>
+            </View>
+            <Text style={[styles.readingValueText, { color: Number(r.value) > 140 ? C.red : C.green }]}>
+              {r.value} <Text style={{ fontSize: 12, color: th.t3 }}>{r.unit || "mg/dL"}</Text>
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <AddVitalModal visible={showAdd} onClose={() => setShowAdd(false)} type={V_GLUCOSE} unit="mg/dL" onSaved={refreshAll} dk={dk} />
+    </View>
+  );
+}
+
+// ═════ Vitals: BP ═════
+function BPScreen({ dk, bp, setBp, refreshAll, onBack }: any) {
+  const th = getTheme(dk);
+  const [showAdd, setShowAdd] = useState(false);
+
+  const handleDelete = async (id: string) => {
+    Alert.alert("حذف القياس", "تأكيد الحذف؟", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "حذف", style: "destructive", onPress: async () => {
+          try {
+            await api.health.deleteVital(id);
+            setBp((prev: any[]) => prev.filter(x => x.id !== id));
+            showGlobalToast("تم الحذف", "success");
+          } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+        }
+      }
+    ]);
+  };
+
+  return (
+    <View>
+      <Header dk={dk} title="قياسات ضغط الدم" onBack={onBack}
+        rightButton={
+          <TouchableOpacity onPress={() => setShowAdd(true)} style={[styles.backButton, { backgroundColor: C.blue + "20" }]}>
+            <Text style={{ color: C.blue, fontSize: 22, fontWeight: "700" }}>+</Text>
+          </TouchableOpacity>
+        } />
+      <View style={{ padding: 16 }}>
+        {bp.length === 0 ? (
+          <EmptyState dk={dk} icon="🫀" text="لم تسجّل أي قياس ضغط بعد. اضغط + لإضافة قياس." />
+        ) : bp.map((r: any) => {
+          const [sys, dia] = String(r.value).split("/");
+          return (
+            <TouchableOpacity key={r.id} onLongPress={() => handleDelete(r.id)} style={[styles.readingRowItem, { backgroundColor: th.s1 }]}>
+              <View>
+                <Text style={{ color: th.t1, fontWeight: "600" }}>{fmtDate(r.measured_at)} — {fmtTimeShort(r.measured_at)}</Text>
+                {r.context ? <Text style={{ color: C.red, fontSize: 12, marginTop: 4 }}>📝 {r.context}</Text> : null}
+              </View>
+              <View style={{ alignItems: "flex-end" }}>
+                <Text style={{ fontSize: 22, fontWeight: "800", color: th.t1 }}>{sys}/{dia || "—"}</Text>
+                <Text style={{ color: th.t3, fontSize: 10 }}>{r.unit || "mmHg"}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <AddVitalModal visible={showAdd} onClose={() => setShowAdd(false)} type={V_BP} unit="mmHg" onSaved={refreshAll} dk={dk} dualValue />
+    </View>
+  );
+}
+
+// ═════ Chronic Diseases ═════
+function ChronicScreen({ dk, profile, setProfile, refreshAll, onBack }: any) {
+  const th = getTheme(dk);
+  const [showAdd, setShowAdd] = useState(false);
+  const items = profile?.chronic_diseases || [];
+
+  const handleDelete = async (id: string) => {
+    Alert.alert("حذف الحالة", "تأكيد حذف هذه الحالة من ملفك الطبي؟", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "حذف", style: "destructive", onPress: async () => {
+          try {
+            const updated = await api.medicalProfile.delChronicDisease(id);
+            setProfile(updated);
+            showGlobalToast("تم الحذف", "success");
+          } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+        }
+      }
+    ]);
+  };
+
+  return (
+    <View>
+      <Header dk={dk} title="الأمراض المزمنة" onBack={onBack}
+        rightButton={
+          <TouchableOpacity onPress={() => setShowAdd(true)} style={[styles.backButton, { backgroundColor: C.blue + "20" }]}>
+            <Text style={{ color: C.blue, fontSize: 22, fontWeight: "700" }}>+</Text>
+          </TouchableOpacity>
+        } />
+      <View style={{ padding: 16 }}>
+        {items.length === 0 ? (
+          <EmptyState dk={dk} icon="🏥" text="لا توجد أمراض مزمنة مسجلة. اضغط + للإضافة." />
+        ) : items.map((item: any) => (
+          <View key={item.id} style={[styles.subScreenCard, { backgroundColor: th.s1 }]}>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center" }}>
+              <View style={[styles.cardIconBox, { backgroundColor: C.red + "15" }]}>
+                <Text style={{ fontSize: 20 }}>🩺</Text>
+              </View>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <Text style={[styles.medNameText, { color: th.t1 }]}>{item.name_ar || item.name}</Text>
+                <Text style={{ color: th.t3, fontSize: 12 }}>
+                  {item.since_year ? `منذ ${item.since_year}` : ""}
+                  {item.severity ? ` • ${item.severity}` : ""}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => handleDelete(item.id)}><Text style={{ color: C.red, fontSize: 18 }}>🗑️</Text></TouchableOpacity>
+            </View>
+            {item.notes ? <Text style={[styles.notesContainer, { backgroundColor: th.s2, color: th.t2 }]}>{item.notes}</Text> : null}
           </View>
+        ))}
+      </View>
+      <AddListItemModal
+        visible={showAdd} onClose={() => setShowAdd(false)} dk={dk}
+        title="إضافة مرض مزمن"
+        fields={[
+          { key: "name_ar", label: "اسم الحالة", required: true },
+          { key: "since_year", label: "سنة التشخيص (مثال: 2023)", keyboard: "numeric" as const },
+          { key: "severity", label: "الشدة (خفيف/متوسط/شديد)" },
+          { key: "notes", label: "ملاحظات", multiline: true },
+        ]}
+        onSave={async (data: any) => {
+          const updated = await api.medicalProfile.addChronicDisease(data);
+          setProfile(updated);
+        }}
+      />
+    </View>
+  );
+}
+
+// ═════ Allergies ═════
+function AllergiesScreen({ dk, profile, setProfile, onBack }: any) {
+  const th = getTheme(dk);
+  const [showAdd, setShowAdd] = useState(false);
+  const items = profile?.allergies || [];
+
+  const handleDelete = async (id: string) => {
+    Alert.alert("حذف الحساسية", "تأكيد الحذف؟", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "حذف", style: "destructive", onPress: async () => {
+          try {
+            const updated = await api.medicalProfile.delAllergy(id);
+            setProfile(updated);
+            showGlobalToast("تم الحذف", "success");
+          } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+        }
+      }
+    ]);
+  };
+
+  const sevColor = (s: string) => s === "severe" || s === "شديدة" ? C.red : s === "moderate" || s === "متوسطة" ? C.orange : C.yellow;
+
+  return (
+    <View>
+      <Header dk={dk} title="سجل الحساسية" onBack={onBack}
+        rightButton={
+          <TouchableOpacity onPress={() => setShowAdd(true)} style={[styles.backButton, { backgroundColor: C.blue + "20" }]}>
+            <Text style={{ color: C.blue, fontSize: 22, fontWeight: "700" }}>+</Text>
+          </TouchableOpacity>
+        } />
+      <View style={{ padding: 16 }}>
+        {items.length === 0 ? (
+          <EmptyState dk={dk} icon="⚠️" text="لا توجد حساسيات مسجلة. اضغط + للإضافة." />
+        ) : items.map((item: any) => (
+          <TouchableOpacity key={item.id} onLongPress={() => handleDelete(item.id)} style={[styles.readingRowItem, { backgroundColor: th.s1, borderRightWidth: 4, borderRightColor: sevColor(item.severity) }]}>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={[styles.medNameText, { color: th.t1 }]}>{item.name_ar || item.name}</Text>
+                {item.severity ? <Text style={[styles.badgeType, { backgroundColor: sevColor(item.severity) + "15", color: sevColor(item.severity) }]}>{item.severity}</Text> : null}
+              </View>
+              {item.reaction ? <Text style={{ color: C.red, fontSize: 12, marginTop: 6, textAlign: "right" }}>⚠️ {item.reaction}</Text> : null}
+              {item.type ? <Text style={{ color: th.t3, fontSize: 11, marginTop: 4, textAlign: "right" }}>النوع: {item.type}</Text> : null}
+            </View>
+          </TouchableOpacity>
+        ))}
+        <Text style={{ color: th.t3, fontSize: 11, textAlign: "center", marginTop: 12 }}>اضغط مطولاً على حساسية للحذف</Text>
+      </View>
+      <AddListItemModal
+        visible={showAdd} onClose={() => setShowAdd(false)} dk={dk}
+        title="إضافة حساسية"
+        fields={[
+          { key: "name_ar", label: "اسم الحساسية (دواء / طعام / مادة)", required: true },
+          { key: "type", label: "النوع (دواء/طعام/بيئي)" },
+          { key: "severity", label: "الشدة (خفيفة/متوسطة/شديدة)" },
+          { key: "reaction", label: "رد الفعل (مثال: طفح، ضيق تنفس)", multiline: true },
+        ]}
+        onSave={async (data: any) => {
+          const updated = await api.medicalProfile.addAllergy(data);
+          setProfile(updated);
+        }}
+      />
+    </View>
+  );
+}
+
+// ═════ Surgeries ═════
+function SurgeriesScreen({ dk, profile, setProfile, onBack }: any) {
+  const th = getTheme(dk);
+  const [showAdd, setShowAdd] = useState(false);
+  const items = profile?.surgeries || [];
+
+  const handleDelete = async (id: string) => {
+    Alert.alert("حذف العملية", "تأكيد الحذف؟", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "حذف", style: "destructive", onPress: async () => {
+          try {
+            const updated = await api.medicalProfile.delSurgery(id);
+            setProfile(updated);
+            showGlobalToast("تم الحذف", "success");
+          } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+        }
+      }
+    ]);
+  };
+
+  return (
+    <View>
+      <Header dk={dk} title="العمليات الجراحية" onBack={onBack}
+        rightButton={
+          <TouchableOpacity onPress={() => setShowAdd(true)} style={[styles.backButton, { backgroundColor: C.blue + "20" }]}>
+            <Text style={{ color: C.blue, fontSize: 22, fontWeight: "700" }}>+</Text>
+          </TouchableOpacity>
+        } />
+      <View style={{ padding: 16 }}>
+        {items.length === 0 ? (
+          <EmptyState dk={dk} icon="🔪" text="لا توجد عمليات مسجلة. اضغط + للإضافة." />
+        ) : items.map((item: any) => (
+          <View key={item.id} style={[styles.subScreenCard, { backgroundColor: th.s1 }]}>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center" }}>
+              <View style={[styles.cardIconBox, { backgroundColor: C.purple + "15" }]}>
+                <Text style={{ fontSize: 20 }}>🔪</Text>
+              </View>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <Text style={[styles.medNameText, { color: th.t1 }]}>{item.name_ar || item.name}</Text>
+                <Text style={{ color: th.t3, fontSize: 12 }}>
+                  {item.year ? `السنة ${item.year}` : ""}
+                  {item.hospital ? ` • ${item.hospital}` : ""}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => handleDelete(item.id)}><Text style={{ color: C.red, fontSize: 18 }}>🗑️</Text></TouchableOpacity>
+            </View>
+            {item.notes ? <Text style={[styles.notesContainer, { backgroundColor: th.s2, color: th.t2 }]}>{item.notes}</Text> : null}
+          </View>
+        ))}
+      </View>
+      <AddListItemModal
+        visible={showAdd} onClose={() => setShowAdd(false)} dk={dk}
+        title="إضافة عملية جراحية"
+        fields={[
+          { key: "name_ar", label: "اسم العملية", required: true },
+          { key: "year", label: "السنة", keyboard: "numeric" as const },
+          { key: "hospital", label: "المستشفى" },
+          { key: "notes", label: "ملاحظات", multiline: true },
+        ]}
+        onSave={async (data: any) => {
+          const updated = await api.medicalProfile.addSurgery(data);
+          setProfile(updated);
+        }}
+      />
+    </View>
+  );
+}
+
+// ═════ Prescriptions ═════
+function RxScreen({ dk, prescriptions, onBack }: any) {
+  const th = getTheme(dk);
+  return (
+    <View>
+      <Header dk={dk} title="الروشتات الرقمية" onBack={onBack} />
+      <View style={{ padding: 16 }}>
+        {prescriptions.length === 0 ? (
+          <EmptyState dk={dk} icon="📄" text="لا توجد وصفات مسجلة بعد." />
+        ) : prescriptions.map((rx: any) => (
+          <TouchableOpacity key={rx.id} style={[styles.subScreenCard, { backgroundColor: th.s1 }]}
+            onPress={() => router.push(`/prescription/${rx.id}` as any)}>
+            <Text style={{ color: th.t1, fontWeight: "700", fontSize: 16, textAlign: "right" }}>{rx.doctor_name || rx.created_by_name || "وصفة طبية"}</Text>
+            <Text style={{ color: th.t3, fontSize: 12, marginBottom: 8, textAlign: "right" }}>
+              {fmtDate(rx.created_at || rx.createdAt)}
+              {rx.specialty ? ` • ${rx.specialty}` : ""}
+            </Text>
+            {rx.diagnosis ? <Text style={{ color: th.t2, fontSize: 13, marginBottom: 8, textAlign: "right" }}>التشخيص: {rx.diagnosis}</Text> : null}
+            <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 6 }}>
+              {(rx.items || []).slice(0, 5).map((m: any, idx: number) => (
+                <View key={idx} style={[styles.timeBadge, { backgroundColor: th.s2 }]}>
+                  <Text style={{ color: th.t2, fontSize: 11 }}>💊 {m.medicine_name_ar || m.name_ar || m.name}</Text>
+                </View>
+              ))}
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// ═════ Lab Results ═════
+function LabsScreen({ dk, onBack }: any) {
+  const th = getTheme(dk);
+  const [results, setResults] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await api.labResults.mine();
+        setResults(Array.isArray(r) ? r : []);
+      } catch { setResults([]); }
+      finally { setLoading(false); }
+    })();
+  }, []);
+
+  return (
+    <View>
+      <Header dk={dk} title="نتائج التحاليل المخبرية" onBack={onBack} />
+      <View style={{ padding: 16 }}>
+        {loading ? <ActivityIndicator color={C.blue} /> :
+          results.length === 0 ? (
+            <EmptyState dk={dk} icon="🔬" text="لا توجد نتائج تحاليل مسجلة." />
+          ) : results.map((item: any) => (
+            <View key={item.id} style={[styles.subScreenCard, { backgroundColor: th.s1 }]}>
+              <Text style={{ color: th.t1, fontWeight: "700", fontSize: 16, textAlign: "right" }}>{item.lab_name || "مختبر"}</Text>
+              <Text style={{ color: th.t3, fontSize: 12, marginBottom: 12, textAlign: "right" }}>{fmtDate(item.created_at || item.createdAt)}</Text>
+              {(item.tests || []).map((t: any, idx: number) => (
+                <View key={idx} style={[styles.menuItem, { borderBottomWidth: 0, paddingVertical: 8 }]}>
+                  <Text style={{ color: th.t1, flex: 1, textAlign: "right" }}>{t.name}</Text>
+                  <Text style={{ color: t.status === "normal" ? C.green : C.red, fontWeight: "700" }}>{t.value}</Text>
+                </View>
+              ))}
+            </View>
+          ))}
+      </View>
+    </View>
+  );
+}
+
+// ═════ Orders History + Reorder ═════
+function OrdersHistoryScreen({ dk, orders, refreshAll, onBack, user }: any) {
+  const th = getTheme(dk);
+  const [reorderTarget, setReorderTarget] = useState<any>(null);
+
+  const handleFullReorder = async (order: any) => {
+    Alert.alert("إعادة الطلب الكامل", "إرسال نفس العناصر إلى أقرب صيدلية؟", [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "تأكيد", onPress: async () => {
+          try {
+            const newOrder: any = await api.orders.reorder(order.id);
+            showGlobalToast("تم إنشاء الطلب", "success");
+            if (newOrder?.id) router.push(`/order/${newOrder.id}` as any);
+          } catch (e: any) { showGlobalToast(e?.message || "فشلت إعادة الطلب", "error"); }
+        }
+      }
+    ]);
+  };
+
+  return (
+    <View>
+      <Header dk={dk} title="طلباتي السابقة" onBack={onBack} />
+      <View style={{ padding: 16 }}>
+        {orders.length === 0 ? (
+          <EmptyState dk={dk} icon="📦" text="لا توجد طلبات سابقة." />
+        ) : orders.map((o: any) => (
+          <View key={o.id} style={[styles.subScreenCard, { backgroundColor: th.s1 }]}>
+            <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <Text style={{ color: th.t1, fontWeight: "700", fontSize: 14 }}>طلب #{(o.id || "").slice(-6).toUpperCase()}</Text>
+              <Text style={[styles.badgeType, { backgroundColor: stateColor(o.state) + "15", color: stateColor(o.state) }]}>{stateLabel(o.state)}</Text>
+            </View>
+            <Text style={{ color: th.t3, fontSize: 12, textAlign: "right" }}>{fmtDate(o.createdAt || o.created_at)} • {(o.items || []).length} عنصر • {o.total || 0} ر.س</Text>
+            <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 4, marginTop: 8 }}>
+              {(o.items || []).slice(0, 3).map((it: any, i: number) => (
+                <View key={i} style={[styles.timeBadge, { backgroundColor: th.s2 }]}>
+                  <Text style={{ color: th.t2, fontSize: 10 }}>💊 {it.name_ar} ×{it.qty}</Text>
+                </View>
+              ))}
+              {(o.items || []).length > 3 ? <Text style={{ color: th.t3, fontSize: 11, alignSelf: "center" }}>+{(o.items || []).length - 3}</Text> : null}
+            </View>
+            <View style={{ flexDirection: "row-reverse", gap: 6, marginTop: 12 }}>
+              <TouchableOpacity onPress={() => handleFullReorder(o)} style={{ flex: 1, backgroundColor: C.blue, padding: 10, borderRadius: 10, alignItems: "center" }}>
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>↻ إعادة كاملة</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setReorderTarget(o)} style={{ flex: 1, backgroundColor: C.purple, padding: 10, borderRadius: 10, alignItems: "center" }}>
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>✏️ إعادة بتعديل</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push(`/order/${o.id}` as any)} style={{ flex: 0.7, backgroundColor: th.s3, padding: 10, borderRadius: 10, alignItems: "center" }}>
+                <Text style={{ color: th.t1, fontWeight: "700", fontSize: 13 }}>👁</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))}
+      </View>
+      <PartialReorderModal
+        visible={!!reorderTarget} order={reorderTarget}
+        onClose={() => setReorderTarget(null)}
+        onDone={(newOrderId: string) => {
+          setReorderTarget(null);
+          if (newOrderId) router.push(`/order/${newOrderId}` as any);
+        }}
+        dk={dk}
+      />
+    </View>
+  );
+}
+
+function stateColor(s: string): string {
+  if (s === "delivered") return C.green;
+  if (s === "cancelled" || s === "rejected") return C.red;
+  if (s === "out_for_delivery" || s === "preparing") return C.orange;
+  return C.blue;
+}
+function stateLabel(s: string): string {
+  const m: any = {
+    created: "تم الإنشاء", validated: "مؤكد", pharmacy_received: "في الصيدلية",
+    accepted: "مقبول", preparing: "قيد التحضير", ready_for_dispatch: "جاهز",
+    assigned_to_delivery: "مسند للتوصيل", out_for_delivery: "في الطريق",
+    delivered: "تم التسليم", cancelled: "ملغي", rejected: "مرفوض",
+    escalated_to_admin: "مع الإدارة", partially_fulfilled: "جزئي",
+  };
+  return m[s] || s;
+}
+
+// ═════ Settings ═════
+function SettingsScreen({ dk, profile, setProfile, onBack, toggleDk, user }: any) {
+  const th = getTheme(dk);
+  const { logout } = useApp();
+  const [showEditProfile, setShowEditProfile] = useState(false);
+
+  return (
+    <View>
+      <Header dk={dk} title="الإعدادات" onBack={onBack} />
+      <View style={{ padding: 16 }}>
+        <View style={[styles.menuListContainer, { backgroundColor: th.s1 }]}>
+          <TouchableOpacity style={[styles.menuItem, { borderBottomColor: th.sep }]} onPress={() => setShowEditProfile(true)}>
+            <Text style={{ color: th.t1, flex: 1, textAlign: "right", fontSize: 15 }}>تعديل البيانات الأساسية (الوزن/الطول/فصيلة الدم)</Text>
+            <Text style={{ color: th.t3 }}>◀</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.menuItem, { borderBottomColor: th.sep }]} onPress={toggleDk}>
+            <Text style={{ color: th.t1, flex: 1, textAlign: "right", fontSize: 15 }}>الوضع الداكن</Text>
+            <Text style={{ fontSize: 18 }}>{dk ? "☀️" : "🌙"}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.menuItem, { borderBottomWidth: 0 }]} onPress={async () => {
+            Alert.alert("تسجيل الخروج", "هل أنت متأكد؟", [
+              { text: "إلغاء", style: "cancel" },
+              { text: "خروج", style: "destructive", onPress: () => logout() },
+            ]);
+          }}>
+            <Text style={{ color: C.red, flex: 1, textAlign: "right", fontSize: 15, fontWeight: "600" }}>تسجيل الخروج</Text>
+          </TouchableOpacity>
         </View>
       </View>
+      <EditProfileModal visible={showEditProfile} onClose={() => setShowEditProfile(false)} profile={profile} setProfile={setProfile} dk={dk} />
+    </View>
+  );
+}
+
+// ═════ MODALS ═════
+function ModalShell({ visible, onClose, title, children, dk }: any) {
+  const th = getTheme(dk);
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: th.s1 }]}>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+              <Text style={{ color: th.t1, fontSize: 16, fontWeight: "700" }}>{title}</Text>
+              <TouchableOpacity onPress={onClose}><Text style={{ color: th.t3, fontSize: 18 }}>✕</Text></TouchableOpacity>
+            </View>
+            {children}
+          </View>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
-// ═══════ VITALS (Sugar/BP) ═══════
-function VitalsView({ type, rows, dk, th, onBack, reload }: any) {
-  const [open, setOpen] = useState(false);
-  const [val, setVal] = useState('');
-  const [val2, setVal2] = useState(''); // diastolic for BP
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const isBP = type === 'blood_pressure';
-  const save = async () => {
-    if (!val.trim()) { Alert.alert('القيمة إجبارية'); return; }
-    setBusy(true);
-    const data: any = isBP
-      ? { type, systolic: parseFloat(val), diastolic: parseFloat(val2 || '0'), notes: note }
-      : { type, value: parseFloat(val), unit: type === 'glucose' ? 'mg/dL' : '', notes: note };
-    try { await api.health.addVital(data); setOpen(false); setVal(''); setVal2(''); setNote(''); reload(); }
-    catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-    finally { setBusy(false); }
-  };
-  const del = async (id: string) => {
-    try { await api.health.deleteVital(id); reload(); } catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-  };
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title={isBP ? 'قراءات الضغط' : 'قراءات السكر'} onBack={onBack} rightLabel="+ قراءة" onRight={() => setOpen(true)} />
-      {rows.length === 0 && <Empty th={th} icon={isBP ? "🫀" : "🩸"} text="لا توجد قراءات. أضف أول قراءة" />}
-      {rows.map((r: any) => (
-        <View key={r.id} style={[s.vRow, { backgroundColor: th.s1 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.vRowVal, { color: th.t1 }]}>{isBP ? `${r.systolic}/${r.diastolic} mmHg` : `${r.value} ${r.unit || ''}`}</Text>
-            <Text style={[s.vRowMeta, { color: th.t2 }]}>{new Date(r.measured_at || r.createdAt).toLocaleString('ar-SA')}</Text>
-            {!!r.notes && <Text style={[s.vRowNote, { color: th.t3 }]}>{r.notes}</Text>}
-          </View>
-          <TouchableOpacity onPress={() => del(r.id)} style={[s.miniBtn, { backgroundColor: C.red + '15' }]}><Text style={{ color: C.red }}>🗑</Text></TouchableOpacity>
-        </View>
-      ))}
-      <Modal transparent visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={s.modalOv}><View style={[s.modalCard, { backgroundColor: th.s1 }]}>
-          <Text style={[s.modalTitle, { color: th.t1 }]}>قراءة جديدة</Text>
-          {isBP ? (<>
-            <Field th={th} label="الضغط الأعلى (Systolic)" value={val} onChange={setVal} keyboard="decimal-pad" />
-            <Field th={th} label="الضغط الأدنى (Diastolic)" value={val2} onChange={setVal2} keyboard="decimal-pad" />
-          </>) : (
-            <Field th={th} label="السكر (mg/dL)" value={val} onChange={setVal} keyboard="decimal-pad" />
-          )}
-          <Field th={th} label="ملاحظات" value={note} onChange={setNote} />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <TouchableOpacity onPress={() => setOpen(false)} style={[s.btn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontWeight: '700' }}>إلغاء</Text></TouchableOpacity>
-            <TouchableOpacity onPress={save} disabled={busy} style={[s.btn, { backgroundColor: C.blue, flex: 1.5 }]}>{busy ? <ActivityIndicator color="#FFF" /> : <Text style={{ color: '#FFF', fontWeight: '800' }}>حفظ</Text>}</TouchableOpacity>
-          </View>
-        </View></View>
-      </Modal>
-    </ScrollView>
-  );
-}
-
-// ═══════ CHRONIC DISEASES ═══════
-function ChronicView({ profile, dk, th, onBack, reload }: any) {
-  const items = profile?.chronic_diseases || [];
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
-  const [name, setName] = useState(''); const [since, setSince] = useState(''); const [notes, setNotes] = useState('');
-  const openAdd = (it?: any) => { setEditing(it); setName(it?.name || ''); setSince(it?.since || ''); setNotes(it?.notes || ''); setOpen(true); };
-  const save = async () => {
-    if (!name.trim()) { Alert.alert('الاسم إجباري'); return; }
-    try {
-      if (editing?.id) {
-        // update via medicalProfile.update
-        const list = items.map((x: any) => x.id === editing.id ? { ...x, name, since, notes } : x);
-        await api.medicalProfile.update({ chronic_diseases: list });
-      } else {
-        await api.medicalProfile.addChronicDisease({ name, since, notes });
-      }
-      setOpen(false); reload();
-    } catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-  };
-  const del = async (id: string) => {
-    Alert.alert('حذف', 'حذف هذه الحالة؟', [{ text: 'إلغاء', style: 'cancel' }, { text: 'حذف', style: 'destructive', onPress: async () => { try { await api.medicalProfile.delChronicDisease(id); reload(); } catch (e: any) { Alert.alert('خطأ', e?.message || ''); } } }]);
-  };
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="الأمراض المزمنة" onBack={onBack} rightLabel="+ إضافة" onRight={() => openAdd()} />
-      {items.length === 0 && <Empty th={th} icon="🏥" text="لا توجد حالات مسجّلة" />}
-      {items.map((c: any) => (
-        <View key={c.id} style={[s.cCard, { backgroundColor: th.s1 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.cName, { color: th.t1 }]}>🏥 {c.name}</Text>
-            {!!c.since && <Text style={[s.cMeta, { color: th.t2 }]}>منذ {c.since}</Text>}
-            {!!c.notes && <Text style={[s.cNote, { color: th.t3 }]}>{c.notes}</Text>}
-          </View>
-          <TouchableOpacity onPress={() => openAdd(c)} style={[s.miniBtn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontSize: 12 }}>تعديل</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => del(c.id)} style={[s.miniBtn, { backgroundColor: C.red + '15' }]}><Text style={{ color: C.red }}>🗑</Text></TouchableOpacity>
-        </View>
-      ))}
-      <Modal transparent visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={s.modalOv}><View style={[s.modalCard, { backgroundColor: th.s1 }]}>
-          <Text style={[s.modalTitle, { color: th.t1 }]}>{editing ? 'تعديل حالة' : 'إضافة حالة'}</Text>
-          <Field th={th} label="الاسم" value={name} onChange={setName} />
-          <Field th={th} label="منذ متى" value={since} onChange={setSince} placeholder="مثل: 2023" />
-          <Field th={th} label="ملاحظات" value={notes} onChange={setNotes} />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <TouchableOpacity onPress={() => setOpen(false)} style={[s.btn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontWeight: '700' }}>إلغاء</Text></TouchableOpacity>
-            <TouchableOpacity onPress={save} style={[s.btn, { backgroundColor: C.blue, flex: 1.5 }]}><Text style={{ color: '#FFF', fontWeight: '800' }}>حفظ</Text></TouchableOpacity>
-          </View>
-        </View></View>
-      </Modal>
-    </ScrollView>
-  );
-}
-
-// ═══════ CHRONIC MEDS (long_term_medications + auto pre-order) ═══════
-function ChronicMedsView({ profile, dk, th, onBack, reload }: any) {
-  const items = profile?.long_term_medications || [];
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
-  const [name, setName] = useState(''); const [dose, setDose] = useState(''); const [qty, setQty] = useState(''); const [daily, setDaily] = useState('1'); const [remindBefore, setRemindBefore] = useState('7'); const [autoReorder, setAutoReorder] = useState(true);
-  const openAdd = (it?: any) => {
-    setEditing(it); setName(it?.name || ''); setDose(it?.dose || ''); setQty(String(it?.qty_remaining || ''));
-    setDaily(String(it?.daily_consumption || 1)); setRemindBefore(String(it?.reminder_days_before || 7));
-    setAutoReorder(it?.auto_reorder_enabled !== false); setOpen(true);
-  };
-  const computeNextRefill = (qtyRem: number, dailyC: number) => {
-    if (!qtyRem || !dailyC) return null;
-    const days = Math.floor(qtyRem / dailyC);
-    const d = new Date(); d.setDate(d.getDate() + days);
-    return d.toISOString();
-  };
-  const save = async () => {
-    if (!name.trim()) { Alert.alert('الاسم إجباري'); return; }
-    const qtyN = parseInt(qty, 10) || 0; const dailyN = parseFloat(daily) || 1;
-    const body: any = { name, dose, qty_remaining: qtyN, daily_consumption: dailyN, reminder_days_before: parseInt(remindBefore, 10) || 7, auto_reorder_enabled: autoReorder, next_refill_date: computeNextRefill(qtyN, dailyN) };
-    try {
-      if (editing?.id) {
-        const list = items.map((x: any) => x.id === editing.id ? { ...x, ...body } : x);
-        await api.medicalProfile.update({ long_term_medications: list });
-      } else {
-        await api.medicalProfile.addLongTermMed(body);
-      }
-      setOpen(false); reload();
-    } catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-  };
-  const del = async (id: string) => {
-    Alert.alert('حذف', 'إزالة الدواء من القائمة المزمنة؟', [{ text: 'إلغاء', style: 'cancel' }, { text: 'حذف', style: 'destructive', onPress: async () => { try { await api.medicalProfile.delLongTermMed(id); reload(); } catch (e: any) { Alert.alert('خطأ', e?.message || ''); } } }]);
-  };
-  const orderNow = async (med: any) => {
-    Alert.alert('طلب مزمن الآن', `سيتم بث طلب "${med.name}" لجميع الصيدليات القريبة. متابعة؟`, [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'إرسال', onPress: async () => {
-        try {
-          const items_to_order = [{ name: med.name, name_ar: med.name, dose: med.dose, quantity: med.qty_remaining ? Math.max(30, med.daily_consumption * 30) : 30, is_manual_entry: true }];
-          const o: any = await api.orders.create({ items: items_to_order, broadcast: true, source: 'chronic_auto' });
-          Alert.alert('تم', 'تم بث الطلب للصيدليات. اذهب لشاشة الطلبات لمتابعة الحالة.');
-          reload();
-        } catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-      }},
-    ]);
-  };
-  const postpone = async (med: any, days: number) => {
-    try {
-      const newRefill = new Date(); newRefill.setDate(newRefill.getDate() + days);
-      const list = items.map((x: any) => x.id === med.id ? { ...x, next_refill_date: newRefill.toISOString() } : x);
-      await api.medicalProfile.update({ long_term_medications: list });
-      Alert.alert('تم', `تم تأجيل التذكير ${days} يوم`);
-      reload();
-    } catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-  };
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="الأدوية المزمنة" onBack={onBack} rightLabel="+ إضافة" onRight={() => openAdd()} />
-      {items.length === 0 && <Empty th={th} icon="🔁" text="أضف أول دواء مزمن للحصول على طلب تلقائي شهري" />}
-      {items.map((m: any) => {
-        const daysLeft = m.qty_remaining && m.daily_consumption ? Math.floor(m.qty_remaining / m.daily_consumption) : null;
-        const needsRefill = daysLeft !== null && daysLeft <= (m.reminder_days_before || 7);
-        return (
-          <View key={m.id} style={[s.cCard, { backgroundColor: th.s1, borderLeftWidth: 4, borderLeftColor: needsRefill ? C.red : C.indigo }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[s.cName, { color: th.t1 }]}>🔁 {m.name} {!!m.dose && <Text style={{ color: th.t2, fontWeight: '500' }}>· {m.dose}</Text>}</Text>
-              <Text style={[s.cMeta, { color: th.t2 }]}>المتبقي: {m.qty_remaining || 0} حبة · استهلاك يومي: {m.daily_consumption || 1}</Text>
-              {daysLeft !== null && <Text style={[s.cMeta, { color: needsRefill ? C.red : C.green, fontWeight: '700' }]}>{needsRefill ? `⚠️ يكفي ${daysLeft} يوم — حان وقت إعادة الطلب` : `يكفي ${daysLeft} يوم`}</Text>}
-              <Text style={[s.cNote, { color: th.t3 }]}>تذكير قبل النفاد بـ {m.reminder_days_before || 7} يوم · {m.auto_reorder_enabled ? 'طلب تلقائي مفعّل ✓' : 'يدوي'}</Text>
-              {needsRefill && (
-                <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                  <TouchableOpacity onPress={() => orderNow(m)} style={[s.miniBtn, { backgroundColor: C.green }]}><Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>اطلب الآن</Text></TouchableOpacity>
-                  <TouchableOpacity onPress={() => postpone(m, 1)} style={[s.miniBtn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontSize: 12 }}>أجّل يوم</Text></TouchableOpacity>
-                  <TouchableOpacity onPress={() => postpone(m, 7)} style={[s.miniBtn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontSize: 12 }}>أجّل أسبوع</Text></TouchableOpacity>
-                </View>
-              )}
-            </View>
-            <View style={{ gap: 4 }}>
-              <TouchableOpacity onPress={() => openAdd(m)} style={[s.miniBtn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontSize: 11 }}>تعديل</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => del(m.id)} style={[s.miniBtn, { backgroundColor: C.red + '15' }]}><Text style={{ color: C.red }}>🗑</Text></TouchableOpacity>
-            </View>
-          </View>
-        );
-      })}
-      <Modal transparent visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}>
-          <View style={s.modalOv}><View style={[s.modalCard, { backgroundColor: th.s1 }]}>
-            <Text style={[s.modalTitle, { color: th.t1 }]}>{editing ? 'تعديل دواء مزمن' : 'دواء مزمن جديد'}</Text>
-            <Field th={th} label="اسم الدواء *" value={name} onChange={setName} />
-            <Field th={th} label="الجرعة" value={dose} onChange={setDose} placeholder="500mg" />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}><Field th={th} label="الكمية المتبقية" value={qty} onChange={setQty} keyboard="number-pad" /></View>
-              <View style={{ flex: 1 }}><Field th={th} label="استهلاك يومي" value={daily} onChange={setDaily} keyboard="decimal-pad" /></View>
-            </View>
-            <Field th={th} label="تذكير قبل النفاد بكم يوم؟" value={remindBefore} onChange={setRemindBefore} keyboard="number-pad" placeholder="7" />
-            <View style={[s.row, { backgroundColor: th.s2 }]}>
-              <Text style={[s.lbl, { color: th.t1, flex: 1 }]}>طلب تلقائي شهري</Text>
-              <Switch value={autoReorder} onValueChange={setAutoReorder} />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-              <TouchableOpacity onPress={() => setOpen(false)} style={[s.btn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontWeight: '700' }}>إلغاء</Text></TouchableOpacity>
-              <TouchableOpacity onPress={save} style={[s.btn, { backgroundColor: C.indigo, flex: 1.5 }]}><Text style={{ color: '#FFF', fontWeight: '800' }}>حفظ</Text></TouchableOpacity>
-            </View>
-          </View></View>
-        </ScrollView>
-      </Modal>
-    </ScrollView>
-  );
-}
-
-// ═══════ ALLERGIES ═══════
-function AllergiesView({ profile, dk, th, onBack, reload }: any) {
-  const items = profile?.allergies || [];
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
-  const [type, setType] = useState('دواء'); const [name, setName] = useState(''); const [sev, setSev] = useState('متوسطة'); const [reaction, setReaction] = useState('');
-  const openAdd = (it?: any) => { setEditing(it); setType(it?.type || 'دواء'); setName(it?.name || ''); setSev(it?.severity || 'متوسطة'); setReaction(it?.reaction || ''); setOpen(true); };
-  const save = async () => {
-    if (!name.trim()) { Alert.alert('الاسم إجباري'); return; }
-    try {
-      if (editing?.id) {
-        const list = items.map((x: any) => x.id === editing.id ? { ...x, type, name, severity: sev, reaction } : x);
-        await api.medicalProfile.update({ allergies: list });
-      } else {
-        await api.medicalProfile.addAllergy({ type, name, severity: sev, reaction });
-      }
-      setOpen(false); reload();
-    } catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-  };
-  const del = async (id: string) => {
-    Alert.alert('حذف', 'حذف هذه الحساسية؟', [{ text: 'إلغاء', style: 'cancel' }, { text: 'حذف', style: 'destructive', onPress: async () => { try { await api.medicalProfile.delAllergy(id); reload(); } catch {} } }]);
-  };
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="الحساسية" onBack={onBack} rightLabel="+ إضافة" onRight={() => openAdd()} />
-      {items.length === 0 && <Empty th={th} icon="⚠️" text="لا توجد حساسية مسجّلة" />}
-      {items.map((a: any) => (
-        <View key={a.id} style={[s.cCard, { backgroundColor: th.s1 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.cName, { color: th.t1 }]}>⚠️ {a.name} <Text style={{ color: th.t3, fontSize: 11, fontWeight: '500' }}>· {a.type}</Text></Text>
-            <Text style={[s.cMeta, { color: a.severity === 'شديدة' ? C.red : a.severity === 'متوسطة' ? C.orange : C.yellow, fontWeight: '700' }]}>{a.severity}</Text>
-            {!!a.reaction && <Text style={[s.cNote, { color: th.t3 }]}>{a.reaction}</Text>}
-          </View>
-          <TouchableOpacity onPress={() => openAdd(a)} style={[s.miniBtn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontSize: 11 }}>تعديل</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => del(a.id)} style={[s.miniBtn, { backgroundColor: C.red + '15' }]}><Text style={{ color: C.red }}>🗑</Text></TouchableOpacity>
-        </View>
-      ))}
-      <Modal transparent visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={s.modalOv}><View style={[s.modalCard, { backgroundColor: th.s1 }]}>
-          <Text style={[s.modalTitle, { color: th.t1 }]}>{editing ? 'تعديل حساسية' : 'حساسية جديدة'}</Text>
-          <Chips th={th} options={['دواء', 'طعام', 'حيوان', 'مواد', 'أخرى']} value={type} onChange={setType} />
-          <Field th={th} label="الاسم" value={name} onChange={setName} />
-          <Chips th={th} options={['خفيفة', 'متوسطة', 'شديدة']} value={sev} onChange={setSev} />
-          <Field th={th} label="الأعراض/التفاعل" value={reaction} onChange={setReaction} />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <TouchableOpacity onPress={() => setOpen(false)} style={[s.btn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontWeight: '700' }}>إلغاء</Text></TouchableOpacity>
-            <TouchableOpacity onPress={save} style={[s.btn, { backgroundColor: C.orange, flex: 1.5 }]}><Text style={{ color: '#FFF', fontWeight: '800' }}>حفظ</Text></TouchableOpacity>
-          </View>
-        </View></View>
-      </Modal>
-    </ScrollView>
-  );
-}
-
-// ═══════ RXS / LABS / ORDERS ═══════
-function RxsView({ rxs, dk, th, onBack }: any) {
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="الروشتات الرقمية" onBack={onBack} />
-      {rxs.length === 0 && <Empty th={th} icon="📄" text="لا توجد وصفات" />}
-      {rxs.map((r: any) => (
-        <View key={r.id} style={[s.cCard, { backgroundColor: th.s1 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.cName, { color: th.t1 }]}>📄 {r.diagnosis || 'وصفة طبية'}</Text>
-            <Text style={[s.cMeta, { color: th.t2 }]}>{r.doctor_name || 'طبيب'} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString('ar-SA') : ''}</Text>
-            <Text style={[s.cNote, { color: th.t3 }]}>{(r.items || []).map((it: any) => it.medicine_name_ar || it.medicine_name_en || it.name).join('، ')}</Text>
-          </View>
-          <View style={[s.statePill, { backgroundColor: C.indigo + '20' }]}><Text style={{ color: C.indigo, fontSize: 10, fontWeight: '700' }}>{r.state || 'CREATED'}</Text></View>
-        </View>
-      ))}
-    </ScrollView>
-  );
-}
-
-function LabsView({ labs, dk, th, onBack }: any) {
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="نتائج التحاليل" onBack={onBack} />
-      {labs.length === 0 && <Empty th={th} icon="🔬" text="لا توجد نتائج" />}
-      {labs.map((r: any) => (
-        <View key={r.id} style={[s.cCard, { backgroundColor: th.s1 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.cName, { color: th.t1 }]}>🔬 {r.service_name_ar || r.service_name_en || 'تحليل'}</Text>
-            <Text style={[s.cMeta, { color: th.t2 }]}>{r.createdAt ? new Date(r.createdAt).toLocaleDateString('ar-SA') : ''}</Text>
-            {!!r.impression && <Text style={[s.cNote, { color: th.t3 }]}>{r.impression}</Text>}
-            {!!(r.entries && r.entries.length) && <Text style={[s.cMeta, { color: C.teal, marginTop: 4 }]}>{r.entries.length} قيمة مسجّلة</Text>}
-          </View>
-        </View>
-      ))}
-    </ScrollView>
-  );
-}
-
-function OrdersView({ orders, dk, th, onBack, reload, router }: any) {
-  const reorderFull = async (orderId: string) => {
-    Alert.alert('إعادة طلب كامل', 'سيتم بث الطلب نفسه للصيدليات القريبة. متابعة؟', [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'إرسال', onPress: async () => {
-        try { const r: any = await api.orders.reorder(orderId); Alert.alert('تم البث', 'تم إنشاء طلب جديد للصيدليات.'); if (r?.id) router.push(`/order/${r.id}` as any); reload(); }
-        catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-      }},
-    ]);
-  };
-  const partialReorder = (o: any) => router.push(`/pharmacy/cart?reorder=${o.id}` as any);
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="طلبات الصيدلية" onBack={onBack} />
-      {orders.length === 0 && <Empty th={th} icon="📦" text="لا توجد طلبات سابقة" />}
-      {orders.map((o: any) => (
-        <View key={o.id} style={[s.cCard, { backgroundColor: th.s1 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.cName, { color: th.t1 }]}>📦 طلب #{String(o.id).slice(0, 8).toUpperCase()}</Text>
-            <Text style={[s.cMeta, { color: th.t2 }]}>{o.createdAt ? new Date(o.createdAt).toLocaleDateString('ar-SA') : ''} · {(o.items || []).length} صنف · {o.amount_total || 0} ر.س</Text>
-            <Text style={[s.cNote, { color: th.t3 }]} numberOfLines={2}>{(o.items || []).map((it: any) => it.medicine_name_ar || it.name).join('، ')}</Text>
-            <View style={[s.statePill, { backgroundColor: C.blue + '20', alignSelf: 'flex-start', marginTop: 6 }]}><Text style={{ color: C.blue, fontSize: 10, fontWeight: '700' }}>{o.state || 'CREATED'}</Text></View>
-          </View>
-          <View style={{ gap: 4 }}>
-            <TouchableOpacity onPress={() => reorderFull(o.id)} style={[s.miniBtn, { backgroundColor: C.green }]}><Text style={{ color: '#FFF', fontWeight: '700', fontSize: 11 }}>🔄 طلب كامل</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => partialReorder(o)} style={[s.miniBtn, { backgroundColor: C.blue + '20' }]}><Text style={{ color: C.blue, fontWeight: '700', fontSize: 11 }}>✏️ جزئي</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push(`/order/${o.id}` as any)} style={[s.miniBtn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontSize: 11 }}>عرض</Text></TouchableOpacity>
-          </View>
-        </View>
-      ))}
-    </ScrollView>
-  );
-}
-
-// ═══════ FAMILY (dependents) ═══════
-function FamilyView({ profile, dk, th, onBack, reload }: any) {
-  const items = profile?.dependents || [];
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
-  const [name, setName] = useState(''); const [rel, setRel] = useState(''); const [age, setAge] = useState(''); const [blood, setBlood] = useState(''); const [phone, setPhone] = useState('');
-  const openAdd = (it?: any) => { setEditing(it); setName(it?.name || ''); setRel(it?.relation || ''); setAge(String(it?.age || '')); setBlood(it?.blood || ''); setPhone(it?.phone || ''); setOpen(true); };
-  const save = async () => {
-    if (!name.trim() || !rel.trim()) { Alert.alert('الاسم والصلة إجباريان'); return; }
-    const entry = { id: editing?.id || Math.random().toString(36).slice(2), name: name.trim(), relation: rel.trim(), age: parseInt(age, 10) || undefined, blood: blood.trim() || undefined, phone: phone.trim() || undefined };
-    const list = editing?.id ? items.map((x: any) => x.id === editing.id ? entry : x) : [...items, entry];
-    try { await api.medicalProfile.update({ dependents: list }); setOpen(false); reload(); }
-    catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-  };
-  const del = async (id: string) => {
-    Alert.alert('حذف', 'إزالة هذا التابع؟', [{ text: 'إلغاء', style: 'cancel' }, { text: 'حذف', style: 'destructive', onPress: async () => { const list = items.filter((x: any) => x.id !== id); try { await api.medicalProfile.update({ dependents: list }); reload(); } catch {} } }]);
-  };
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="كارت العائلة" onBack={onBack} rightLabel="+ إضافة" onRight={() => openAdd()} />
-      {items.length === 0 && <Empty th={th} icon="👨‍👩‍👧" text="أضف أفراد عائلتك للوصول السريع لملفاتهم" />}
-      {items.map((f: any) => (
-        <View key={f.id} style={[s.cCard, { backgroundColor: th.s1 }]}>
-          <View style={[s.avatar, { backgroundColor: C.pink + '20' }]}><Text style={{ fontSize: 22 }}>👤</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.cName, { color: th.t1 }]}>{f.name}</Text>
-            <Text style={[s.cMeta, { color: C.pink }]}>{f.relation} {f.age ? `· ${f.age} سنة` : ''} {f.blood ? `· ${f.blood}` : ''}</Text>
-            {!!f.phone && <Text style={[s.cNote, { color: th.t3 }]}>{f.phone}</Text>}
-          </View>
-          <TouchableOpacity onPress={() => openAdd(f)} style={[s.miniBtn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontSize: 11 }}>تعديل</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => del(f.id)} style={[s.miniBtn, { backgroundColor: C.red + '15' }]}><Text style={{ color: C.red }}>🗑</Text></TouchableOpacity>
-        </View>
-      ))}
-      <Modal transparent visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={s.modalOv}><View style={[s.modalCard, { backgroundColor: th.s1 }]}>
-          <Text style={[s.modalTitle, { color: th.t1 }]}>{editing ? 'تعديل' : 'إضافة فرد'}</Text>
-          <Field th={th} label="الاسم *" value={name} onChange={setName} />
-          <Field th={th} label="الصلة *" value={rel} onChange={setRel} placeholder="والد، زوجة، ابن..." />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Field th={th} label="العمر" value={age} onChange={setAge} keyboard="number-pad" /></View>
-            <View style={{ flex: 1 }}><Field th={th} label="فصيلة الدم" value={blood} onChange={setBlood} placeholder="O+" /></View>
-          </View>
-          <Field th={th} label="الجوال" value={phone} onChange={setPhone} keyboard="phone-pad" />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <TouchableOpacity onPress={() => setOpen(false)} style={[s.btn, { backgroundColor: th.s2 }]}><Text style={{ color: th.t1, fontWeight: '700' }}>إلغاء</Text></TouchableOpacity>
-            <TouchableOpacity onPress={save} style={[s.btn, { backgroundColor: C.pink, flex: 1.5 }]}><Text style={{ color: '#FFF', fontWeight: '800' }}>حفظ</Text></TouchableOpacity>
-          </View>
-        </View></View>
-      </Modal>
-    </ScrollView>
-  );
-}
-
-// ═══════ QR / SETTINGS / EMERGENCY ═══════
-function QrView({ user, profile, dk, th, onBack }: any) {
-  const payload = useMemo(() => JSON.stringify({ uid: user?.id, name: user?.full_name, blood: profile?.blood_type, allergies: (profile?.allergies || []).map((a: any) => a.name) }), [user, profile]);
-  // simple cell matrix as a visual placeholder pattern (not a real QR encoder to keep build light)
-  const cells = useMemo(() => {
-    const arr: number[] = []; for (let i = 0; i < 144; i++) arr.push((payload.charCodeAt(i % payload.length) + i) % 2);
-    return arr;
-  }, [payload]);
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="ملفي الطبي QR" onBack={onBack} />
-      <View style={[s.qrBox, { backgroundColor: th.s1 }]}>
-        <View style={s.qrMatrix}>{cells.map((c, i) => <View key={i} style={[s.qrCell, { backgroundColor: c ? '#000' : '#FFF' }]} />)}</View>
-        <Text style={[s.qrName, { color: th.t1 }]}>{user?.full_name}</Text>
-        <Text style={[s.qrMeta, { color: th.t2 }]}>فصيلة: {profile?.blood_type || '—'}</Text>
-        <Text style={[s.qrMeta, { color: C.red }]}>حساسية: {(profile?.allergies || []).map((a: any) => a.name).join('، ') || '—'}</Text>
-      </View>
-    </ScrollView>
-  );
-}
-
-function SettingsView({ dk, th, onBack, toggleDk }: any) {
-  return (
-    <ScrollView style={{ flex: 1 }}>
-      <Header dk={dk} title="الإعدادات" onBack={onBack} />
-      <View style={[s.row, { backgroundColor: th.s1 }]}>
-        <Text style={[s.lbl, { color: th.t1, flex: 1 }]}>الوضع الداكن</Text>
-        <Switch value={dk} onValueChange={toggleDk} />
-      </View>
-    </ScrollView>
-  );
-}
-
-function EmergencyView({ dk, th, onBack }: any) {
-  const [busy, setBusy] = useState(false);
-  const trigger = async () => {
-    setBusy(true);
-    try { await api.emergency.trigger({ reason: 'sos_panic', location: {} }); Alert.alert('تم', 'تم إرسال طلب الاستغاثة. سيتم التواصل معك فوراً.'); }
-    catch (e: any) { Alert.alert('خطأ', e?.message || ''); }
-    finally { setBusy(false); }
-  };
-  return (
-    <View style={[s.sosScreen]}>
-      <Text style={{ fontSize: 80 }}>🚨</Text>
-      <Text style={{ color: '#FFF', fontSize: 22, fontWeight: '800', marginTop: 14 }}>استغاثة SOS</Text>
-      <Text style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 8, marginBottom: 30 }}>سيتم تنبيه أقرب فرق الطوارئ وفتح محادثة فورية مع المسعفين.</Text>
-      <TouchableOpacity disabled={busy} onPress={trigger} style={{ backgroundColor: C.red, paddingHorizontal: 40, paddingVertical: 16, borderRadius: 14 }}>{busy ? <ActivityIndicator color="#FFF" /> : <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 16 }}>إرسال طلب الاستغاثة</Text>}</TouchableOpacity>
-      <TouchableOpacity onPress={onBack} style={{ marginTop: 30 }}><Text style={{ color: 'rgba(255,255,255,0.6)' }}>إلغاء</Text></TouchableOpacity>
-    </View>
-  );
-}
-
-// ═══════ SHARED ═══════
-function Header({ dk, title, onBack, rightLabel, onRight }: any) {
+function AddListItemModal({ visible, onClose, title, fields, onSave, dk }: any) {
   const th = getTheme(dk);
+  const [state, setState] = useState<any>({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (visible) setState({}); }, [visible]);
+
+  const handleSave = async () => {
+    for (const f of fields) {
+      if (f.required && !state[f.key]) {
+        showGlobalToast(`الحقل "${f.label}" مطلوب`, "error");
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      await onSave(state);
+      showGlobalToast("تمت الإضافة", "success");
+      onClose();
+    } catch (e: any) { showGlobalToast(e?.message || "فشل الحفظ", "error"); }
+    finally { setBusy(false); }
+  };
+
   return (
-    <View style={[s.header, { backgroundColor: th.s1, borderBottomColor: th.sep }]}>
-      <TouchableOpacity onPress={onBack} style={s.backBtn}><Text style={{ color: C.blue, fontSize: 16 }}>◀ رجوع</Text></TouchableOpacity>
-      <Text style={[s.headerTitle, { color: th.t1 }]}>{title}</Text>
-      {onRight ? <TouchableOpacity onPress={onRight}><Text style={{ color: C.blue, fontWeight: '700' }}>{rightLabel}</Text></TouchableOpacity> : <View style={{ width: 60 }} />}
-    </View>
-  );
-}
-function Field({ th, label, value, onChange, placeholder, keyboard }: any) {
-  return (
-    <View style={{ marginTop: 8 }}>
-      <Text style={[s.lbl, { color: th.t2 }]}>{label}</Text>
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={th.t3} keyboardType={keyboard || 'default'} style={[s.input, { backgroundColor: th.s2, color: th.t1, borderColor: th.sep }]} />
-    </View>
-  );
-}
-function Chips({ th, options, value, onChange }: any) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-      {options.map((o: string) => (
-        <TouchableOpacity key={o} onPress={() => onChange(o)} style={[s.chip, value === o ? { backgroundColor: C.blue, borderColor: C.blue } : { borderColor: th.sep }]}>
-          <Text style={{ color: value === o ? '#FFF' : th.t1, fontWeight: '600', fontSize: 12 }}>{o}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
-function Empty({ th, icon, text }: any) {
-  return (
-    <View style={{ alignItems: 'center', padding: 40, gap: 8 }}>
-      <Text style={{ fontSize: 50, opacity: 0.4 }}>{icon}</Text>
-      <Text style={{ color: th.t3, textAlign: 'center' }}>{text}</Text>
-    </View>
+    <ModalShell visible={visible} onClose={onClose} title={title} dk={dk}>
+      <ScrollView style={{ maxHeight: 400 }}>
+        {fields.map((f: any) => (
+          <View key={f.key} style={{ marginBottom: 12 }}>
+            <Text style={{ color: th.t2, fontSize: 12, marginBottom: 6, textAlign: "right" }}>{f.label}{f.required ? " *" : ""}</Text>
+            <TextInput
+              value={state[f.key] || ""}
+              onChangeText={(v) => setState((s: any) => ({ ...s, [f.key]: v }))}
+              keyboardType={f.keyboard || "default"}
+              multiline={!!f.multiline}
+              style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right", minHeight: f.multiline ? 60 : 44 }]}
+              placeholderTextColor={th.t3}
+            />
+          </View>
+        ))}
+      </ScrollView>
+      <TouchableOpacity onPress={handleSave} disabled={busy} style={[styles.primaryBtn, { backgroundColor: C.blue, opacity: busy ? 0.5 : 1 }]}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>حفظ</Text>}
+      </TouchableOpacity>
+    </ModalShell>
   );
 }
 
-// ═══════ STYLES ═══════
-const s = StyleSheet.create({
-  root: { flex: 1 },
-  brandHeader: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brandTitle: { fontWeight: '800', fontSize: 14 },
-  profileCard: { margin: 14, padding: 14, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  profileName: { fontSize: 16, fontWeight: '800' },
-  profileMeta: { fontSize: 11, marginTop: 2 },
-  profileInsurance: { fontSize: 11, marginTop: 4, fontWeight: '700' },
-  fileLbl: { fontSize: 9 },
-  fileNo: { fontSize: 12, fontWeight: '800' },
-  remCard: { marginHorizontal: 14, padding: 12, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  remTitle: { fontSize: 13, fontWeight: '800' },
-  remSub: { fontSize: 11, marginTop: 2 },
-  sectTitle: { fontSize: 14, fontWeight: '800', marginHorizontal: 14, marginTop: 18, marginBottom: 8 },
-  vitalCard: { width: 130, padding: 12, borderRadius: 16, borderWidth: 1, alignItems: 'flex-start' },
-  vitalLbl: { fontSize: 11, marginTop: 4 },
-  vitalVal: { fontSize: 18, fontWeight: '800', marginTop: 2 },
-  vitalUnit: { fontSize: 10 },
-  miniChart: { flexDirection: 'row', gap: 2, marginTop: 8, alignItems: 'flex-end', height: 30 },
-  bar: { width: 8, borderRadius: 2 },
-  menuRow: { marginHorizontal: 14, marginBottom: 6, padding: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  menuIc: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  menuLbl: { fontSize: 13, fontWeight: '800' },
-  menuSub: { fontSize: 11, marginTop: 2 },
-  sosBtn: { margin: 14, padding: 18, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  header: { paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backBtn: { width: 70 },
-  headerTitle: { fontSize: 15, fontWeight: '800' },
-  medCard: { marginHorizontal: 14, marginTop: 8, padding: 12, borderRadius: 12 },
-  medIc: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  medName: { fontSize: 13, fontWeight: '800' },
-  medSub: { fontSize: 11, marginTop: 2 },
-  medTimes: { fontSize: 11, marginTop: 4, fontWeight: '700' },
-  miniBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  vRow: { marginHorizontal: 14, marginTop: 8, padding: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center' },
-  vRowVal: { fontSize: 16, fontWeight: '800' },
-  vRowMeta: { fontSize: 11, marginTop: 2 },
-  vRowNote: { fontSize: 11, marginTop: 4 },
-  cCard: { marginHorizontal: 14, marginTop: 8, padding: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  cName: { fontSize: 13, fontWeight: '800' },
-  cMeta: { fontSize: 11, marginTop: 2 },
-  cNote: { fontSize: 11, marginTop: 4 },
-  statePill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  row: { marginHorizontal: 14, marginTop: 10, padding: 14, borderRadius: 12, flexDirection: 'row', alignItems: 'center' },
-  lbl: { fontSize: 12, fontWeight: '700' },
-  modalOv: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  modalCard: { padding: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 32 },
-  modalTitle: { fontSize: 16, fontWeight: '800', marginBottom: 6 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, marginTop: 4 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1 },
-  btn: { padding: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  qrBox: { margin: 14, padding: 20, borderRadius: 16, alignItems: 'center', gap: 10 },
-  qrMatrix: { width: 192, height: 192, flexDirection: 'row', flexWrap: 'wrap', borderWidth: 4, borderColor: '#000', backgroundColor: '#FFF' },
-  qrCell: { width: 16, height: 16 },
-  qrName: { fontSize: 14, fontWeight: '800', marginTop: 12 },
-  qrMeta: { fontSize: 11 },
-  sosScreen: { flex: 1, backgroundColor: '#0A0000', alignItems: 'center', justifyContent: 'center', padding: 24 },
+function AddVitalModal({ visible, onClose, type, unit, dualValue, onSaved, dk }: any) {
+  const th = getTheme(dk);
+  const [val, setVal] = useState("");
+  const [val2, setVal2] = useState("");
+  const [context, setContext] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (visible) { setVal(""); setVal2(""); setContext(""); } }, [visible]);
+
+  const handleSave = async () => {
+    if (!val) { showGlobalToast("القيمة مطلوبة", "error"); return; }
+    setBusy(true);
+    try {
+      const value = dualValue ? `${val}/${val2}` : val;
+      await api.health.addVital({ type, value, value_secondary: dualValue ? Number(val2) : undefined, unit, context });
+      showGlobalToast("تم تسجيل القراءة", "success");
+      onSaved?.();
+      onClose();
+    } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <ModalShell visible={visible} onClose={onClose} title={dualValue ? "إضافة قياس ضغط" : "إضافة قراءة سكر"} dk={dk}>
+      <Text style={{ color: th.t2, fontSize: 12, marginBottom: 6, textAlign: "right" }}>القيمة {dualValue ? "(الانقباضي)" : ""} *</Text>
+      <TextInput value={val} onChangeText={setVal} keyboardType="numeric" style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} placeholder={dualValue ? "120" : "95"} placeholderTextColor={th.t3} />
+      {dualValue && (
+        <>
+          <Text style={{ color: th.t2, fontSize: 12, marginVertical: 6, textAlign: "right" }}>الانبساطي *</Text>
+          <TextInput value={val2} onChangeText={setVal2} keyboardType="numeric" style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} placeholder="80" placeholderTextColor={th.t3} />
+        </>
+      )}
+      <Text style={{ color: th.t2, fontSize: 12, marginVertical: 6, textAlign: "right" }}>السياق (اختياري)</Text>
+      <TextInput value={context} onChangeText={setContext} style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} placeholder="صائم / بعد الأكل / صباحاً" placeholderTextColor={th.t3} />
+      <TouchableOpacity onPress={handleSave} disabled={busy} style={[styles.primaryBtn, { backgroundColor: C.blue, opacity: busy ? 0.5 : 1, marginTop: 14 }]}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>حفظ القراءة</Text>}
+      </TouchableOpacity>
+    </ModalShell>
+  );
+}
+
+function AddReminderModal({ visible, onClose, onSaved, dk }: any) {
+  const th = getTheme(dk);
+  const [name, setName] = useState("");
+  const [dose, setDose] = useState("1 قرص");
+  const [times, setTimes] = useState("08:00,20:00");
+  const [chronic, setChronic] = useState(false);
+  const [refillDays, setRefillDays] = useState("30");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (visible) { setName(""); setDose("1 قرص"); setTimes("08:00,20:00"); setChronic(false); setRefillDays("30"); } }, [visible]);
+
+  const handleSave = async () => {
+    if (!name) { showGlobalToast("اسم الدواء مطلوب", "error"); return; }
+    setBusy(true);
+    try {
+      const timesArr = times.split(",").map(s => s.trim()).filter(Boolean);
+      const reminderData: any = {
+        medicine_name_ar: name, dose, times: timesArr, frequency: "daily",
+        chronic, source: "manual",
+      };
+      if (chronic && refillDays) {
+        const days = parseInt(refillDays, 10) || 30;
+        reminderData.refill_date = new Date(Date.now() + days * 86400000).toISOString();
+        reminderData.pills_remaining = days * timesArr.length;
+      }
+      await api.health.createReminder(reminderData);
+      showGlobalToast("تم حفظ الدواء", "success");
+      onSaved?.();
+      onClose();
+    } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <ModalShell visible={visible} onClose={onClose} title="إضافة دواء جديد" dk={dk}>
+      <ScrollView style={{ maxHeight: 400 }}>
+        <Text style={{ color: th.t2, fontSize: 12, marginBottom: 6, textAlign: "right" }}>اسم الدواء *</Text>
+        <TextInput value={name} onChangeText={setName} style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} placeholder="مثال: ميتفورمين 500" placeholderTextColor={th.t3} />
+        <Text style={{ color: th.t2, fontSize: 12, marginVertical: 6, textAlign: "right" }}>الجرعة</Text>
+        <TextInput value={dose} onChangeText={setDose} style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} />
+        <Text style={{ color: th.t2, fontSize: 12, marginVertical: 6, textAlign: "right" }}>أوقات الجرعات (مفصولة بفاصلة)</Text>
+        <TextInput value={times} onChangeText={setTimes} style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} placeholder="08:00, 14:00, 20:00" placeholderTextColor={th.t3} />
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginTop: 14, padding: 10, backgroundColor: th.s2, borderRadius: 10 }}>
+          <Text style={{ color: th.t1, fontSize: 14, fontWeight: "600" }}>دواء مزمن (إعادة طلب تلقائية)</Text>
+          <Switch value={chronic} onValueChange={setChronic} />
+        </View>
+        {chronic && (
+          <>
+            <Text style={{ color: th.t2, fontSize: 12, marginVertical: 6, textAlign: "right" }}>عدد أيام العلبة (للتذكير قبل النفاد)</Text>
+            <TextInput value={refillDays} onChangeText={setRefillDays} keyboardType="numeric" style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} />
+            <Text style={{ color: th.t3, fontSize: 11, textAlign: "right", marginTop: 4 }}>سننبهك قبل 3 أيام من نفاد العلبة لإعادة الطلب.</Text>
+          </>
+        )}
+      </ScrollView>
+      <TouchableOpacity onPress={handleSave} disabled={busy} style={[styles.primaryBtn, { backgroundColor: C.blue, opacity: busy ? 0.5 : 1, marginTop: 14 }]}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>حفظ الدواء</Text>}
+      </TouchableOpacity>
+    </ModalShell>
+  );
+}
+
+function EditProfileModal({ visible, onClose, profile, setProfile, dk }: any) {
+  const th = getTheme(dk);
+  const [blood, setBlood] = useState(profile?.blood_type || "");
+  const [height, setHeight] = useState(profile?.height_cm ? String(profile.height_cm) : "");
+  const [weight, setWeight] = useState(profile?.weight_kg ? String(profile.weight_kg) : "");
+  const [gender, setGender] = useState(profile?.gender || "");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setBlood(profile?.blood_type || "");
+      setHeight(profile?.height_cm ? String(profile.height_cm) : "");
+      setWeight(profile?.weight_kg ? String(profile.weight_kg) : "");
+      setGender(profile?.gender || "");
+    }
+  }, [visible, profile]);
+
+  const handleSave = async () => {
+    setBusy(true);
+    try {
+      const updated = await api.medicalProfile.update({
+        blood_type: blood || undefined,
+        height_cm: height ? Number(height) : undefined,
+        weight_kg: weight ? Number(weight) : undefined,
+        gender: gender || undefined,
+      });
+      setProfile(updated);
+      showGlobalToast("تم الحفظ", "success");
+      onClose();
+    } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <ModalShell visible={visible} onClose={onClose} title="تعديل البيانات الأساسية" dk={dk}>
+      <Text style={{ color: th.t2, fontSize: 12, marginBottom: 6, textAlign: "right" }}>فصيلة الدم</Text>
+      <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+        {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map(b => (
+          <TouchableOpacity key={b} onPress={() => setBlood(b)} style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: blood === b ? C.blue : th.s2, borderRadius: 8 }}>
+            <Text style={{ color: blood === b ? "#fff" : th.t1, fontWeight: "700" }}>{b}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Text style={{ color: th.t2, fontSize: 12, marginBottom: 6, textAlign: "right" }}>الجنس</Text>
+      <View style={{ flexDirection: "row-reverse", gap: 6, marginBottom: 12 }}>
+        {[{ k: "male", l: "ذكر" }, { k: "female", l: "أنثى" }].map(g => (
+          <TouchableOpacity key={g.k} onPress={() => setGender(g.k)} style={{ flex: 1, padding: 10, backgroundColor: gender === g.k ? C.blue : th.s2, borderRadius: 8, alignItems: "center" }}>
+            <Text style={{ color: gender === g.k ? "#fff" : th.t1, fontWeight: "700" }}>{g.l}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Text style={{ color: th.t2, fontSize: 12, marginBottom: 6, textAlign: "right" }}>الطول (سم)</Text>
+      <TextInput value={height} onChangeText={setHeight} keyboardType="numeric" style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} />
+      <Text style={{ color: th.t2, fontSize: 12, marginVertical: 6, textAlign: "right" }}>الوزن (كجم)</Text>
+      <TextInput value={weight} onChangeText={setWeight} keyboardType="numeric" style={[styles.input, { backgroundColor: th.s2, color: th.t1, textAlign: "right" }]} />
+      <TouchableOpacity onPress={handleSave} disabled={busy} style={[styles.primaryBtn, { backgroundColor: C.blue, opacity: busy ? 0.5 : 1, marginTop: 14 }]}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>حفظ التعديلات</Text>}
+      </TouchableOpacity>
+    </ModalShell>
+  );
+}
+
+function PartialReorderModal({ visible, order, onClose, onDone, dk }: any) {
+  const th = getTheme(dk);
+  const [items, setItems] = useState<any[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (order) {
+      setItems((order.items || []).map((it: any) => ({
+        medicine_id: it.medicine_id,
+        name_ar: it.name_ar, name_en: it.name_en,
+        qty: it.qty || 1, price: it.price || 0,
+        included: true,
+      })));
+    }
+  }, [order]);
+
+  const updateQty = (idx: number, delta: number) => {
+    setItems(prev => prev.map((it, i) => i === idx ? { ...it, qty: Math.max(1, (it.qty || 1) + delta) } : it));
+  };
+  const toggle = (idx: number) => {
+    setItems(prev => prev.map((it, i) => i === idx ? { ...it, included: !it.included } : it));
+  };
+
+  const handleSubmit = async () => {
+    const finalItems = items.filter(it => it.included).map(it => ({
+      medicine_id: it.medicine_id, name_ar: it.name_ar, name_en: it.name_en, qty: it.qty, price: it.price,
+    }));
+    if (finalItems.length === 0) { showGlobalToast("اختر عنصراً واحداً على الأقل", "error"); return; }
+    setBusy(true);
+    try {
+      const result: any = await api.orders.reorderPartial(order.id, { items: finalItems });
+      showGlobalToast("تم إنشاء طلب جديد", "success");
+      onDone?.(result?.id);
+    } catch (e: any) { showGlobalToast(e?.message || "فشل", "error"); }
+    finally { setBusy(false); }
+  };
+
+  if (!order) return null;
+  return (
+    <ModalShell visible={visible} onClose={onClose} title="إعادة الطلب بتعديل" dk={dk}>
+      <Text style={{ color: th.t3, fontSize: 12, textAlign: "right", marginBottom: 10 }}>اختر العناصر وعدّل الكميات قبل إرسال الطلب الجديد</Text>
+      <ScrollView style={{ maxHeight: 350 }}>
+        {items.map((it, idx) => (
+          <View key={idx} style={[styles.reorderItemRow, { backgroundColor: it.included ? th.s2 : th.s2 + "55", opacity: it.included ? 1 : 0.4 }]}>
+            <TouchableOpacity onPress={() => toggle(idx)}>
+              <Text style={{ fontSize: 22 }}>{it.included ? "✅" : "⬜"}</Text>
+            </TouchableOpacity>
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <Text style={{ color: th.t1, fontSize: 13, fontWeight: "600", textAlign: "right" }}>{it.name_ar || "—"}</Text>
+              <Text style={{ color: th.t3, fontSize: 11, textAlign: "right" }}>{it.price} ر.س</Text>
+            </View>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+              <TouchableOpacity onPress={() => updateQty(idx, -1)} disabled={!it.included} style={[styles.qtyBtn, { backgroundColor: th.s3 }]}><Text style={{ color: th.t1, fontWeight: "700" }}>−</Text></TouchableOpacity>
+              <Text style={{ color: th.t1, minWidth: 24, textAlign: "center", fontWeight: "700" }}>{it.qty}</Text>
+              <TouchableOpacity onPress={() => updateQty(idx, +1)} disabled={!it.included} style={[styles.qtyBtn, { backgroundColor: th.s3 }]}><Text style={{ color: th.t1, fontWeight: "700" }}>+</Text></TouchableOpacity>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      <TouchableOpacity onPress={handleSubmit} disabled={busy} style={[styles.primaryBtn, { backgroundColor: C.purple, opacity: busy ? 0.5 : 1, marginTop: 12 }]}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>إرسال الطلب الجديد</Text>}
+      </TouchableOpacity>
+    </ModalShell>
+  );
+}
+
+// ═════ Styles ═════
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, paddingTop: Platform.OS === "android" ? 24 : 0 },
+  brandingRow: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
+  brandingBadge: { backgroundColor: "rgba(0,122,255,0.1)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 100 },
+  brandingText: { color: C.blue, fontSize: 12, fontWeight: "600" },
+  profileCard: { borderRadius: 24, padding: 18, marginBottom: 16 },
+  profileHeader: { flexDirection: "row-reverse", alignItems: "center" },
+  avatarCircle: { width: 60, height: 60, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center" },
+  profileName: { color: "#FFFFFF", fontSize: 18, fontWeight: "700", textAlign: "right" },
+  profileMeta: { color: "rgba(255,255,255,0.8)", fontSize: 12, marginTop: 2, textAlign: "right" },
+  profileInsurance: { color: "rgba(255,255,255,0.9)", fontSize: 12, marginTop: 4, textAlign: "right" },
+  fileNoContainer: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginTop: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.15)" },
+  fileNoText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800", letterSpacing: 1 },
+  reminderBar: { flexDirection: "row-reverse", alignItems: "center", padding: 12, borderRadius: 16, borderWidth: 1, marginBottom: 20 },
+  sectionTitle: { fontSize: 16, fontWeight: "700", marginBottom: 10, textAlign: "right", paddingHorizontal: 2 },
+  vitalMiniCard: { width: 130, padding: 12, borderRadius: 18, marginRight: 10 },
+  vitalMiniHeader: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
+  vitalLabel: { fontSize: 11 },
+  vitalValue: { fontSize: 18, fontWeight: "800", textAlign: "right" },
+  chartContainer: { flexDirection: "row", height: 30, alignItems: "flex-end", justifyContent: "space-between", marginTop: 8 },
+  chartBarWrapper: { flex: 1, height: "100%", justifyContent: "flex-end", marginHorizontal: 2 },
+  chartBar: { width: "100%", borderRadius: 2 },
+  menuListContainer: { borderRadius: 20, overflow: "hidden", marginBottom: 20 },
+  menuItem: { flexDirection: "row-reverse", alignItems: "center", padding: 14, borderBottomWidth: 1 },
+  menuItemIconBg: { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  menuItemLabel: { fontSize: 14, fontWeight: "600", textAlign: "right" },
+  menuItemSub: { fontSize: 11, marginTop: 2, textAlign: "right" },
+  emergencyContainer: { alignItems: "center", marginVertical: 16 },
+  emergencyButton: { backgroundColor: C.red, width: 120, height: 120, borderRadius: 60, alignItems: "center", justifyContent: "center" },
+  emergencyButtonText: { color: "#FFF", fontWeight: "800", fontSize: 13, marginTop: 4 },
+  headerContainer: { flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
+  backButton: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  headerTitle: { flex: 1, textAlign: "center", fontSize: 16, fontWeight: "700" },
+  subScreenCard: { borderRadius: 18, padding: 16, marginBottom: 12 },
+  cardHeaderRow: { flexDirection: "row-reverse", alignItems: "center" },
+  cardIconBox: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  medNameText: { fontSize: 15, fontWeight: "700", textAlign: "right" },
+  medTimesRow: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 6, marginTop: 12 },
+  timeBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  cardTitle: { fontSize: 14, fontWeight: "700", marginBottom: 8, textAlign: "right" },
+  readingRowItem: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", padding: 14, borderRadius: 14, marginBottom: 10 },
+  badgeType: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, fontSize: 11, fontWeight: "600", overflow: "hidden" },
+  readingValueText: { fontSize: 20, fontWeight: "800" },
+  notesContainer: { marginTop: 10, padding: 10, borderRadius: 10, fontSize: 12, lineHeight: 18, textAlign: "right" },
+  devPillsContainer: { position: "absolute", bottom: 0, left: 0, right: 0, paddingVertical: 10, borderTopWidth: 1 },
+  devPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 100, marginLeft: 6 },
+  // Modals
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
+  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 30, maxHeight: "85%" },
+  input: { borderRadius: 12, padding: 12, fontSize: 14, marginBottom: 4 },
+  primaryBtn: { padding: 14, borderRadius: 12, alignItems: "center" },
+  primaryBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  reorderItemRow: { flexDirection: "row-reverse", alignItems: "center", padding: 10, borderRadius: 12, marginBottom: 8 },
+  qtyBtn: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
 });

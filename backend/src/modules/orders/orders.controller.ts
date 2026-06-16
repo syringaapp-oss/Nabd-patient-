@@ -24,6 +24,11 @@ export class OrdersController {
     return this.svc.reorder(id, user);
   }
 
+  @Post(':id/reorder-partial')
+  reorderPartial(@Param('id') id: string, @CurrentUser() user: any, @Body() body: any) {
+    return this.svc.reorderPartial(id, user, body);
+  }
+
   @Post(':id/cancel')
   cancel(@Param('id') id: string, @CurrentUser() user: any, @Body() body: any) {
     return this.svc.cancel(id, user, body?.reason || 'patient-cancel');

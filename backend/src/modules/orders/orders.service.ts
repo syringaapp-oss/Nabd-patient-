@@ -296,6 +296,28 @@ export class OrdersService {
     });
   }
 
+  /**
+   * Partial Reorder — re-dispatch using a CUSTOM modified list of items
+   * (patient may add/remove/change quantities before re-ordering).
+   * Optionally overrides delivery_address. Falls back to original address.
+   */
+  async reorderPartial(orderId: string, patient: any, body: { items: any[]; delivery_address?: any; notes?: string }) {
+    const o = await this.orderModel.findOne({ id: orderId, patient_id: patient.id });
+    if (!o) throw new NotFoundException();
+    if (!Array.isArray(body.items) || body.items.length === 0) throw new BadRequestException('items_required');
+    return this.create(patient, {
+      items: body.items.map((it: any) => ({
+        medicine_id: it.medicine_id,
+        qty: Math.max(1, parseInt(it.qty, 10) || 1),
+        name_ar: it.name_ar,
+        name_en: it.name_en,
+        price: it.price,
+      })),
+      delivery_address: body.delivery_address || o.delivery_address,
+      notes: body.notes,
+    });
+  }
+
   // ============ Basket Review (patient side) ============
   async patientApproveBasket(patient: any, id: string) {
     const o = await this.orderModel.findOne({ id, patient_id: patient.id });

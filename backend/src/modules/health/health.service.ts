@@ -153,4 +153,62 @@ export class HealthService {
     if (!r) throw new NotFoundException();
     return { ok: true };
   }
+
+  /**
+   * Mark a "chronic" reminder for immediate refill broadcast.
+   * Returns the items payload caller can pass to OrdersService.create() to
+   * dispatch a real pharmacy order. We do not couple ordering here to keep
+   * health module pure — the controller orchestrates with OrdersService.
+   */
+  async prepareRefill(user: any, id: string) {
+    const r = await this.reminders.findOne({ id, patient_id: user.id });
+    if (!r) throw new NotFoundException();
+    return {
+      reminder: r.toObject(),
+      items: [
+        {
+          medicine_id: r.medicine_id,
+          name_ar: r.medicine_name_ar,
+          name_en: r.medicine_name_en,
+          qty: 1,
+        },
+      ],
+    };
+  }
+
+  /** Snooze refill date for a chronic reminder by N days (default 3) */
+  async snoozeRefill(user: any, id: string, days = 3) {
+    const r = await this.reminders.findOne({ id, patient_id: user.id });
+    if (!r) throw new NotFoundException();
+    const base = r.refill_date ? new Date(r.refill_date) : new Date();
+    r.refill_date = new Date(base.getTime() + Math.max(1, days) * 86400 * 1000);
+    await r.save();
+    return r.toObject();
+  }
+
+  /** Cancel chronic refill auto-broadcast (turn off chronic flag) */
+  async cancelChronic(user: any, id: string) {
+    const r = await this.reminders.findOneAndUpdate(
+      { id, patient_id: user.id },
+      { $set: { chronic: false } },
+      { new: true },
+    );
+    if (!r) throw new NotFoundException();
+    return r.toObject();
+  }
+
+  /** Enrich list of reminders with refill insights (days_until_refill, needs_refill_soon) */
+  async listRemindersEnriched(user: any, active = true) {
+    const list: any[] = await this.listReminders(user, active);
+    const now = Date.now();
+    return list.map((r: any) => {
+      const obj = r.toObject ? r.toObject() : r;
+      let days_until_refill: number | null = null;
+      if (obj.refill_date) {
+        days_until_refill = Math.ceil((new Date(obj.refill_date).getTime() - now) / 86400000);
+      }
+      const needs_refill_soon = obj.chronic && days_until_refill !== null && days_until_refill <= 3;
+      return { ...obj, days_until_refill, needs_refill_soon };
+    });
+  }
 }

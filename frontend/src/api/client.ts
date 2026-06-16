@@ -173,6 +173,8 @@ export const api = {
     create: (data: any) => request('POST', '/orders/create', data),
     cancel: (id: string, reason = 'patient-cancel') => request('POST', `/orders/${id}/cancel`, { reason }),
     reorder: (id: string) => request('POST', `/orders/${id}/reorder`),
+    reorderPartial: (id: string, body: { items: any[]; delivery_address?: any; notes?: string }) =>
+      request('POST', `/orders/${id}/reorder-partial`, body),
   },
   emergency: {
     trigger: (data: any) => request('POST', '/emergency/trigger', data),
